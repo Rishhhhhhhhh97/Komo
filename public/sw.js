@@ -2,7 +2,8 @@
 const EMOJI_CACHE = 'komo-apple-emojis-v1';
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  // Safe background install — do not violently interrupt in-progress calls.
+  // The app will prompt the user when ready, or auto-activate on fresh launch.
 });
 
 self.addEventListener('activate', (event) => {
@@ -37,13 +38,17 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
   if (data.type === 'SHOW_CALL_NOTIFICATION') {
     const isVideo = Boolean(data.isVideo);
     const title = data.title || (isVideo ? 'Incoming Video Call' : 'Incoming Voice Call');
     const options = {
       body: data.body || (isVideo ? 'Tap to answer video call on Kōmō' : 'Tap to answer call on Kōmō'),
-      icon: data.icon || '/favicon.ico',
-      badge: '/favicon.ico',
+      icon: data.icon || '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       tag: 'komo-call-' + (data.callId || 'active'),
       renotify: true,
       requireInteraction: true,
@@ -72,8 +77,8 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       self.registration.showNotification(title, {
         body: data.body || 'Active in background · Tap to return to call',
-        icon: data.icon || '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: data.icon || '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
         tag: 'komo-ongoing-call',
         renotify: false,
         requireInteraction: true,
@@ -99,8 +104,8 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       self.registration.showNotification(data.title || 'New Message', {
         body: data.body || '',
-        icon: data.icon || '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: data.icon || '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
         tag: 'komo-msg-' + (data.contactId || 'chat'),
         renotify: true,
         data: {
@@ -155,8 +160,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || (isVideo ? 'Incoming video call...' : (isCall ? 'Incoming voice call...' : 'New message')),
-      icon: payload.icon || '/favicon.ico',
-      badge: '/favicon.ico',
+      icon: payload.icon || '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       requireInteraction: isCall,
       renotify: true,
       vibrate: isCall ? [500, 220, 500, 220, 500] : [180, 80, 180],

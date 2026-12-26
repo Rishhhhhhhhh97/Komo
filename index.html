@@ -7,13 +7,16 @@
     <meta name="description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
     <meta property="og:title" content="Kōmō">
     <meta property="og:description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
-    <meta name="theme-color" content="#f6faf7">
+    <meta name="theme-color" content="#f8fafc">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Kōmō">
     <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png">
+    <link rel="shortcut icon" href="/favicon.ico">
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -351,11 +354,18 @@
             overscroll-behavior: none;
             background-color: #f8fafc;
             color: #1e293b;
+            border: 0 !important;
+            outline: none !important;
+            box-shadow: none !important;
             -webkit-font-smoothing: antialiased;
             user-select: none;
             -webkit-user-select: none;
             -moz-user-select: none;
             -ms-user-select: none;
+        }
+        html.dark, html.dark body {
+            background-color: #0b0d12 !important;
+            color: #f1f5f9;
         }
         input, textarea, [contenteditable="true"], .selectable-text {
             user-select: text;
@@ -1117,6 +1127,8 @@
             z-index: 40;
             padding: 10px 20px calc(12px + env(safe-area-inset-bottom));
             transform: translateZ(0);
+            border-bottom: 0 !important;
+            outline: none !important;
         }
         .content-area {
             flex: 1;
@@ -1131,17 +1143,27 @@
         #content-me {
             padding-bottom: 32px;
         }
-        /* OnePlus-style clean official call dialer tiles (GPU-only, zero heavy blur) */
+        /* OnePlus-style clean official call dialer tiles (GPU-only, zero outline, zero square artifacts) */
         .op-call-tile {
             display: flex;
             flex-direction: column;
             align-items: center;
             gap: 8px;
             background: transparent;
-            border: 0;
+            border: 0 !important;
             cursor: pointer;
             padding: 4px 0;
+            outline: none !important;
+            box-shadow: none !important;
+            -webkit-tap-highlight-color: transparent !important;
             transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .op-call-tile:focus, .op-call-tile:focus-visible, .op-call-tile:active {
+            outline: none !important;
+            box-shadow: none !important;
+            border: 0 !important;
         }
         .op-call-tile:active { transform: scale(0.92); }
         .op-call-circle {
@@ -1155,18 +1177,31 @@
             align-items: center;
             justify-content: center;
             font-size: 24px;
+            outline: none !important;
+            box-shadow: none !important;
+            -webkit-tap-highlight-color: transparent !important;
             transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
+        .op-call-circle:focus, .op-call-circle:focus-visible {
+            outline: none !important;
+            box-shadow: none !important;
+        }
         .op-call-circle.op-active {
-            background: #10b981;
-            border-color: #10b981;
-            color: #ffffff;
+            background: #10b981 !important;
+            border-color: #10b981 !important;
+            color: #ffffff !important;
+        }
+        .op-call-circle.op-hold-active {
+            background: #f59e0b !important;
+            border-color: #f59e0b !important;
+            color: #ffffff !important;
         }
         .op-call-label {
             font-size: 12px;
             font-weight: 600;
             color: rgba(226, 232, 240, 0.86);
             letter-spacing: 0.01em;
+            user-select: none;
         }
         .op-call-end-btn {
             width: 72px;
@@ -4202,7 +4237,7 @@
     </div>
 
     <!-- Settings View -->
-    <div id="view-settings" class="fixed inset-0 bg-[#f6faf7] z-[80] hidden flex-col view-slide translate-x-full">
+    <div id="view-settings" class="fixed inset-0 bg-[#f8fafc] dark:bg-[#0b0d12] z-[80] hidden flex-col view-slide translate-x-full">
         <header class="header glass-panel rounded-b-3xl">
             <div class="komo-inner flex items-center justify-between">
                 <button onclick="closeSettings()" class="w-10 h-10 rounded-full glass-btn flex items-center justify-center shrink-0" aria-label="Back">
@@ -4231,8 +4266,6 @@
                         </label>
                     </div>
 
-                    
-
                     <div class="p-5 flex justify-between items-center gap-4">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="w-10 h-10 rounded-2xl bg-green-50 border border-green-200/70 flex items-center justify-center text-green-600 shrink-0">
@@ -4247,6 +4280,36 @@
                             <input type="checkbox" id="setting-dark-mode" class="sr-only peer" onchange="setDarkMode(this.checked)">
                             <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-500"></div>
                         </label>
+                    </div>
+
+                    <div class="p-5 flex justify-between items-center gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                <iconify-icon id="setting-fullscreen-icon" icon="lucide:maximize" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">Fullscreen Mode</h3>
+                                <p id="setting-fullscreen-desc" class="text-xs text-slate-500 mt-0.5 truncate">Edge-to-edge view · Zero browser bars or borders</p>
+                            </div>
+                        </div>
+                        <button type="button" id="setting-fullscreen-btn" onclick="toggleKomoFullscreen()" class="px-4 py-2 rounded-xl komo-emerald-glass-btn text-xs font-bold shrink-0 bouncy-tap">
+                            Fullscreen
+                        </button>
+                    </div>
+
+                    <div id="setting-install-card" class="p-5 flex justify-between items-center gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                <iconify-icon icon="lucide:download-cloud" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">Install Kōmō App</h3>
+                                <p id="setting-install-desc" class="text-xs text-slate-500 mt-0.5 truncate">Chrome &amp; Mobile app · Instant 0ms launch</p>
+                            </div>
+                        </div>
+                        <button type="button" id="setting-install-btn" onclick="promptKomoInstall()" class="px-4 py-2 rounded-xl komo-emerald-glass-btn text-xs font-bold shrink-0 bouncy-tap">
+                            Install
+                        </button>
                     </div>
 
                     <!-- Whole-App Theme & Live Wallpaper Customizer -->
@@ -5125,37 +5188,37 @@
         <!-- Active / Outgoing Call Controls (OnePlus-style 3x2 Official Grid) -->
         <div id="call-active-controls" class="relative z-20 w-full max-w-[330px] flex flex-col items-center gap-7 pb-[max(env(safe-area-inset-bottom),12px)]">
             <div class="grid grid-cols-3 gap-x-6 gap-y-4 w-full">
-                <button type="button" class="op-call-tile" onclick="toggleCallMute()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallMute()">
                     <span id="call-mute-wrap" class="op-call-circle">
                         <iconify-icon id="call-mute-icon" icon="lucide:mic"></iconify-icon>
                     </span>
                     <span class="op-call-label">Mute</span>
                 </button>
-                <button type="button" class="op-call-tile" onclick="toggleCallKeypad()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallKeypad()">
                     <span id="call-keypad-wrap" class="op-call-circle">
-                        <iconify-icon icon="lucide:grid-3x3"></iconify-icon>
+                        <iconify-icon id="call-keypad-icon" icon="lucide:grid-3x3"></iconify-icon>
                     </span>
                     <span class="op-call-label">Keypad</span>
                 </button>
-                <button type="button" class="op-call-tile" onclick="toggleCallSpeaker()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallSpeaker()">
                     <span id="call-speaker-wrap" class="op-call-circle">
                         <iconify-icon id="call-speaker-icon" icon="lucide:volume-2"></iconify-icon>
                     </span>
                     <span class="op-call-label">Speaker</span>
                 </button>
-                <button type="button" class="op-call-tile" onclick="toggleCallHold()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallHold()">
                     <span id="call-hold-wrap" class="op-call-circle">
                         <iconify-icon id="call-hold-icon" icon="lucide:pause"></iconify-icon>
                     </span>
                     <span id="call-hold-label" class="op-call-label">Hold</span>
                 </button>
-                <button type="button" class="op-call-tile" onclick="openConferenceInviteModal()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="openConferenceInviteModal()">
                     <span class="op-call-circle">
                         <iconify-icon icon="lucide:user-plus"></iconify-icon>
                     </span>
                     <span class="op-call-label">Add</span>
                 </button>
-                <button type="button" class="op-call-tile" onclick="switchVoiceCallToVideo()">
+                <button type="button" class="op-call-tile focus:outline-none" onclick="switchVoiceCallToVideo()">
                     <span class="op-call-circle text-emerald-300 border-emerald-400/25">
                         <iconify-icon icon="lucide:video"></iconify-icon>
                     </span>
@@ -6552,14 +6615,168 @@
         }
 
         // ===== PWA Service Worker & Background Call Alerts =====
+        let _komoWaitingWorker = null;
+        function showKomoUpdateToast(worker) {
+            _komoWaitingWorker = worker;
+            if (activeCallId || (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId)) return;
+            if (document.getElementById('komo-update-toast')) return;
+            const toast = document.createElement('div');
+            toast.id = 'komo-update-toast';
+            toast.className = 'fixed top-4 inset-x-4 max-w-sm mx-auto z-[250] p-3 rounded-2xl bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 shadow-2xl flex items-center justify-between gap-3 border border-emerald-500/30 backdrop-blur-md transition-all duration-300';
+            toast.innerHTML = `
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 dark:text-emerald-600 flex items-center justify-center shrink-0">
+                        <iconify-icon icon="lucide:sparkles" class="text-base"></iconify-icon>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold truncate">Update Available</p>
+                        <p class="text-[11px] opacity-75 truncate">Tap to refresh safely</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="komo-update-apply-btn" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs bouncy-tap">Update</button>
+                    <button type="button" onclick="document.getElementById('komo-update-toast')?.remove()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-white dark:hover:text-slate-900 flex items-center justify-center">
+                        <iconify-icon icon="lucide:x" class="text-sm"></iconify-icon>
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            const btn = document.getElementById('komo-update-apply-btn');
+            if (btn) {
+                btn.onclick = () => {
+                    try {
+                        if (_komoWaitingWorker) _komoWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+                    } catch (_) {}
+                    setTimeout(() => window.location.reload(), 300);
+                };
+            }
+        }
+
         async function registerKomoServiceWorker() {
             if (!('serviceWorker' in navigator)) return null;
             try {
                 const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
                 komoSwReg = reg;
+                reg.addEventListener('updatefound', () => {
+                    const newWorker = reg.installing;
+                    if (!newWorker) return;
+                    newWorker.addEventListener('statechange', () => {
+                        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                            showKomoUpdateToast(newWorker);
+                        }
+                    });
+                });
                 return reg;
             } catch (e) {
                 return null;
+            }
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (!activeCallId && !(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId)) {
+                    window.location.reload();
+                }
+            });
+        }
+
+        // Fullscreen Mode helpers
+        function toggleKomoFullscreen() {
+            try {
+                if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const el = document.documentElement;
+                    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                }
+            } catch (_) {}
+            syncFullscreenUI();
+        }
+
+        function syncFullscreenUI() {
+            const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            const btn = document.getElementById('setting-fullscreen-btn');
+            const icon = document.getElementById('setting-fullscreen-icon');
+            const desc = document.getElementById('setting-fullscreen-desc');
+            if (btn) btn.innerText = isFull ? 'Exit' : 'Fullscreen';
+            if (icon) icon.setAttribute('icon', isFull ? 'lucide:minimize' : 'lucide:maximize');
+            if (desc) desc.innerText = isFull ? 'Full screen active · tap to exit' : 'Edge-to-edge view · Zero browser bars or borders';
+        }
+        document.addEventListener('fullscreenchange', syncFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+        // PWA Installation helpers (Chrome, Android, iOS Safari)
+        let _komoInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            _komoInstallPrompt = e;
+            syncInstallButton();
+        });
+        window.addEventListener('appinstalled', () => {
+            _komoInstallPrompt = null;
+            syncInstallButton();
+            if (typeof showCentralPopup === 'function') {
+                showCentralPopup('Kōmō Installed!', 'Kōmō is now added to your device apps & home screen.', 'success');
+            }
+        });
+
+        function isAppInstalled() {
+            return window.matchMedia('(display-mode: standalone)').matches ||
+                   window.matchMedia('(display-mode: fullscreen)').matches ||
+                   ('standalone' in navigator && navigator.standalone === true);
+        }
+
+        function syncInstallButton() {
+            const btn = document.getElementById('setting-install-btn');
+            const desc = document.getElementById('setting-install-desc');
+            if (!btn) return;
+            if (isAppInstalled()) {
+                btn.innerText = 'Installed';
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'pointer-events-none');
+                if (desc) desc.innerText = 'Running in standalone app mode';
+            } else if (_komoInstallPrompt) {
+                btn.innerText = 'Install';
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'pointer-events-none');
+                if (desc) desc.innerText = 'Chrome & Android · Tap to install';
+            } else {
+                btn.innerText = 'Install';
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'pointer-events-none');
+                if (desc) desc.innerText = 'Install Chrome app or add to home screen';
+            }
+        }
+
+        async function promptKomoInstall() {
+            if (isAppInstalled()) {
+                if (typeof showCentralPopup === 'function') {
+                    showCentralPopup('Already Installed', 'Kōmō is already running as an installed app on your device.', 'success');
+                }
+                return;
+            }
+            if (_komoInstallPrompt) {
+                try {
+                    await _komoInstallPrompt.prompt();
+                    const choice = await _komoInstallPrompt.userChoice;
+                    if (choice && choice.outcome === 'accepted') {
+                        _komoInstallPrompt = null;
+                    }
+                } catch (_) {}
+                syncInstallButton();
+                return;
+            }
+            const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+            if (isIos) {
+                if (typeof showCentralPopup === 'function') {
+                    showCentralPopup('Install on iPhone', '1. Tap Share (⎋ / square with arrow up) at the bottom.\\n2. Tap "Add to Home Screen" (+).\\n3. Kōmō will open fullscreen with zero borders!', 'info');
+                }
+            } else {
+                if (typeof showCentralPopup === 'function') {
+                    showCentralPopup('Install Kōmō', '1. Tap the 3 dots (⋮) in Chrome.\\n2. Tap "Install app" or "Add to Home screen".\\n3. Enjoy high-speed fullscreen Kōmō!', 'info');
+                }
             }
         }
 
@@ -11495,6 +11712,8 @@
             syncSessionSettingUI();
             if (typeof syncPrivateProfileUI === 'function') syncPrivateProfileUI();
             if (typeof syncPerfAndVideoSettingsUI === 'function') syncPerfAndVideoSettingsUI();
+            if (typeof syncInstallButton === 'function') syncInstallButton();
+            if (typeof syncFullscreenUI === 'function') syncFullscreenUI();
             pushNavLayer('view-settings', () => closeSettings(true));
             setTimeout(() => { view.classList.remove('translate-x-full'); }, 10);
         }
@@ -13174,6 +13393,67 @@
             });
         }
 
+        // ===== WebRTC Zero-Stutter Tuning (Opus Inband FEC & Adaptive Playout Buffer) =====
+        function enhanceOpusSdp(sdp) {
+            if (!sdp || typeof sdp !== 'string') return sdp;
+            try {
+                const match = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000/i);
+                if (!match) return sdp;
+                const pt = match[1];
+                const fmtpRegex = new RegExp(`a=fmtp:${pt}\\s+([^\\r\\n]+)`, 'i');
+                const fmtpMatch = sdp.match(fmtpRegex);
+                const optimal = 'useinbandfec=1;usedtx=0;minptime=10;maxaveragebitrate=48000;stereo=0';
+                if (fmtpMatch) {
+                    let cur = fmtpMatch[1];
+                    ['minptime', 'useinbandfec', 'usedtx', 'maxaveragebitrate', 'stereo'].forEach(p => {
+                        cur = cur.replace(new RegExp(`${p}=\\d+;?`, 'gi'), '');
+                    });
+                    cur = cur.replace(/;\s*$/, '').trim();
+                    const newFmtp = `a=fmtp:${pt} ${cur ? cur + ';' : ''}${optimal}`;
+                    return sdp.replace(fmtpRegex, newFmtp);
+                } else {
+                    return sdp.replace(new RegExp(`(a=rtpmap:${pt}\\s+opus\\/48000[^\\r\\n]*)`, 'i'), `$1\r\na=fmtp:${pt} ${optimal}`);
+                }
+            } catch (_) {
+                return sdp;
+            }
+        }
+
+        function tuneAudioAndVideoReceivers(pc) {
+            if (!pc || typeof pc.getReceivers !== 'function') return;
+            try {
+                pc.getReceivers().forEach(receiver => {
+                    const track = receiver.track;
+                    if (!track) return;
+                    if ('playoutDelayHint' in receiver) {
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.10 : 0.08;
+                    }
+                    if ('jitterBufferTarget' in receiver) {
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 100 : 80;
+                    }
+                });
+            } catch (_) {}
+        }
+
+        function tuneAudioSenders(pc) {
+            if (!pc || typeof pc.getSenders !== 'function') return;
+            try {
+                pc.getSenders().forEach(sender => {
+                    if (sender.track && sender.track.kind === 'audio') {
+                        try { if ('contentHint' in sender.track) sender.track.contentHint = 'speech'; } catch (_) {}
+                        try {
+                            const params = sender.getParameters ? sender.getParameters() : null;
+                            if (params && params.encodings && params.encodings[0]) {
+                                params.encodings[0].networkPriority = 'high';
+                                params.encodings[0].priority = 'high';
+                                sender.setParameters(params).catch(() => {});
+                            }
+                        } catch (_) {}
+                    }
+                });
+            } catch (_) {}
+        }
+
         // Create and configure an RTCPeerConnection for 1-on-1 voice calling
         function createPeerConnection(callId, role) {
             initWebRTCSocketRelay();
@@ -13193,6 +13473,7 @@
             };
 
             pc.ontrack = (event) => {
+                tuneAudioAndVideoReceivers(pc);
                 const remoteAudio = document.getElementById('call-remote-audio');
                 if (remoteAudio && event.streams && event.streams[0]) {
                     remoteAudio.srcObject = event.streams[0];
@@ -13214,6 +13495,8 @@
             pc.onconnectionstatechange = () => {
                 const state = pc.connectionState;
                 if (state === 'connected') {
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
                     onCallConnected();
                     startCallQualityMonitor(pc);
                 } else if (state === 'disconnected') {
@@ -13650,9 +13933,12 @@
             localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
 
             try {
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(JSON.parse(inc.offer)));
+                const incOffer = JSON.parse(inc.offer);
+                if (incOffer && incOffer.sdp) incOffer.sdp = enhanceOpusSdp(incOffer.sdp);
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(incOffer));
                 await flushPendingIceCandidates();
-                const answer = await peerConnection.createAnswer();
+                const rawAnswer = await peerConnection.createAnswer();
+                const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
                 await peerConnection.setLocalDescription(answer);
 
                 const answerStr = JSON.stringify(answer);
@@ -13761,7 +14047,8 @@
                 peerConnection = createPeerConnection(activeCallId, 'caller');
                 localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
 
-                const offer = await peerConnection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+                const rawOffer = await peerConnection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
                 await peerConnection.setLocalDescription(offer);
 
                 // Push call invite to recipient's call inbox (persisted even if they're in background)
@@ -13786,7 +14073,9 @@
                         _voiceAnswerApplied = true;
                         document.getElementById('call-subtitle').innerText = 'Connecting audio...';
                         try {
-                            await peerConnection.setRemoteDescription(new RTCSessionDescription(JSON.parse(st.answer)));
+                            const ansObj = JSON.parse(st.answer);
+                            if (ansObj && ansObj.sdp) ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
+                            await peerConnection.setRemoteDescription(new RTCSessionDescription(ansObj));
                             await flushPendingIceCandidates();
                         } catch (e) {
                             console.error('Set remote answer error:', e);
@@ -13812,11 +14101,7 @@
             const wrap = document.getElementById('call-mute-wrap');
             if (icon && wrap) {
                 icon.setAttribute('icon', isMuted ? 'lucide:mic-off' : 'lucide:mic');
-                if (isMuted) {
-                    wrap.classList.add('!bg-green-600', '!text-white', '!border-green-600');
-                } else {
-                    wrap.classList.remove('!bg-green-600', '!text-white', '!border-green-600');
-                }
+                wrap.classList.toggle('op-active', isMuted);
             }
             syncMiniCallBar();
         }
@@ -13828,9 +14113,7 @@
             if (icon && wrap) {
                 icon.setAttribute('icon', isHoldOn ? 'lucide:play' : 'lucide:pause');
                 if (lbl) lbl.innerText = isHoldOn ? 'Resume' : 'Hold';
-                wrap.classList.toggle('!bg-amber-500', isHoldOn);
-                wrap.classList.toggle('!text-white', isHoldOn);
-                wrap.classList.toggle('!border-amber-500', isHoldOn);
+                wrap.classList.toggle('op-hold-active', isHoldOn);
             }
             syncMiniCallBar();
         }
@@ -13869,9 +14152,7 @@
             const wrap = document.getElementById('call-speaker-wrap');
             const remoteAudio = document.getElementById('call-remote-audio');
             if (wrap) {
-                wrap.classList.toggle('!bg-green-600', isSpeakerOn);
-                wrap.classList.toggle('!text-white', isSpeakerOn);
-                wrap.classList.toggle('!border-green-600', isSpeakerOn);
+                wrap.classList.toggle('op-active', isSpeakerOn);
             }
             if (remoteAudio) {
                 remoteAudio.volume = isSpeakerOn ? 1.0 : 0.72;
@@ -13885,9 +14166,7 @@
             const wrap = document.getElementById('call-keypad-wrap');
             if (pad) pad.classList.toggle('hidden', !isKeypadOpen);
             if (wrap) {
-                wrap.classList.toggle('!bg-green-600', isKeypadOpen);
-                wrap.classList.toggle('!text-white', isKeypadOpen);
-                wrap.classList.toggle('!border-green-600', isKeypadOpen);
+                wrap.classList.toggle('op-active', isKeypadOpen);
             }
         }
 
@@ -15623,13 +15902,18 @@
                 if (!pc) return;
                 try {
                     if (sig.type === 'offer') {
-                        await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+                        const rawOffer = sig.sdp;
+                        if (rawOffer && rawOffer.sdp) rawOffer.sdp = enhanceOpusSdp(rawOffer.sdp);
+                        await pc.setRemoteDescription(new RTCSessionDescription(rawOffer));
                         await flushMeetPendingIce(fromId);
-                        const answer = await pc.createAnswer();
+                        const rawAnswer = await pc.createAnswer();
+                        const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
                         await pc.setLocalDescription(answer);
                         s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: fromId, signal: { type: 'answer', sdp: answer } });
                     } else if (sig.type === 'answer') {
-                        await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+                        const rawAns = sig.sdp;
+                        if (rawAns && rawAns.sdp) rawAns.sdp = enhanceOpusSdp(rawAns.sdp);
+                        await pc.setRemoteDescription(new RTCSessionDescription(rawAns));
                         await flushMeetPendingIce(fromId);
                     } else if (sig.type === 'candidate' && sig.candidate) {
                         if (pc.remoteDescription) {
@@ -15676,6 +15960,7 @@
             };
 
             pc.ontrack = (ev) => {
+                tuneAudioAndVideoReceivers(pc);
                 const stream = ev.streams && ev.streams[0];
                 if (!stream) return;
                 const pool = document.getElementById('meet-remote-audios');
@@ -15697,14 +15982,18 @@
             };
 
             pc.onconnectionstatechange = () => {
-                if (pc.connectionState === 'disconnected' && typeof pc.restartIce === 'function') {
+                if (pc.connectionState === 'connected') {
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                } else if (pc.connectionState === 'disconnected' && typeof pc.restartIce === 'function') {
                     try { pc.restartIce(); } catch (e) {}
                 }
             };
 
             if (isInitiator && s) {
                 try {
-                    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+                    const rawOffer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+                    const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
                     await pc.setLocalDescription(offer);
                     s.emit('meet:signal', {
                         roomId: meetActiveRoomId,
@@ -16254,9 +16543,13 @@
                     : 'px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold shrink-0');
         }
 
+        let _lastDecodedFrames = 0;
+        let _lastDecodedAdvanceAt = Date.now();
         function startVideoStatsMonitor(pc) {
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
             _vidAdaptiveBitrate = 0;
+            _lastDecodedFrames = 0;
+            _lastDecodedAdvanceAt = Date.now();
             _vidStatsInt = setInterval(async () => {
                 if (!pc || pc.connectionState !== 'connected') return;
                 try {
@@ -16266,6 +16559,18 @@
                         if (r.type === 'inbound-rtp' && r.kind === 'video') {
                             if (r.frameHeight) h = r.frameHeight;
                             if (r.framesPerSecond) fps = Math.round(r.framesPerSecond);
+                            if (typeof r.framesDecoded === 'number') {
+                                if (r.framesDecoded > _lastDecodedFrames) {
+                                    _lastDecodedFrames = r.framesDecoded;
+                                    _lastDecodedAdvanceAt = Date.now();
+                                } else if (r.framesDecoded > 0 && (Date.now() - _lastDecodedAdvanceAt) > 3200 && pc.connectionState === 'connected') {
+                                    // Remote video stalled — recover video output immediately without dropping call
+                                    _lastDecodedAdvanceAt = Date.now();
+                                    const rv = document.getElementById('vid-remote-video');
+                                    if (rv) playRemoteVideoSafely(rv);
+                                    try { if (typeof pc.restartIce === 'function') pc.restartIce(); } catch (_) {}
+                                }
+                            }
                         }
                         if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.availableOutgoingBitrate) {
                             outBps = Number(r.availableOutgoingBitrate) || 0;
@@ -16575,6 +16880,7 @@
                 }
             };
             pc.ontrack = (ev) => {
+                tuneAudioAndVideoReceivers(pc);
                 if (!_vidRemoteStream) _vidRemoteStream = new MediaStream();
                 const track = ev.track;
                 if (track && !_vidRemoteStream.getTracks().some(t => t.id === track.id)) {
@@ -16600,6 +16906,8 @@
                 if (s === 'connected' || s === 'completed') {
                     stopRingtonePlayback();
                     if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
                     enforceSmoothVideoEncoding(pc);
                     startVideoStatsMonitor(pc);
                     startVideoTimer();
@@ -16618,6 +16926,8 @@
                 if (pc.connectionState === 'connected') {
                     stopRingtonePlayback();
                     if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
                     enforceSmoothVideoEncoding(pc);
                     startVideoStatsMonitor(pc);
                     startVideoTimer();
@@ -16710,7 +17020,9 @@
                     if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
                     document.getElementById('vid-status-text').innerText = 'Connecting video...';
                     try {
-                        await _vidPc.setRemoteDescription(new RTCSessionDescription(JSON.parse(st.answer)));
+                        const rawAns = JSON.parse(st.answer);
+                        if (rawAns && rawAns.sdp) rawAns.sdp = enhanceOpusSdp(rawAns.sdp);
+                        await _vidPc.setRemoteDescription(new RTCSessionDescription(rawAns));
                         while (_vidPendingIce.length) {
                             try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
                         }
@@ -16723,7 +17035,8 @@
                 }
             });
 
-            const offer = await _vidPc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+            const rawOffer = await _vidPc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+            const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
             await _vidPc.setLocalDescription(offer);
 
             await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put({
@@ -16839,11 +17152,14 @@
             });
 
             try {
-                await _vidPc.setRemoteDescription(new RTCSessionDescription(JSON.parse(inc.offer)));
+                const rawOffer = JSON.parse(inc.offer);
+                if (rawOffer && rawOffer.sdp) rawOffer.sdp = enhanceOpusSdp(rawOffer.sdp);
+                await _vidPc.setRemoteDescription(new RTCSessionDescription(rawOffer));
                 while (_vidPendingIce.length) {
                     try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
                 }
-                const answer = await _vidPc.createAnswer();
+                const rawAnswer = await _vidPc.createAnswer();
+                const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
                 await _vidPc.setLocalDescription(answer);
                 document.getElementById('vid-status-text').innerText = 'Connecting video...';
 
