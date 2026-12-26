@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import zlib from "zlib";
 import crypto from "crypto";
+import os from "os";
 import { Server as SocketIOServer } from "socket.io";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
@@ -24,7 +25,9 @@ const BACKUP_DIR = path.join(DATA_DIR, "backups");
 const LATEST_BACKUP_FILE = path.join(BACKUP_DIR, "komo_db_latest.json");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 
-const MIRROR_DIR = "/home/appuser/.komo_persist";
+const MIRROR_DIR = process.env.KOMO_MIRROR_DIR
+  ? path.resolve(process.env.KOMO_MIRROR_DIR)
+  : path.join(os.homedir(), ".komo_persist");
 const MIRROR_DB_FILE = path.join(MIRROR_DIR, "komo_db.json");
 const MIRROR_WAL_FILE = path.join(MIRROR_DIR, "komo_wal.ndjson");
 const MIRROR_UPLOADS_DIR = path.join(MIRROR_DIR, "uploads");
@@ -541,6 +544,12 @@ function applyPut(
       if (!nextDoc.verifiedAt && prev.verifiedAt) nextDoc.verifiedAt = prev.verifiedAt;
     }
 
+    // Prevent stale sent_pending from overwriting an auto-accepted official connection
+    if (id.includes("_inbox_") && prev?.autoAccepted === true && prev?.status === "accepted" && incoming.status === "sent_pending") {
+      nextDoc.status = "accepted";
+      nextDoc.autoAccepted = true;
+    }
+
     // Preserve identity & handle intentional DP clears vs stale SVG fallbacks
     if (id.includes("_users|")) {
       if (!nextDoc.username && prev?.username) nextDoc.username = prev.username;
@@ -656,9 +665,311 @@ function checkUserBanned(ns: string, uLower: string, userKey?: string, shortId?:
   return { banned: false, banTarget: "" };
 }
 
+function parseJsonArr(val: any): string[] {
+  if (Array.isArray(val)) return val.map((x) => String(x || "").trim()).filter(Boolean);
+  if (typeof val === "string") {
+    try {
+      const p = JSON.parse(val || "[]");
+      return Array.isArray(p) ? p.map((x) => String(x || "").trim()).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function getDirBytes(dirPath: string): number {
+  let total = 0;
+  try {
+    if (!fs.existsSync(dirPath)) return 0;
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
+    for (const ent of entries) {
+      const full = path.join(dirPath, ent.name);
+      if (ent.isFile()) {
+        try { total += fs.statSync(full).size; } catch {}
+      } else if (ent.isDirectory()) {
+        total += getDirBytes(full);
+      }
+    }
+  } catch {}
+  return total;
+}
+
+function getDiskSpaceStats(targetDir: string): { freeDiskBytes: number; totalDiskBytes: number } {
+  try {
+    const fn = (fs as any).statfsSync;
+    if (typeof fn === "function") {
+      const st = fn.call(fs, fs.existsSync(targetDir) ? targetDir : process.cwd());
+      const bsize = Number(st?.bsize || 0);
+      const bavail = Number(st?.bavail ?? st?.bfree ?? 0);
+      const blocks = Number(st?.blocks || 0);
+      if (bsize > 0 && blocks > 0) {
+        return {
+          freeDiskBytes: Math.max(0, bavail * bsize),
+          totalDiskBytes: Math.max(0, blocks * bsize),
+        };
+      }
+    }
+  } catch {}
+  return { freeDiskBytes: 0, totalDiskBytes: 0 };
+}
+
+function parseFriendlyDeviceLabel(userAgent: string): string {
+  const ua = String(userAgent || "");
+  if (!ua) return "Unknown Device";
+  let device = "Desktop";
+  if (/Lenovo|TB-X|TB30|M10/i.test(ua)) device = "Lenovo Tab";
+  else if (/iPad/i.test(ua)) device = "iPad";
+  else if (/iPhone/i.test(ua)) device = "iPhone";
+  else if (/OnePlus/i.test(ua)) device = "OnePlus Phone";
+  else if (/Samsung|SM-/i.test(ua)) device = "Samsung Phone";
+  else if (/Pixel/i.test(ua)) device = "Pixel Phone";
+  else if (/Android/i.test(ua)) device = /Mobile/i.test(ua) ? "Android Phone" : "Android Tablet";
+  else if (/Windows/i.test(ua)) device = "Windows PC";
+  else if (/Macintosh|Mac OS X/i.test(ua)) device = "Mac";
+  else if (/Linux/i.test(ua)) device = "Linux PC";
+
+  let browser = "Browser";
+  if (/Edg\//i.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/i.test(ua)) browser = "Opera";
+  else if (/Chrome\/|CriOS\//i.test(ua)) browser = "Chrome";
+  else if (/Firefox\/|FxiOS\//i.test(ua)) browser = "Firefox";
+  else if (/Safari\//i.test(ua)) browser = "Safari";
+
+  return `${device} · ${browser}`;
+}
+
+function findUserDocByShortId(ns: string, sid: string): { key: string; doc: StoredDoc; fullId: string } | null {
+  if (!sid) return null;
+  const regDoc = store.get(`${ns}_registry|${sid}`);
+  const regKey = regDoc ? String(unwrapDoc(regDoc) || "") : "";
+  if (regKey) {
+    const direct = store.get(`${ns}_users|${regKey}`);
+    if (direct && typeof direct === "object" && !direct._explicitDelete) {
+      return { key: regKey, doc: direct, fullId: `${ns}_users|${regKey}` };
+    }
+  }
+  const prefix = `${ns}_users|`;
+  for (const [id, doc] of store.entries()) {
+    if (!id.startsWith(prefix) || !doc || typeof doc !== "object" || doc._explicitDelete) continue;
+    const key = id.slice(prefix.length);
+    if (String(doc.shortId || key) === sid || key === sid) {
+      return { key, doc, fullId: id };
+    }
+  }
+  return null;
+}
+
+function isContactOrPrivileged(ns: string, requesterSid: string, targetSid: string, targetDoc: StoredDoc): boolean {
+  if (!requesterSid) return false;
+  if (requesterSid === targetSid) return true;
+  if (requesterSid === "official" || requesterSid.toLowerCase() === "admin") return true;
+  const reqEntry = findUserDocByShortId(ns, requesterSid);
+  if (reqEntry && (reqEntry.doc.isOfficialSystemAccount || reqEntry.doc.isAdmin)) return true;
+  const targetContacts = new Set(parseJsonArr(targetDoc?.contacts));
+  if (targetContacts.has(requesterSid)) return true;
+  if (reqEntry) {
+    const reqContacts = new Set(parseJsonArr(reqEntry.doc?.contacts));
+    if (reqContacts.has(targetSid)) return true;
+  }
+  return false;
+}
+
+function collectDeduplicatedUsers(nsFilter?: string): Array<{
+  ns: string;
+  userKey: string;
+  shortId: string;
+  doc: StoredDoc;
+}> {
+  const bestByKey = new Map<string, { ns: string; userKey: string; shortId: string; doc: StoredDoc; score: number }>();
+  for (const [id, doc] of store.entries()) {
+    const uIdx = id.indexOf("_users|");
+    if (uIdx <= 0 || !doc || typeof doc !== "object") continue;
+    const ns = id.slice(0, uIdx);
+    if (nsFilter && ns !== nsFilter) continue;
+    if (doc._explicitDelete === true || doc.deleted === true) continue;
+    const userKey = id.slice(uIdx + "_users|".length).trim();
+    if (!userKey) continue;
+    const rawUsername = String(doc.username || "").trim();
+    const rawShortId = String(doc.shortId || "").trim();
+    // Skip empty stub records that have neither username nor shortId nor PIN
+    if (!rawUsername && !rawShortId && !doc.pin) continue;
+    const sid = rawShortId || userKey;
+    const dedupId = `${ns}::${sid.toLowerCase()}`;
+
+    const contactsLen = parseJsonArr(doc.contacts).length;
+    const score =
+      (doc.isOfficialSystemAccount ? 100000 : 0) +
+      (doc.verifiedBlueTick ? 10000 : 0) +
+      (doc.pin ? 5000 : 0) +
+      (rawShortId ? 1000 : 0) +
+      (typeof doc.dp === "string" && doc.dp.length > 32 && !doc.dp.startsWith("data:image/svg+xml") ? 200 : 0) +
+      Math.min(contactsLen * 10, 500) +
+      (userKey === rawShortId ? 0 : 1);
+
+    const existing = bestByKey.get(dedupId);
+    if (!existing) {
+      bestByKey.set(dedupId, { ns, userKey, shortId: sid, doc, score });
+    } else {
+      const existingTs = Number(existing.doc._updatedAt || existing.doc.createdAt || 0);
+      const nextTs = Number(doc._updatedAt || doc.createdAt || 0);
+      if (score > existing.score || (score === existing.score && nextTs > existingTs)) {
+        bestByKey.set(dedupId, { ns, userKey, shortId: sid, doc, score });
+      }
+    }
+  }
+  return Array.from(bestByKey.values()).map(({ ns, userKey, shortId, doc }) => ({ ns, userKey, shortId, doc }));
+}
+
+function getOfficialAccountCreds() {
+  const username = String(process.env.KOMO_OFFICIAL_USER || "komo_official").trim().toLowerCase();
+  const password = String(process.env.KOMO_OFFICIAL_PASS || "Komo@Official#9472");
+  const pinHash = crypto.createHash("sha256").update(password).digest("hex");
+  return { username, password, pinHash, shortId: "official" };
+}
+
+function seedOfficialAccount(io?: SocketIOServer) {
+  const { username, pinHash, shortId } = getOfficialAccountCreds();
+  const userPath = `${DEFAULT_NS}_users|${username}`;
+  const existing = store.get(userPath);
+  const now = Date.now();
+  const officialAvatar = `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#047857"/></linearGradient></defs><rect width="128" height="128" rx="64" fill="url(#g)"/><text x="64" y="76" font-family="Arial,sans-serif" font-weight="800" font-size="48" fill="#ffffff" text-anchor="middle">K</text><circle cx="96" cy="96" r="18" fill="#0ea5e9" stroke="#ffffff" stroke-width="4"/><polyline points="88,96 94,102 105,90" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  )}`;
+  const doc: StoredDoc = {
+    ...(existing && typeof existing === "object" ? existing : {}),
+    username,
+    userKey: username,
+    shortId,
+    pin: existing?.pin || pinHash,
+    dp: existing?.dp && !String(existing.dp).startsWith("data:image/svg+xml") ? existing.dp : officialAvatar,
+    bio: existing?.bio || "Official Kōmō Chat account. Friend requests sent from this account are automatically accepted.",
+    accountType: "enterprise",
+    enterpriseName: "Kōmō Official",
+    enterpriseCategory: "Official",
+    verifiedBlueTick: true,
+    blueTickStatus: "approved",
+    verifiedAt: existing?.verifiedAt || now,
+    autoAcceptOutboundRequests: true,
+    isOfficialSystemAccount: true,
+    isPrivate: false,
+    createdAt: existing?.createdAt || now,
+    _parent: `${DEFAULT_NS}_users`,
+    _key: username,
+    _updatedAt: now,
+  };
+  if (existing) unindexDoc(userPath, existing);
+  store.set(userPath, doc);
+  indexDoc(userPath, doc);
+  const regPath = `${DEFAULT_NS}_registry|${shortId}`;
+  const regDoc: StoredDoc = { _val: username, _parent: `${DEFAULT_NS}_registry`, _key: shortId, _updatedAt: now };
+  const prevReg = store.get(regPath);
+  if (prevReg) unindexDoc(regPath, prevReg);
+  store.set(regPath, regDoc);
+  indexDoc(regPath, regDoc);
+  if (!existing) {
+    appendWalEntry({ op: "put", id: userPath, doc, ts: now });
+    appendWalEntry({ op: "put", id: regPath, doc: regDoc, ts: now });
+    scheduleSave(true);
+    console.log(`[KomoDB] Seeded official auto-accept account: @${username} (shortId: ${shortId})`);
+  }
+  if (io) {
+    io.to(`doc:${userPath}`).emit("db:doc", { id: userPath, data: unwrapDoc(doc) });
+  }
+}
+
+function autoAcceptOfficialRequestIfNeeded(io: SocketIOServer, pathArr: string[], rawData: any): boolean {
+  try {
+    if (!Array.isArray(pathArr) || pathArr.length !== 2) return false;
+    if (!rawData || typeof rawData !== "object" || rawData.status !== "pending") return false;
+    const parent = pathArr[0];
+    const inboxIdx = parent.indexOf("_inbox_");
+    if (inboxIdx <= 0) return false;
+    const ns = parent.slice(0, inboxIdx);
+    const targetSid = parent.slice(inboxIdx + "_inbox_".length);
+    const senderSid = pathArr[1];
+    if (!targetSid || !senderSid || targetSid === senderSid) return false;
+
+    const senderEntry = findUserDocByShortId(ns, senderSid);
+    if (!senderEntry || senderEntry.doc.autoAcceptOutboundRequests !== true) return false;
+    const targetEntry = findUserDocByShortId(ns, targetSid);
+    if (!targetEntry) return false;
+
+    const now = Date.now();
+    const senderContacts = new Set(parseJsonArr(senderEntry.doc.contacts));
+    const targetContacts = new Set(parseJsonArr(targetEntry.doc.contacts));
+    senderContacts.add(targetSid);
+    targetContacts.add(senderSid);
+
+    const senderDeleted = parseJsonArr(senderEntry.doc.deleted).filter((id) => id !== targetSid);
+    const targetDeleted = parseJsonArr(targetEntry.doc.deleted).filter((id) => id !== senderSid);
+
+    applyPut(io, [`${ns}_users`, senderEntry.key], {
+      contacts: JSON.stringify(Array.from(senderContacts)),
+      deleted: JSON.stringify(senderDeleted),
+    });
+    applyPut(io, [`${ns}_users`, targetEntry.key], {
+      contacts: JSON.stringify(Array.from(targetContacts)),
+      deleted: JSON.stringify(targetDeleted),
+    });
+
+    applyPut(io, [`${ns}_inbox_${targetSid}`, senderSid], {
+      status: "accepted",
+      timestamp: now,
+      autoAccepted: true,
+      username: senderEntry.doc.username || senderSid,
+      dp: senderEntry.doc.dp || "",
+      verifiedBlueTick: Boolean(senderEntry.doc.verifiedBlueTick),
+      enterpriseName: senderEntry.doc.enterpriseName || "",
+    });
+    applyPut(io, [`${ns}_inbox_${senderSid}`, targetSid], {
+      status: "accepted",
+      timestamp: now,
+      autoAccepted: true,
+      username: targetEntry.doc.username || targetSid,
+      dp: targetEntry.doc.dp || "",
+      verifiedBlueTick: Boolean(targetEntry.doc.verifiedBlueTick),
+      enterpriseName: targetEntry.doc.enterpriseName || "",
+    });
+    return true;
+  } catch (err) {
+    console.warn("[KomoDB] autoAcceptOfficialRequestIfNeeded error:", err);
+    return false;
+  }
+}
+
 async function startServer() {
   loadDatabase();
+  seedOfficialAccount();
   lastFlushedAt = Date.now();
+
+  // Ephemeral RAM-only device login tracker (NEVER persisted to disk or WAL)
+  const recentDeviceLogins: Array<{
+    id: string;
+    username: string;
+    shortId: string;
+    device: string;
+    ip: string;
+    loggedInAt: number;
+  }> = [];
+
+  function recordEphemeralDeviceLogin(req: express.Request, username: string, shortId: string) {
+    try {
+      const ua = String(req.headers["user-agent"] || "");
+      const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+      const ipRaw = fwd || req.socket.remoteAddress || "";
+      const ipMasked = ipRaw ? ipRaw.replace(/(\.\d+)$/, ".***").replace(/^::ffff:/, "") : "unknown";
+      recentDeviceLogins.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        username,
+        shortId,
+        device: parseFriendlyDeviceLabel(ua),
+        ip: ipMasked,
+        loggedInAt: Date.now(),
+      });
+      if (recentDeviceLogins.length > 40) recentDeviceLogins.length = 40;
+    } catch {}
+  }
 
   const app = express();
   const httpServer = http.createServer(app);
@@ -1157,6 +1468,7 @@ async function startServer() {
         if (b.banned) {
           return res.json({ ok: false, banned: true, banUser: b.banTarget });
         }
+        recordEphemeralDeviceLogin(req, String(picked.doc.username || rawUsername), String(picked.doc.shortId || picked.key));
         return res.json({
           ok: true,
           userKey: picked.key,
@@ -1238,17 +1550,95 @@ async function startServer() {
     }
   });
 
+  // ===== Fast Server-Side Profile Photo Endpoint =====
+  app.get("/api/dp/:shortId", (req, res) => {
+    try {
+      const sid = String(req.params.shortId || "").trim();
+      const ns = String(req.query.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      if (!sid) return res.status(400).end();
+      const userEntry = findUserDocByShortId(ns, sid);
+      const dpRec = store.get(`${ns}_dp_store|${sid}`);
+      const doc = userEntry?.doc;
+      const userDpTs = Number(doc?.dpUpdatedAt || doc?._updatedAt || 0);
+      const recDpTs = Number(dpRec?.ts || dpRec?._updatedAt || 0);
+      const isCleared = doc?.dpCleared === true && userDpTs >= recDpTs;
+      const dpVal = isCleared
+        ? ""
+        : (typeof doc?.dp === "string" && doc.dp.length > 32 && !doc.dp.startsWith("data:image/svg+xml"))
+          ? doc.dp
+          : (dpRec && !dpRec.cleared && typeof dpRec.dp === "string" ? dpRec.dp : (typeof doc?.dp === "string" ? doc.dp : ""));
+
+      if (dpVal && (dpVal.startsWith("http://") || dpVal.startsWith("https://") || dpVal.startsWith("/uploads/"))) {
+        res.setHeader("Cache-Control", "public, max-age=300");
+        return res.redirect(302, dpVal);
+      }
+      if (dpVal && dpVal.startsWith("data:image/")) {
+        const commaIdx = dpVal.indexOf(",");
+        if (commaIdx > 0) {
+          const meta = dpVal.slice(5, commaIdx);
+          const mime = meta.split(";")[0] || "image/png";
+          const isBase64 = meta.includes(";base64");
+          const rawBody = dpVal.slice(commaIdx + 1);
+          const buf = isBase64 ? Buffer.from(rawBody, "base64") : Buffer.from(decodeURIComponent(rawBody), "utf8");
+          res.setHeader("Content-Type", mime);
+          res.setHeader("Cache-Control", "public, max-age=300");
+          return res.send(buf);
+        }
+      }
+      const label = String(doc?.username || sid).charAt(0).toUpperCase() || "K";
+      const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="#d1fae5"/><text x="48" y="60" font-family="Arial,sans-serif" font-weight="700" font-size="38" fill="#047857" text-anchor="middle">${label.replace(/[<>&"']/g, "")}</text></svg>`;
+      res.setHeader("Content-Type", "image/svg+xml");
+      res.setHeader("Cache-Control", "public, max-age=120");
+      return res.send(fallbackSvg);
+    } catch {
+      return res.status(404).end();
+    }
+  });
+
+  // ===== Ephemeral RAM-Only Device Login Log (NEVER saved in DB) =====
+  app.get("/api/admin/device-logins", (_req, res) => {
+    return res.json({
+      ok: true,
+      ephemeralRamOnly: true,
+      logins: recentDeviceLogins,
+    });
+  });
+
+  // ===== Admin Broadcast Official Notice =====
+  app.post("/api/admin/broadcast", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const text = String(req.body?.message || req.body?.text || "").trim().slice(0, 1200);
+      if (!text) return res.status(400).json({ ok: false, error: "Broadcast message cannot be empty" });
+      const { username: offUser, shortId: offSid } = getOfficialAccountCreds();
+      const now = Date.now();
+      const msgKey = now.toString(36) + Math.random().toString(36).slice(2, 8);
+      const msgPayload = {
+        sender: offUser,
+        senderId: offSid,
+        text: `📢 ${text}`,
+        type: "text",
+        timestamp: now,
+        ts: now,
+        verifiedBlueTick: true,
+        enterpriseName: "Kōmō Official",
+        isOfficialBroadcast: true,
+      };
+      applyPut(io, [`${ns}_chat_community`, msgKey], msgPayload);
+      io.emit("admin:broadcast", { text, timestamp: now, sender: "Kōmō Official" });
+      return res.json({ ok: true, id: msgKey, message: msgPayload });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Broadcast failed" });
+    }
+  });
+
   // ===== Authoritative Admin Users & Permanent Admin Link API =====
   app.get("/api/admin/users", (req, res) => {
     try {
       const nsFilter = String(req.query.ns || "").trim();
-      const allUsers: any[] = [];
-      for (const [id, doc] of store.entries()) {
-        const uIdx = id.indexOf("_users|");
-        if (uIdx <= 0 || !doc || typeof doc !== "object") continue;
-        const ns = id.slice(0, uIdx);
-        const userKey = id.slice(uIdx + "_users|".length);
-        const sid = String(doc.shortId || userKey);
+      const dedupedAll = collectDeduplicatedUsers(nsFilter || undefined);
+      const listSource = dedupedAll.length > 0 || !nsFilter ? dedupedAll : collectDeduplicatedUsers();
+      const users = listSource.map(({ ns, userKey, shortId: sid, doc }) => {
         const uname = String(doc.username || userKey);
         const dpRec = store.get(`${ns}_dp_store|${sid}`);
         const userDpTs = Number(doc.dpUpdatedAt || doc._updatedAt || 0);
@@ -1264,7 +1654,7 @@ async function startServer() {
         const statusDoc = store.get(`${ns}_status|${sid}`);
         const lastSeenTs = statusDoc ? Number(unwrapDoc(statusDoc) || 0) : 0;
 
-        allUsers.push({
+        return {
           ...unwrapDoc(doc),
           ns,
           userKey,
@@ -1275,11 +1665,11 @@ async function startServer() {
           hasPin: Boolean(doc.pin),
           isBanned: banCheck.banned,
           isAdminLinked: Boolean(linkDoc && linkDoc.linked !== false),
+          isPrivate: Boolean(doc.isPrivate),
+          isOfficialSystemAccount: Boolean(doc.isOfficialSystemAccount),
           lastSeenTs,
-        });
-      }
-      const filtered = nsFilter ? allUsers.filter((u) => u.ns === nsFilter) : allUsers;
-      const users = (filtered.length > 0 || !nsFilter) ? filtered : allUsers;
+        };
+      });
       users.sort((a, b) => Number(b.createdAt || b._updatedAt || 0) - Number(a.createdAt || a._updatedAt || 0));
       return res.json({ ok: true, users, count: users.length });
     } catch (err: any) {
@@ -1305,17 +1695,12 @@ async function startServer() {
       };
 
       const userMap = new Map<string, any>();
-      const shortIdToKey = new Map<string, string>();
+      const aliasToSid = new Map<string, string>();
+      const deduped = collectDeduplicatedUsers(ns);
 
-      for (const [id, rawDoc] of store.entries()) {
-        const uIdx = id.indexOf("_users|");
-        if (uIdx <= 0 || !rawDoc || typeof rawDoc !== "object") continue;
-        const docNs = id.slice(0, uIdx);
-        if (docNs !== ns) continue;
-        const userKey = id.slice(uIdx + "_users|".length);
+      for (const { userKey, shortId: sid, doc: rawDoc } of deduped) {
         const doc = unwrapDoc(rawDoc);
         if (!doc || doc._explicitDelete) continue;
-        const sid = String(doc.shortId || userKey);
         const uname = String(doc.username || userKey);
         const dpRec = store.get(`${ns}_dp_store|${sid}`);
         const userDpTs = Number(doc.dpUpdatedAt || rawDoc._updatedAt || 0);
@@ -1342,27 +1727,49 @@ async function startServer() {
           enterpriseCategory: doc.enterpriseCategory || "",
           accountType: doc.accountType || "personal",
           contacts: new Set<string>(rawContacts.filter((c: string) => !deletedSet.has(c))),
+          deleted: deletedSet,
           groups: [] as string[],
         });
-        shortIdToKey.set(sid, userKey);
+        aliasToSid.set(sid, sid);
+        aliasToSid.set(sid.toLowerCase(), sid);
+        aliasToSid.set(userKey, sid);
+        aliasToSid.set(userKey.toLowerCase(), sid);
+        if (uname) aliasToSid.set(uname.toLowerCase(), sid);
       }
 
-      // Also scan inbox to recover mutual accepted/auto_add connections
-      for (const sid of userMap.keys()) {
+      // Normalize contact aliases & recover mutual accepted/auto_add inbox connections
+      for (const [sid, uEntry] of userMap.entries()) {
+        const normalized = new Set<string>();
+        for (const c of Array.from(uEntry.contacts as Set<string>)) {
+          const resolved = aliasToSid.get(c) || aliasToSid.get(c.toLowerCase()) || c;
+          if (resolved !== sid && userMap.has(resolved) && !uEntry.deleted.has(resolved)) {
+            normalized.add(resolved);
+          }
+        }
+        uEntry.contacts = normalized;
+
         const inboxChildren = parentIndex.get(`${ns}_inbox_${sid}`);
         if (inboxChildren) {
-          const uEntry = userMap.get(sid);
           for (const childId of inboxChildren) {
             const idoc = store.get(childId);
             if (!idoc || typeof idoc !== "object") continue;
-            const peerSid = getKeyFromId(childId, idoc);
+            const rawPeer = getKeyFromId(childId, idoc);
+            const peerSid = aliasToSid.get(rawPeer) || aliasToSid.get(rawPeer.toLowerCase()) || rawPeer;
             const data = unwrapDoc(idoc);
             if (!data || data._explicitDelete) continue;
-            if (data.status === "accepted" || data.status === "auto_add") {
-              if (userMap.has(peerSid)) {
-                uEntry.contacts.add(peerSid);
-              }
+            if ((data.status === "accepted" || data.status === "auto_add") && peerSid !== sid && userMap.has(peerSid)) {
+              uEntry.contacts.add(peerSid);
             }
+          }
+        }
+      }
+
+      // Enforce symmetric bidirectional friend edges so tree never misses connections
+      for (const [sid, uEntry] of userMap.entries()) {
+        for (const peerSid of Array.from(uEntry.contacts as Set<string>)) {
+          const peer = userMap.get(peerSid);
+          if (peer && !peer.deleted.has(sid)) {
+            peer.contacts.add(sid);
           }
         }
       }
@@ -1626,13 +2033,12 @@ async function startServer() {
   });
 
   app.get("/api/db/health", (_req, res) => {
-    let usersCount = 0;
+    const usersCount = collectDeduplicatedUsers().length;
     let groupsCount = 0;
     let filesCount = 0;
     let adminLinksCount = 0;
-    for (const id of store.keys()) {
-      if (id.includes("_users|")) usersCount++;
-      else if (id.includes("_groups|")) groupsCount++;
+    for (const [id, doc] of store.entries()) {
+      if (id.includes("_groups|") && doc && !doc._explicitDelete) groupsCount++;
       else if (id.startsWith("komo_files|")) filesCount++;
       else if (id.startsWith("komo_admin_links|")) adminLinksCount++;
     }
@@ -1640,18 +2046,26 @@ async function startServer() {
     try {
       if (fs.existsSync(DB_FILE)) diskBytes = fs.statSync(DB_FILE).size;
     } catch {}
+    const uploadsBytes = getDirBytes(UPLOADS_DIR);
+    const { freeDiskBytes, totalDiskBytes } = getDiskSpaceStats(DATA_DIR);
     res.json({
       ok: true,
-      engine: "komo-local+wal+mirror",
+      engine: "komo-server-disk+wal+mirror",
       count: store.size,
       usersCount,
       groupsCount,
       filesCount,
       adminLinksCount,
       mirrorActive: fs.existsSync(MIRROR_DB_FILE),
+      mirrorDir: MIRROR_DIR,
       walActive: fs.existsSync(WAL_FILE),
       lastWalCompactedCount,
       diskBytes,
+      uploadsBytes,
+      freeDiskBytes,
+      totalDiskBytes,
+      serverHost: os.hostname(),
+      recentLoginsCount: recentDeviceLogins.length,
       lastFlushedAt,
     });
   });
@@ -1661,11 +2075,10 @@ async function startServer() {
       repairIncompleteUsers();
       flushDatabaseNow();
       lastFlushedAt = Date.now();
-      let totalUsers = 0;
+      const totalUsers = collectDeduplicatedUsers().length;
       let totalGroups = 0;
-      for (const id of store.keys()) {
-        if (id.includes("_users|")) totalUsers++;
-        else if (id.includes("_groups|")) totalGroups++;
+      for (const [id, doc] of store.entries()) {
+        if (id.includes("_groups|") && doc && !doc._explicitDelete) totalGroups++;
       }
       return res.json({
         ok: true,
@@ -1704,6 +2117,109 @@ async function startServer() {
       return res.send(JSON.stringify({ version: 2, exportedAt: Date.now(), count: Object.keys(snapshot).length, data: snapshot }));
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Export failed" });
+    }
+  });
+
+  // ===== Personal User Backup Export & Safe Restore (Scoped to Single User) =====
+  app.get("/api/db/my-backup", (req, res) => {
+    try {
+      const ns = String(req.query.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = String(req.query.shortId || "").trim();
+      if (!shortId) return res.status(400).json({ ok: false, error: "shortId required" });
+
+      const userEntry = findUserDocByShortId(ns, shortId);
+      if (!userEntry) return res.status(404).json({ ok: false, error: "Account not found" });
+
+      const snapshot: Record<string, StoredDoc> = {};
+      snapshot[userEntry.fullId] = userEntry.doc;
+      const regId = `${ns}_registry|${shortId}`;
+      if (store.has(regId)) snapshot[regId] = store.get(regId)!;
+      const dpId = `${ns}_dp_store|${shortId}`;
+      if (store.has(dpId)) snapshot[dpId] = store.get(dpId)!;
+
+      // User's inbox
+      const inboxPrefix = `${ns}_inbox_${shortId}|`;
+      for (const [id, doc] of store.entries()) {
+        if (id.startsWith(inboxPrefix)) snapshot[id] = doc;
+      }
+
+      // User's private chats (rooms containing their shortId)
+      const privPrefix = `${ns}_chat_private_`;
+      const myToken = shortId;
+      for (const [id, doc] of store.entries()) {
+        if (id.startsWith(privPrefix)) {
+          const roomPart = id.slice(privPrefix.length).split("|")[0] || "";
+          const parts = roomPart.split("_");
+          if (parts.includes(myToken)) snapshot[id] = doc;
+        }
+      }
+
+      // Groups user belongs to
+      const groupPrefix = `${ns}_groups|`;
+      const myGroupIds = new Set<string>();
+      for (const [id, doc] of store.entries()) {
+        if (!id.startsWith(groupPrefix) || !doc) continue;
+        const members = parseJsonArr(doc.members);
+        if (members.includes(shortId)) {
+          snapshot[id] = doc;
+          myGroupIds.add(id.slice(groupPrefix.length));
+        }
+      }
+
+      const safeName = String(userEntry.doc.username || shortId).replace(/[^a-zA-Z0-9_-]/g, "");
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Content-Disposition", `attachment; filename="komo-my-backup-${safeName}-${new Date().toISOString().slice(0, 10)}.json"`);
+      return res.send(JSON.stringify({
+        version: 2,
+        scope: "personal",
+        shortId,
+        ns,
+        exportedAt: Date.now(),
+        count: Object.keys(snapshot).length,
+        groupsIncluded: myGroupIds.size,
+        data: snapshot,
+      }));
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Personal backup failed" });
+    }
+  });
+
+  app.post("/api/db/restore-my-backup", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = String(req.body?.shortId || "").trim();
+      const backupObj = req.body?.backup || req.body;
+      const payload = backupObj?.data && typeof backupObj.data === "object" ? backupObj.data : null;
+      if (!shortId || !payload) {
+        return res.status(400).json({ ok: false, error: "Invalid personal backup file" });
+      }
+      if (backupObj.scope === "personal" && backupObj.shortId && backupObj.shortId !== shortId) {
+        return res.status(403).json({ ok: false, error: "This backup belongs to a different account" });
+      }
+
+      let restored = 0;
+      for (const [id, doc] of Object.entries(payload as Record<string, any>)) {
+        if (!doc || typeof doc !== "object" || id.startsWith("_")) continue;
+        // Strict scope: only restore records tied to this user's own account, inbox, private rooms, or groups
+        const allowed =
+          id.startsWith(`${ns}_users|`) ||
+          id === `${ns}_registry|${shortId}` ||
+          id === `${ns}_dp_store|${shortId}` ||
+          id.startsWith(`${ns}_inbox_${shortId}|`) ||
+          (id.startsWith(`${ns}_chat_private_`) && (id.slice(`${ns}_chat_private_`.length).split("|")[0] || "").split("_").includes(shortId)) ||
+          id.startsWith(`${ns}_groups|`);
+        if (!allowed) continue;
+        if (id.startsWith(`${ns}_users|`) && doc.shortId && doc.shortId !== shortId) continue;
+        if (mergeDocRecord(id, doc)) restored++;
+      }
+      repairIncompleteUsers();
+      if (restored > 0) {
+        flushDatabaseNow();
+        lastFlushedAt = Date.now();
+      }
+      return res.json({ ok: true, restored, shortId });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Personal restore failed" });
     }
   });
 
@@ -1872,8 +2388,13 @@ async function startServer() {
       let dp = typeof doc.dp === "string" ? doc.dp : "";
       let bio = "";
       let socials: any = {};
+      let isPriv = false;
       for (const [uid, udoc] of store.entries()) {
         if (uid.includes("_users|") && udoc && udoc.shortId === doc.shortId) {
+          isPriv = Boolean(udoc.isPrivate);
+          if (isPriv && !isContactOrPrivileged(DEFAULT_NS, exclude, String(doc.shortId), udoc)) {
+            break;
+          }
           verified = verified || Boolean(udoc.verifiedBlueTick);
           entName = udoc.enterpriseName || entName;
           dp = udoc.dp || dp;
@@ -1882,6 +2403,12 @@ async function startServer() {
             socials = typeof udoc.socials === "string" ? JSON.parse(udoc.socials || "{}") : (udoc.socials || {});
           } catch {}
           break;
+        }
+      }
+      if (isPriv) {
+        const ownerEntry = findUserDocByShortId(DEFAULT_NS, String(doc.shortId));
+        if (ownerEntry && !isContactOrPrivileged(DEFAULT_NS, exclude, String(doc.shortId), ownerEntry.doc)) {
+          continue;
         }
       }
 
@@ -1894,6 +2421,7 @@ async function startServer() {
         socials,
         verifiedBlueTick: verified,
         enterpriseName: entName,
+        isPrivate: isPriv,
         distanceKm: Number(dKm.toFixed(2)),
         distanceLabel: distLabel,
         updatedAt: Number(doc.updatedAt || now),
@@ -1906,17 +2434,16 @@ async function startServer() {
   app.get("/api/users/search", (req, res) => {
     const rawQ = String(req.query.q || "").trim().toLowerCase();
     const exclude = String(req.query.exclude || "").trim();
+    const requester = String(req.query.requester || exclude || "").trim();
     const cleanQ = rawQ.replace(/^@/, "").replace(/^komo_/, "");
     if (!cleanQ) return res.json({ ok: true, users: [] });
+    const deduped = collectDeduplicatedUsers();
     const matches: any[] = [];
-    for (const [id, doc] of store.entries()) {
-      const uIdx = id.indexOf("_users|");
-      if (uIdx <= 0) continue;
-      if (!doc || typeof doc !== "object") continue;
-      const userKey = id.slice(uIdx + "_users|".length);
-      const unameRaw = String(doc.username || userKey);
-      const sidRaw = String(doc.shortId || userKey);
+    for (const { ns, userKey, shortId: sidRaw, doc } of deduped) {
       if (exclude && sidRaw === exclude) continue;
+      const isPriv = Boolean(doc.isPrivate);
+      if (isPriv && !isContactOrPrivileged(ns, requester, sidRaw, doc)) continue;
+      const unameRaw = String(doc.username || userKey);
       const uname = unameRaw.toLowerCase();
       const ent = String(doc.enterpriseName || "").toLowerCase();
       const sid = sidRaw.toLowerCase();
@@ -1936,6 +2463,7 @@ async function startServer() {
           enterpriseName: doc.enterpriseName || "",
           enterpriseCategory: doc.enterpriseCategory || "",
           accountType: doc.accountType || "personal",
+          isPrivate: isPriv,
         });
       }
       if (matches.length >= 30) break;
@@ -1962,7 +2490,8 @@ async function startServer() {
       const pathArr = sanitizePath(req.body?.path);
       if (!pathArr) return res.status(400).json({ ok: false, error: "Invalid path" });
       const result = applyPut(io, pathArr, req.body?.data);
-      return res.json({ ok: true, id: result.id, key: result.key });
+      const autoAccepted = autoAcceptOfficialRequestIfNeeded(io, pathArr, req.body?.data);
+      return res.json({ ok: true, id: result.id, key: result.key, autoAccepted });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Failed to save node" });
     }
@@ -1973,8 +2502,10 @@ async function startServer() {
       const pathArr = sanitizePath(req.body?.path);
       if (!pathArr) return res.status(400).json({ ok: false, error: "Invalid path" });
       const rand = Date.now().toString(36) + Math.random().toString(36).substring(2, 10);
-      const result = applyPut(io, [...pathArr, rand], req.body?.data);
-      return res.json({ ok: true, id: result.id, key: result.key });
+      const fullPath = [...pathArr, rand];
+      const result = applyPut(io, fullPath, req.body?.data);
+      const autoAccepted = autoAcceptOfficialRequestIfNeeded(io, fullPath, req.body?.data);
+      return res.json({ ok: true, id: result.id, key: result.key, autoAccepted });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Failed to append node" });
     }

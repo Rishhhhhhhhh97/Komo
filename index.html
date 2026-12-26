@@ -1124,9 +1124,65 @@
             overflow-y: auto;
             touch-action: pan-y;
             overscroll-behavior-y: contain;
-            padding: 16px 16px calc(104px + env(safe-area-inset-bottom));
+            contain: layout style;
+            padding: 16px 16px calc(144px + env(safe-area-inset-bottom));
             -webkit-overflow-scrolling: touch;
         }
+        #content-me {
+            padding-bottom: 32px;
+        }
+        /* OnePlus-style clean official call dialer tiles (GPU-only, zero heavy blur) */
+        .op-call-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            background: transparent;
+            border: 0;
+            cursor: pointer;
+            padding: 4px 0;
+            transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .op-call-tile:active { transform: scale(0.92); }
+        .op-call-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        .op-call-circle.op-active {
+            background: #10b981;
+            border-color: #10b981;
+            color: #ffffff;
+        }
+        .op-call-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(226, 232, 240, 0.86);
+            letter-spacing: 0.01em;
+        }
+        .op-call-end-btn {
+            width: 72px;
+            height: 72px;
+            border-radius: 9999px;
+            background: #ef4444;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            border: 0;
+            box-shadow: 0 12px 28px rgba(239, 68, 68, 0.36);
+            transition: transform 0.12s ease, background-color 0.15s ease;
+        }
+        .op-call-end-btn:active { transform: scale(0.92); background: #dc2626; }
         #chat-messages {
             min-height: 0;
             overflow-y: auto;
@@ -3996,22 +4052,25 @@
                             <span class="text-[11px] text-slate-500 font-semibold">Storage</span>
                             <iconify-icon icon="lucide:hard-drive" class="text-emerald-500 text-base"></iconify-icon>
                         </div>
-                        <p class="text-xs font-bold text-green-600 leading-snug" id="db-sync-status">Disk + Mirror ✓</p>
+                        <p class="text-[11px] font-bold text-green-600 leading-snug" id="db-sync-status">Server Disk ✓</p>
                     </div>
                 </div>
 
-                <!-- Backup & Restore Strip -->
+                <!-- Backup, Broadcast & Restore Strip -->
                 <div class="glass-card-static rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
                             <iconify-icon icon="lucide:shield-check" class="text-xl"></iconify-icon>
                         </div>
                         <div class="min-w-0">
-                            <p class="text-[13px] font-bold text-slate-900">Vault &amp; Snapshot Backup</p>
-                            <p class="text-[11px] text-slate-500 truncate">Sync device caches, export or restore .json backups</p>
+                            <p class="text-[13px] font-bold text-slate-900">Server Vault &amp; Admin Tools</p>
+                            <p class="text-[11px] text-slate-500 truncate">Sync devices, broadcast notices, or export/restore .json</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="adminSendBroadcast()" class="px-3.5 py-2 rounded-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap">
+                            <iconify-icon icon="lucide:megaphone" class="text-sm"></iconify-icon> Broadcast
+                        </button>
                         <button type="button" id="admin-refresh-vault-btn" onclick="refreshAdminVaultAndDevices()" class="px-3.5 py-2 rounded-full komo-emerald-glass-btn text-xs font-bold flex items-center gap-1.5">
                             <iconify-icon icon="lucide:refresh-cw" class="text-sm"></iconify-icon> Sync Devices
                         </button>
@@ -4022,6 +4081,23 @@
                             <iconify-icon icon="lucide:upload" class="text-sm"></iconify-icon> Restore
                         </button>
                         <input type="file" id="admin-db-import-input" accept="application/json,.json" class="hidden" onchange="importAdminDbBackup(event)">
+                    </div>
+                </div>
+
+                <!-- Ephemeral RAM-Only Device Login Log (NEVER saved in DB) -->
+                <div class="glass-card-static rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[13px] font-bold text-slate-900 flex items-center gap-1.5">
+                                <iconify-icon icon="lucide:smartphone" class="text-emerald-600 text-base"></iconify-icon>
+                                Recent Device Logins
+                            </p>
+                            <p class="text-[10.5px] text-slate-500">Live memory only · Never saved to database</p>
+                        </div>
+                        <button type="button" onclick="loadAdminDeviceLogins()" class="px-2.5 py-1 rounded-full glass-btn text-[11px] font-bold text-slate-600">Refresh</button>
+                    </div>
+                    <div id="admin-device-logins-list" class="space-y-1.5 max-h-40 overflow-y-auto hide-scroll text-xs text-slate-500">
+                        <p class="text-[11px] text-slate-400 py-1">No logins recorded since server started.</p>
                     </div>
                 </div>
 
@@ -4341,6 +4417,56 @@
                         </div>
                     </div>
 
+                    <div class="p-5 flex justify-between items-center gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 shrink-0">
+                                <iconify-icon icon="lucide:lock" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">Private Profile</h3>
+                                <p id="setting-private-desc" class="text-xs text-slate-500 mt-0.5 truncate">Hide account from search &amp; nearby people</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="setting-private-profile" class="sr-only peer" onchange="togglePrivateProfile(this.checked)">
+                            <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                        </label>
+                    </div>
+
+                    <button type="button" class="w-full text-left p-5 flex justify-between items-center gap-4 hover:bg-green-50/40 transition-colors" onclick="closeSettings(); launchMusicWorld();">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                <iconify-icon icon="mingcute:music-2-fill" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">Kōmō Music</h3>
+                                <p class="text-xs text-slate-500 mt-0.5 truncate">Open separate ad-free music app · Back anytime</p>
+                            </div>
+                        </div>
+                        <iconify-icon icon="lucide:arrow-up-right" class="text-emerald-600 text-xl shrink-0"></iconify-icon>
+                    </button>
+
+                    <div class="p-5 space-y-3">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                <iconify-icon icon="lucide:database-backup" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">My Personal Backup</h3>
+                                <p class="text-xs text-slate-500 mt-0.5 truncate">Save or restore your chats &amp; contacts (.json)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="exportMyPersonalBackup()" class="flex-1 py-2.5 px-3 rounded-xl komo-emerald-glass-btn text-xs font-bold flex items-center justify-center gap-1.5">
+                                <iconify-icon icon="lucide:download" class="text-sm"></iconify-icon> Download Backup
+                            </button>
+                            <button type="button" onclick="document.getElementById('my-backup-import-input').click()" class="flex-1 py-2.5 px-3 rounded-xl glass-btn text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5">
+                                <iconify-icon icon="lucide:upload" class="text-sm"></iconify-icon> Restore Backup
+                            </button>
+                            <input type="file" id="my-backup-import-input" accept="application/json,.json" class="hidden" onchange="importMyPersonalBackup(event)">
+                        </div>
+                    </div>
+
                     <button type="button" class="w-full text-left p-5 flex justify-between items-center gap-4 hover:bg-green-50/40 transition-colors" onclick="openEnterpriseRequestModal()">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="w-10 h-10 rounded-2xl bg-sky-50 border border-sky-200/70 flex items-center justify-center shrink-0">
@@ -4414,9 +4540,6 @@
             <div class="komo-inner flex items-center justify-between fade-in-up">
                 <h1 id="main-header-title" class="komo-wordmark">komo</h1>
                 <div class="flex items-center gap-2">
-                    <button onclick="launchMusicWorld()" class="km-header-launch-btn" aria-label="Open Kōmō Music World" title="Kōmō Music · Ad-Free">
-                        <iconify-icon icon="mingcute:music-2-fill" class="text-lg"></iconify-icon>
-                    </button>
                     <button onclick="toggleSearchBar()" class="w-10 h-10 rounded-full glass-btn flex items-center justify-center text-slate-500 hover:text-green-600" aria-label="Search chats and contacts" title="Search">
                         <iconify-icon icon="lucide:search" class="text-xl"></iconify-icon>
                     </button>
@@ -4461,16 +4584,6 @@
                         <button type="button" onclick="promptEnableCallNotifications()" class="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold shrink-0 active:scale-95 transition-transform">Allow</button>
                         <button type="button" onclick="dismissNotifBanner()" class="w-6 h-6 rounded-full text-slate-400 hover:text-slate-600 flex items-center justify-center shrink-0" aria-label="Dismiss"><iconify-icon icon="lucide:x" class="text-xs"></iconify-icon></button>
                     </div>
-                    <!-- Status / Stories Strip (Restored front-and-center on Chats!) -->
-                    <div id="status-strip-wrap" class="glass-sheet px-4 py-3 fade-in-up">
-                        <div class="flex items-center justify-between mb-2 px-0.5">
-                            <span class="text-xs font-bold text-slate-700">Status</span>
-                            <button type="button" onclick="openStatusCreateModal()" class="px-3 py-1 rounded-full glass-btn text-[11px] font-bold text-emerald-700 flex items-center gap-1 cursor-pointer">
-                                <iconify-icon icon="lucide:plus" class="text-xs"></iconify-icon> Add Status
-                            </button>
-                        </div>
-                        <div id="status-strip-list" class="flex items-start gap-3 overflow-x-auto hide-scroll pb-0.5"></div>
-                    </div>
                     <!-- Sleek Floating Quick Actions Strip -->
                     <div class="flex items-center gap-2.5 fade-in-up stagger-1">
                         <button type="button" onclick="openCreateCallLinkModal()" class="flex-1 min-h-[46px] px-4 py-2.5 rounded-full komo-emerald-glass-btn flex items-center justify-center gap-2 text-[13px] font-bold">
@@ -4489,10 +4602,6 @@
                 <div id="content-contacts" class="tab-content hidden space-y-4">
                     <!-- Circular Liquid Glass Action Dock -->
                     <div class="komo-dock-scroller hide-scroll fade-in-up stagger-1">
-                        <button type="button" class="komo-dock-btn" onclick="openStatusCreateModal()">
-                            <span class="komo-dock-orb"><iconify-icon icon="mingcute:add-circle-line"></iconify-icon></span>
-                            <span class="komo-dock-label">Status</span>
-                        </button>
                         <button type="button" class="komo-dock-btn" onclick="openFindUsersModal()">
                             <span class="komo-dock-orb"><iconify-icon icon="mingcute:search-3-line"></iconify-icon></span>
                             <span class="komo-dock-label">Find</span>
@@ -4939,112 +5048,122 @@
         </div>
     </div>
 
-    <!-- VOICE-ONLY Full Screen WebRTC Call UI (Clean Emerald Avatar UI) -->
-    <div id="call-ui" class="fixed inset-0 z-[200] hidden flex-col items-center justify-between view-slide translate-y-full py-12 px-6" style="background: radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.22) 0%, rgba(6, 78, 59, 0.24) 36%, rgba(8, 13, 12, 0.98) 72%, #050a08 100%);">
+    <!-- OnePlus-Style Official Clean Full-Screen Call Dialer UI -->
+    <div id="call-ui" class="fixed inset-0 z-[200] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: linear-gradient(180deg, #0c1713 0%, #070e0b 55%, #040706 100%);">
         <!-- Real WebRTC remote audio output -->
         <audio id="call-remote-audio" autoplay playsinline class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></audio>
         <img id="call-bg-blur" src="" alt="" class="hidden">
 
-        <!-- Minimize to Draggable Dynamic Island button -->
-        <button type="button" onclick="minimizeCallUI()" class="absolute left-5 top-[max(env(safe-area-inset-top),20px)] z-30 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white shadow-lg bouncy-tap" aria-label="Minimize call" title="Minimize call">
-            <iconify-icon icon="lucide:chevron-down" class="text-2xl"></iconify-icon>
-        </button>
-
-        <!-- Top Info -->
-        <div class="relative z-20 flex flex-col items-center pt-6 text-center max-w-sm px-4">
-            <span class="text-xs font-bold tracking-wide text-emerald-300/95 mb-2">Voice Call</span>
-            <div class="flex items-center justify-center gap-2 max-w-full mb-1">
-                <h2 id="call-title" class="text-white text-3xl sm:text-4xl font-bold tracking-tight truncate">Caller</h2>
-                <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
+        <!-- Top Dialer Bar -->
+        <div class="relative z-20 w-full max-w-md flex items-center justify-between pt-[max(env(safe-area-inset-top),8px)]">
+            <button type="button" onclick="minimizeCallUI()" class="w-10 h-10 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-white" aria-label="Minimize call" title="Minimize call">
+                <iconify-icon icon="lucide:chevron-down" class="text-xl"></iconify-icon>
+            </button>
+            <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300/95 tracking-wide">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span>Kōmō Voice</span>
             </div>
-            <p id="call-enterprise-label" class="hidden text-xs font-semibold text-emerald-300 truncate mb-1"></p>
-            <p id="call-subtitle" class="text-slate-200/90 text-base font-medium tabular-nums">Calling...</p>
-            <div id="call-quality-badge" class="hidden mt-2.5 px-3 py-1 rounded-full bg-white/10 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 items-center gap-1.5">
-                <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-xs"></iconify-icon>
-                <span id="call-quality-text">HD Audio</span>
+            <div id="call-quality-badge" class="hidden px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200 items-center gap-1">
+                <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
+                <span id="call-quality-text">HD</span>
             </div>
         </div>
 
-        <!-- Clean Circular Caller Avatar with Subtle Emerald Pulse Ring -->
-        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full">
-            <div id="call-avatar-wrap" class="call-avatar-wrap is-ringing">
+        <!-- Caller Header + Crisp Circular Avatar -->
+        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-5">
+            <div class="flex flex-col items-center gap-1 px-4 max-w-full">
+                <div class="flex items-center justify-center gap-2 max-w-full">
+                    <h2 id="call-title" class="text-white text-[30px] sm:text-[34px] font-bold tracking-tight truncate">Caller</h2>
+                    <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
+                </div>
+                <p id="call-enterprise-label" class="hidden text-xs font-semibold text-emerald-300 truncate"></p>
+                <p id="call-subtitle" class="text-slate-300 text-base font-medium tabular-nums mt-0.5">Calling...</p>
+            </div>
+
+            <div id="call-avatar-wrap" class="call-avatar-wrap is-ringing mt-2">
                 <div class="call-pulse-ring call-avatar-ring"></div>
                 <div class="call-pulse-ring call-avatar-ring ring-b"></div>
                 <img id="call-avatar" src="" alt="Caller avatar" class="call-avatar-img">
             </div>
 
-            <!-- In-Call DTMF Keypad (Toggled by Keypad button) -->
-            <div id="call-dtmf-pad" class="hidden mt-8 rounded-3xl p-4 w-full max-w-[260px] bg-slate-900/75 border border-white/20 backdrop-blur-xl shadow-2xl">
-                <div id="call-dtmf-display" class="text-center text-lg font-bold text-white tracking-widest min-h-[28px] mb-2 tabular-nums"></div>
+            <!-- In-Call DTMF Keypad (Toggled by Keypad tile) -->
+            <div id="call-dtmf-pad" class="hidden mt-2 rounded-3xl p-4 w-full max-w-[260px] bg-[#121c18] border border-white/12 shadow-2xl">
+                <div id="call-dtmf-display" class="text-center text-lg font-bold text-white tracking-widest min-h-[26px] mb-2 tabular-nums"></div>
                 <div class="grid grid-cols-3 gap-2">
-                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">1</button>
-                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">2</button>
-                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">3</button>
-                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">4</button>
-                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">5</button>
-                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">6</button>
-                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">7</button>
-                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">8</button>
-                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">9</button>
-                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">*</button>
-                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">0</button>
-                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/10 hover:bg-white/20 border border-white/15 rounded-2xl h-12 font-bold text-lg text-white">#</button>
+                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">1</button>
+                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">2</button>
+                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">3</button>
+                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">4</button>
+                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">5</button>
+                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">6</button>
+                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">7</button>
+                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">8</button>
+                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">9</button>
+                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">*</button>
+                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">0</button>
+                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">#</button>
                 </div>
             </div>
         </div>
 
         <!-- Incoming Call Controls -->
-        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-4">
-            <div class="flex flex-col items-center gap-2">
-                <button type="button" onclick="declineIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center text-3xl shadow-xl shadow-red-500/35 bouncy-tap" aria-label="Decline call">
+        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-[max(env(safe-area-inset-bottom),16px)]">
+            <div class="flex flex-col items-center gap-2.5">
+                <button type="button" onclick="declineIncomingCall()" class="op-call-end-btn" aria-label="Decline call">
                     <iconify-icon icon="lucide:phone-off"></iconify-icon>
                 </button>
                 <span class="text-xs font-semibold text-slate-300">Decline</span>
             </div>
-            <div class="flex flex-col items-center gap-2">
-                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-3xl shadow-xl shadow-emerald-500/35 bouncy-tap" aria-label="Accept call">
+            <div class="flex flex-col items-center gap-2.5">
+                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-3xl shadow-xl shadow-emerald-500/35" aria-label="Accept call">
                     <iconify-icon icon="lucide:phone"></iconify-icon>
                 </button>
                 <span class="text-xs font-semibold text-slate-300">Accept</span>
             </div>
         </div>
 
-        <!-- Active / Outgoing Call Controls -->
-        <div id="call-active-controls" class="relative z-20 w-full max-w-md flex flex-col items-center gap-6 pb-4">
-            <div class="grid grid-cols-5 gap-2 sm:gap-3 w-full">
-                <button type="button" class="flex flex-col items-center gap-1.5 group bouncy-tap" onclick="toggleCallMute()">
-                    <div id="call-mute-wrap" class="rounded-full bg-white/12 border border-white/25 backdrop-blur-xl flex items-center justify-center text-white text-xl sm:text-2xl shadow-lg" style="width:52px;height:52px;">
+        <!-- Active / Outgoing Call Controls (OnePlus-style 3x2 Official Grid) -->
+        <div id="call-active-controls" class="relative z-20 w-full max-w-[330px] flex flex-col items-center gap-7 pb-[max(env(safe-area-inset-bottom),12px)]">
+            <div class="grid grid-cols-3 gap-x-6 gap-y-4 w-full">
+                <button type="button" class="op-call-tile" onclick="toggleCallMute()">
+                    <span id="call-mute-wrap" class="op-call-circle">
                         <iconify-icon id="call-mute-icon" icon="lucide:mic"></iconify-icon>
-                    </div>
-                    <span class="text-[11px] font-semibold text-slate-300">Mute</span>
+                    </span>
+                    <span class="op-call-label">Mute</span>
                 </button>
-                <button type="button" class="flex flex-col items-center gap-1.5 group bouncy-tap" onclick="toggleCallHold()">
-                    <div id="call-hold-wrap" class="rounded-full bg-white/12 border border-white/25 backdrop-blur-xl flex items-center justify-center text-white text-xl sm:text-2xl shadow-lg" style="width:52px;height:52px;">
-                        <iconify-icon id="call-hold-icon" icon="lucide:pause"></iconify-icon>
-                    </div>
-                    <span id="call-hold-label" class="text-[11px] font-semibold text-slate-300">Hold</span>
-                </button>
-                <button type="button" class="flex flex-col items-center gap-1.5 group bouncy-tap" onclick="openConferenceInviteModal()">
-                    <div class="rounded-full bg-white/12 border border-sky-300/35 backdrop-blur-xl flex items-center justify-center text-sky-300 text-xl sm:text-2xl shadow-lg" style="width:52px;height:52px;">
-                        <iconify-icon icon="lucide:user-plus"></iconify-icon>
-                    </div>
-                    <span class="text-[11px] font-semibold text-slate-300">Add</span>
-                </button>
-                <button type="button" class="flex flex-col items-center gap-1.5 group bouncy-tap" onclick="toggleCallKeypad()">
-                    <div id="call-keypad-wrap" class="rounded-full bg-white/12 border border-white/25 backdrop-blur-xl flex items-center justify-center text-white text-xl sm:text-2xl shadow-lg" style="width:52px;height:52px;">
+                <button type="button" class="op-call-tile" onclick="toggleCallKeypad()">
+                    <span id="call-keypad-wrap" class="op-call-circle">
                         <iconify-icon icon="lucide:grid-3x3"></iconify-icon>
-                    </div>
-                    <span class="text-[11px] font-semibold text-slate-300">Keypad</span>
+                    </span>
+                    <span class="op-call-label">Keypad</span>
                 </button>
-                <button type="button" class="flex flex-col items-center gap-1.5 group bouncy-tap" onclick="toggleCallSpeaker()">
-                    <div id="call-speaker-wrap" class="rounded-full bg-white/12 border border-white/25 backdrop-blur-xl flex items-center justify-center text-white text-xl sm:text-2xl shadow-lg" style="width:52px;height:52px;">
+                <button type="button" class="op-call-tile" onclick="toggleCallSpeaker()">
+                    <span id="call-speaker-wrap" class="op-call-circle">
                         <iconify-icon id="call-speaker-icon" icon="lucide:volume-2"></iconify-icon>
-                    </div>
-                    <span class="text-[11px] font-semibold text-slate-300">Speaker</span>
+                    </span>
+                    <span class="op-call-label">Speaker</span>
+                </button>
+                <button type="button" class="op-call-tile" onclick="toggleCallHold()">
+                    <span id="call-hold-wrap" class="op-call-circle">
+                        <iconify-icon id="call-hold-icon" icon="lucide:pause"></iconify-icon>
+                    </span>
+                    <span id="call-hold-label" class="op-call-label">Hold</span>
+                </button>
+                <button type="button" class="op-call-tile" onclick="openConferenceInviteModal()">
+                    <span class="op-call-circle">
+                        <iconify-icon icon="lucide:user-plus"></iconify-icon>
+                    </span>
+                    <span class="op-call-label">Add</span>
+                </button>
+                <button type="button" class="op-call-tile" onclick="switchVoiceCallToVideo()">
+                    <span class="op-call-circle text-emerald-300 border-emerald-400/25">
+                        <iconify-icon icon="lucide:video"></iconify-icon>
+                    </span>
+                    <span class="op-call-label">Video</span>
                 </button>
             </div>
 
-            <button type="button" onclick="endCall()" class="w-[74px] h-[74px] rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white text-3xl shadow-xl shadow-red-500/40 bouncy-tap" aria-label="End call">
+            <button type="button" onclick="endCall()" class="op-call-end-btn" aria-label="End call">
                 <iconify-icon icon="lucide:phone-off"></iconify-icon>
             </button>
         </div>
@@ -11374,6 +11493,7 @@
             syncThemeControls();
             syncBgCallToggle();
             syncSessionSettingUI();
+            if (typeof syncPrivateProfileUI === 'function') syncPrivateProfileUI();
             if (typeof syncPerfAndVideoSettingsUI === 'function') syncPerfAndVideoSettingsUI();
             pushNavLayer('view-settings', () => closeSettings(true));
             setTimeout(() => { view.classList.remove('translate-x-full'); }, 10);
@@ -11810,6 +11930,11 @@
                 const res = await fetch(`/api/admin/users?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, { cache: 'no-store' });
                 const j = await res.json().catch(() => null);
                 if (j && j.ok && Array.isArray(j.users)) {
+                    const validIds = new Set(j.users.map(u => 'adm-' + u.shortId));
+                    if (currentUser && currentUser.shortId) validIds.add('adm-' + currentUser.shortId);
+                    document.querySelectorAll('#admin-users-list [id^="adm-"]').forEach(el => {
+                        if (!validIds.has(el.id)) el.remove();
+                    });
                     j.users.forEach(u => upsertAdminUserCard(u, u.shortId));
                 }
 
@@ -11830,6 +11955,7 @@
                 }
 
                 updateAdminUserCount();
+                if (typeof loadAdminDeviceLogins === 'function') loadAdminDeviceLogins();
                 if (empty && !document.querySelector('#admin-users-list [id^="adm-"]')) {
                     empty.innerText = 'No users saved on disk yet. Sign up or use Sync Devices to restore from device cache.';
                 }
@@ -11866,16 +11992,10 @@
             const list = document.getElementById('admin-users-list');
             const appealsList = document.getElementById('admin-appeals-list');
             const entList = document.getElementById('admin-enterprise-list');
-            const statusEl = document.getElementById('db-sync-status');
-            if (statusEl) {
-                statusEl.innerText = 'Online (Live)';
-                statusEl.classList.remove('text-slate-500', 'text-amber-600');
-                statusEl.classList.add('text-green-600');
-            }
-            
             refreshAdminCloudStatus();
             attachGlobalDpSyncListener();
             loadAdminUsersSnapshot();
+            if (typeof loadAdminDeviceLogins === 'function') loadAdminDeviceLogins();
             if (window.adminListenersAttached) return;
             window.adminListenersAttached = true;
             if (typeof attachAdminGroupListeners === 'function') attachAdminGroupListeners();
@@ -14910,21 +15030,31 @@
                     entEl.classList.add('hidden');
                 }
             }
+            const myContactsArr = (currentUser && Array.isArray(currentUser.contacts)) ? currentUser.contacts : [];
+            const isSelf = currentUser && currentUser.shortId === sid;
+            const isPrivLocked = Boolean(merged.isPrivate) && !isSelf && !myContactsArr.includes(sid);
+
             if (idEl) idEl.innerText = `komo_${sid}`;
-            if (bioEl) bioEl.innerText = merged.bio || 'Hey there! I am using Kōmō.';
+            if (bioEl) bioEl.innerText = isPrivLocked ? 'Private Account · Bio hidden from non-contacts' : (merged.bio || 'Hey there! I am using Kōmō.');
 
             let socials = merged.socials || {};
             if (typeof socials === 'string') { try { socials = JSON.parse(socials); } catch (_) { socials = {}; } }
             const socialItems = [];
-            if (socials.instagram) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-pink-50 border border-pink-100 text-pink-600 text-xs font-bold truncate">IG @${escapeHtml(socials.instagram)}</span>`);
-            if (socials.twitter) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 text-xs font-bold truncate">X @${escapeHtml(socials.twitter)}</span>`);
+            if (!isPrivLocked) {
+                if (socials.instagram) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-pink-50 border border-pink-100 text-pink-600 text-xs font-bold truncate">IG @${escapeHtml(socials.instagram)}</span>`);
+                if (socials.twitter) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 text-xs font-bold truncate">X @${escapeHtml(socials.twitter)}</span>`);
+            }
             if (socBox && socList) {
                 socBox.classList.toggle('hidden', socialItems.length === 0);
                 socList.innerHTML = socialItems.join('');
             }
             if (metaEl) {
-                const onlineStr = isUserOnline(sid) ? 'Online now' : formatLastSeen(contactStatusMap[sid], false);
-                metaEl.innerText = `${merged.accountType === 'enterprise' ? 'Enterprise Account' : 'Personal Account'} · ${onlineStr}`;
+                if (isPrivLocked) {
+                    metaEl.innerText = 'Private Account';
+                } else {
+                    const onlineStr = isUserOnline(sid) ? 'Online now' : formatLastSeen(contactStatusMap[sid], false);
+                    metaEl.innerText = `${merged.accountType === 'enterprise' ? 'Enterprise Account' : 'Personal Account'} · ${onlineStr}`;
+                }
             }
 
             const btnChat = document.getElementById('prof-btn-chat');
@@ -17367,7 +17497,7 @@
             container.classList.remove('hidden');
             container.innerHTML = '<div class="text-center py-3 text-slate-400 text-xs font-medium">Searching users...</div>';
             try {
-                const res = await fetch(`/api/users/search?q=${encodeURIComponent(query)}&exclude=${encodeURIComponent(exclude)}`);
+                const res = await fetch(`/api/users/search?q=${encodeURIComponent(query)}&exclude=${encodeURIComponent(exclude)}&requester=${encodeURIComponent(exclude)}`);
                 const json = await res.json();
                 const users = Array.isArray(json?.users) ? json.users : [];
                 if (users.length === 0) {
@@ -17432,19 +17562,34 @@
                         enterpriseName: targetMeta.enterpriseName || ''
                     })
                 ]);
-                sentRequests[sid] = {
-                    status: 'sent_pending',
-                    username: targetMeta.username || uname,
-                    dp: targetMeta.dp || defaultDP,
-                    verifiedBlueTick: !!targetMeta.verifiedBlueTick,
-                    enterpriseName: targetMeta.enterpriseName || ''
-                };
-                if (btnEl) {
-                    btnEl.innerText = 'Pending';
-                    btnEl.className = 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-500 font-semibold text-xs shrink-0';
+                const isOfficialAutoAccept = Boolean(currentUser.autoAcceptOutboundRequests || currentUser.isOfficialSystemAccount);
+                if (isOfficialAutoAccept) {
+                    if (!Array.isArray(currentUser.contacts)) currentUser.contacts = [];
+                    if (!currentUser.contacts.includes(sid)) currentUser.contacts.push(sid);
+                    if (typeof saveLocal === 'function') saveLocal();
+                    if (btnEl) {
+                        btnEl.innerText = 'Chat';
+                        btnEl.disabled = false;
+                        btnEl.className = 'px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200 text-green-700 font-bold text-xs bouncy-tap shrink-0';
+                        btnEl.onclick = () => { closeFindUsersModal(); openChat(sid, targetMeta.username || uname); };
+                    }
+                    renderChats();
+                    showToast('Connected!', `@${uname} auto-accepted your official request.`, targetMeta.dp || defaultDP, null, targetMeta);
+                } else {
+                    sentRequests[sid] = {
+                        status: 'sent_pending',
+                        username: targetMeta.username || uname,
+                        dp: targetMeta.dp || defaultDP,
+                        verifiedBlueTick: !!targetMeta.verifiedBlueTick,
+                        enterpriseName: targetMeta.enterpriseName || ''
+                    };
+                    if (btnEl) {
+                        btnEl.innerText = 'Pending';
+                        btnEl.className = 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-500 font-semibold text-xs shrink-0';
+                    }
+                    renderChats();
+                    showToast('Request Sent!', `Contact request sent to @${uname}`, targetMeta.dp || defaultDP, null, targetMeta);
                 }
-                renderChats();
-                showToast('Request Sent!', `Contact request sent to @${uname}`, targetMeta.dp || defaultDP, null, targetMeta);
             } catch (e) {
                 if (btnEl) { btnEl.disabled = false; btnEl.innerText = 'Add'; }
                 showToast('Failed', 'Could not send request. Try again.');
@@ -17946,7 +18091,8 @@
             if (_grpAddTimer) clearTimeout(_grpAddTimer);
             _grpAddTimer = setTimeout(async () => {
                 try {
-                    const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
+                    const reqSid = (currentUser && currentUser.shortId) || '';
+                    const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}&requester=${encodeURIComponent(reqSid)}`);
                     const json = await res.json();
                     const g = windowGroupsMap[gid];
                     const users = (json.users || []).filter(u => g && !g.members.includes(u.shortId));
@@ -18258,18 +18404,34 @@
         }
         window.rehydrateCachedContactsAndGroups = rehydrateCachedContactsAndGroups;
 
+        function fmtBytesShort(bytes) {
+            const b = Number(bytes || 0);
+            if (!b || b < 1024) return b + ' B';
+            if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+            if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+            return (b / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
+        }
+
         async function refreshAdminCloudStatus() {
             const el = document.getElementById('db-sync-status');
             const gEl = document.getElementById('db-total-groups');
+            const uEl = document.getElementById('db-total-users');
             try {
-                const res = await fetch('/api/db/health');
+                const res = await fetch('/api/db/health?_t=' + Date.now(), { cache: 'no-store' });
                 const json = await res.json();
                 if (gEl && typeof json.groupsCount === 'number') gEl.innerText = json.groupsCount;
+                if (uEl && typeof json.usersCount === 'number' && !document.querySelector('#admin-users-list [id^="adm-"]')) {
+                    uEl.innerText = json.usersCount;
+                }
                 if (el) {
                     if (json && json.ok) {
-                        el.innerText = json.mirrorActive ? 'Disk + Mirror ✓' : 'Local WAL ✓';
-                        el.className = 'text-xs font-bold text-green-600 leading-snug mt-0.5';
-                        el.title = `Engine: ${json.engine || 'komo-local'} · ${json.count || 0} records`;
+                        const usedMb = fmtBytesShort((json.diskBytes || 0) + (json.uploadsBytes || 0));
+                        const freeStr = json.freeDiskBytes ? ` · ${fmtBytesShort(json.freeDiskBytes)} free` : '';
+                        el.innerText = json.mirrorActive
+                            ? `Server + Mirror ✓\n${usedMb}${freeStr}`
+                            : `Server Disk ✓\n${usedMb}${freeStr}`;
+                        el.className = 'text-[11px] font-bold text-green-600 leading-snug whitespace-pre-line tabular-nums';
+                        el.title = `Host: ${json.serverHost || 'VPS'} · Engine: ${json.engine || 'komo-server'} · ${json.count || 0} records`;
                     } else {
                         el.innerText = 'Checking...';
                     }
@@ -18277,6 +18439,134 @@
             } catch (e) {
                 if (el) el.innerText = 'Offline';
             }
+        }
+
+        async function loadAdminDeviceLogins() {
+            const box = document.getElementById('admin-device-logins-list');
+            if (!box) return;
+            try {
+                const res = await fetch('/api/admin/device-logins?_t=' + Date.now(), { cache: 'no-store' });
+                const json = await res.json();
+                const list = Array.isArray(json?.logins) ? json.logins : [];
+                if (list.length === 0) {
+                    box.innerHTML = '<p class="text-[11px] text-slate-400 py-1">No logins recorded since server started.</p>';
+                    return;
+                }
+                box.innerHTML = list.slice(0, 15).map(item => {
+                    const t = new Date(Number(item.loggedInAt || Date.now()));
+                    const timeStr = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    return `<div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-50/90 border border-slate-200/70">
+                        <div class="min-w-0">
+                            <span class="font-bold text-slate-800">@${escapeHtml(item.username || 'user')}</span>
+                            <span class="text-slate-500"> · ${escapeHtml(item.device || 'Device')}</span>
+                        </div>
+                        <span class="text-[10.5px] font-semibold text-emerald-700 shrink-0 tabular-nums">${timeStr}</span>
+                    </div>`;
+                }).join('');
+            } catch {
+                box.innerHTML = '<p class="text-[11px] text-slate-400 py-1">Could not fetch live logins.</p>';
+            }
+        }
+
+        function adminSendBroadcast() {
+            showPrompt('Broadcast Official Notice', 'Send an announcement to Community chat as Kōmō Official:', '', false, async (msg) => {
+                const text = String(msg || '').trim();
+                if (!text) return;
+                try {
+                    const res = await fetch('/api/admin/broadcast', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ns: NS, message: text })
+                    });
+                    const json = await res.json();
+                    if (json && json.ok) {
+                        showToast('Broadcast Sent!', 'Posted to Community as Kōmō Official', 'success');
+                    } else {
+                        showToast('Failed', json?.error || 'Could not send broadcast', 'error');
+                    }
+                } catch {
+                    showToast('Failed', 'Network error while broadcasting', 'error');
+                }
+            });
+        }
+
+        function syncPrivateProfileUI() {
+            const cb = document.getElementById('setting-private-profile');
+            const desc = document.getElementById('setting-private-desc');
+            const isPriv = Boolean(currentUser && currentUser.isPrivate);
+            if (cb) cb.checked = isPriv;
+            if (desc) desc.innerText = isPriv ? 'Private ON · Hidden from search & nearby' : 'Hide account from search & nearby people';
+        }
+
+        function togglePrivateProfile(checked) {
+            if (!currentUser) return;
+            const val = Boolean(checked);
+            currentUser.isPrivate = val;
+            if (typeof saveLocal === 'function') saveLocal();
+            const uKey = getMyUserKey();
+            if (uKey && typeof gun !== 'undefined') {
+                gun.get(`${NS}_users`).get(uKey).put({ isPrivate: val, userKey: uKey });
+            }
+            syncPrivateProfileUI();
+            showToast(val ? 'Profile is Private' : 'Profile is Public', val ? 'Hidden from search & nearby discovery' : 'Visible in search again');
+        }
+
+        async function exportMyPersonalBackup() {
+            if (!currentUser || !currentUser.shortId) {
+                showToast('Sign in required', 'Log in first to export your backup.', 'error');
+                return;
+            }
+            try {
+                const url = `/api/db/my-backup?ns=${encodeURIComponent(NS)}&shortId=${encodeURIComponent(currentUser.shortId)}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Backup failed');
+                const blob = await res.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `komo-my-backup-${currentUser.username || currentUser.shortId}-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                showToast('Backup Saved!', 'Keep this .json file safe to restore anytime.', 'success');
+            } catch {
+                showToast('Backup Failed', 'Could not export your personal backup.', 'error');
+            }
+        }
+
+        async function importMyPersonalBackup(event) {
+            const file = event && event.target && event.target.files && event.target.files[0];
+            if (!file || !currentUser || !currentUser.shortId) return;
+            try {
+                const text = await file.text();
+                const backup = JSON.parse(text);
+                const res = await fetch('/api/db/restore-my-backup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, backup })
+                });
+                const json = await res.json();
+                if (!json || !json.ok) throw new Error(json?.error || 'Restore failed');
+                showToast('Restored!', `Recovered ${json.restored || 0} personal records. Reloading...`, 'success');
+                setTimeout(() => { if (typeof renderChats === 'function') renderChats(); if (typeof syncAccountBundle === 'function') syncAccountBundle(); }, 500);
+            } catch (err) {
+                showToast('Restore Failed', err?.message || 'Invalid backup file.', 'error');
+            } finally {
+                if (event && event.target) event.target.value = '';
+            }
+        }
+
+        function switchVoiceCallToVideo() {
+            const target = (typeof activeCallTarget !== 'undefined' && activeCallTarget) || (typeof currentChatId !== 'undefined' ? currentChatId : '');
+            if (!target) {
+                showToast('No active contact', 'Open a chat to start a video call.');
+                return;
+            }
+            if (typeof endCall === 'function') endCall(false);
+            setTimeout(() => {
+                if (typeof initiateVideoCall === 'function') initiateVideoCall();
+                else if (typeof initiateCall === 'function') initiateCall('video');
+            }, 220);
         }
 
         async function refreshAdminVaultAndDevices() {
@@ -19661,6 +19951,10 @@
 
             // ---- Status Init & Strip ----
             function initStatusSystem() {
+                // Status feature removed in production build
+                return;
+            }
+            function _initStatusSystemDisabled() {
                 if (_statusInitialized || typeof gun === 'undefined') return;
                 _statusInitialized = true;
                 const tRow = document.getElementById('st-theme-row');
