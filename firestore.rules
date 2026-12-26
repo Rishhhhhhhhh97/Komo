@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The application previously used a decentralized P2P network (gun.js)
+    // where all nodes were public and client-side encryption/hashing was used.
+    // To maintain compatibility with the custom PIN-based auth architecture
+    // without migrating to Firebase Auth, we allow read/write to the 
+    // unified gun_nodes collection.
+    match /gun_nodes/{nodeId} {
+      allow read, write: if true;
+    }
+    
+    // Default deny for everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

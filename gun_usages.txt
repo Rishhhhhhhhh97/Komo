@@ -1,0 +1,59 @@
+9:    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+587:                    gun.get(`${NS}_users`).get(currentUser.username).put({wallpaper: customWallpaper});
+641:            gun.get(`${NS}_appeals`).get(bannedUsernameForAppeal).once(data => {
+656:            gun.get(`${NS}_appeals`).get(bannedUsernameForAppeal).put({ reason: reason, timestamp: Date.now() });
+668:            gun.get(`${NS}_bans`).get(u).once(banned => {
+671:                gun.get(`${NS}_users`).get(u).once(data => {
+694:                            gun.get(`${NS}_users`).get(u).put(obj);
+695:                            gun.get(`${NS}_registry`).get(shortId).put(u);
+743:            gun.get(nodeName).map().on((data, mid) => {
+798:            gun.get(`${NS}_bans`).get(currentUser.username).on(b => { 
+840:            gun.get(`${NS}_inbox_${currentUser.shortId}`).map().on((data, senderId) => {
+857:                        gun.get(`${NS}_users`).get(currentUser.username).put({contacts: JSON.stringify(currentUser.contacts)});
+946:                    gun.get(`${NS}_registry`).get(sid).once(uname => {
+948:                            gun.get(`${NS}_users`).get(uname).once(u => {
+1006:            gun.get(`${NS}_users`).get(currentUser.username).put({dp: b64});
+1085:                    gun.get(`${NS}_users`).get(currentUser.username).put({blocked: JSON.stringify(currentUser.blocked)});
+1094:                    gun.get(`${NS}_users`).get(currentUser.username).put({blocked: JSON.stringify(currentUser.blocked)});
+1112:                gun.get(`${NS}_users`).get(currentUser.username).put({
+1137:                    gun.get(`${NS}_registry`).get(sid).once(uname => {
+1139:                            gun.get(`${NS}_users`).get(uname).once(u => {
+1195:                        gun.get(`${NS}_registry`).get(id).once(uname => {
+1197:                                gun.get(`${NS}_inbox_${id}`).get(currentUser.shortId).put({
+1203:                                gun.get(`${NS}_inbox_${currentUser.shortId}`).get(id).put({
+1250:                        gun.get(`${NS}_registry`).get(id).once(uname => {
+1252:                                gun.get(`${NS}_inbox_${id}`).get(currentUser.shortId).put({
+1258:                                gun.get(`${NS}_inbox_${currentUser.shortId}`).get(id).put({
+1301:                gun.get(`${NS}_status`).get(currentUser.shortId).put(Date.now());
+1343:                gun.get(`${NS}_users`).get(currentUser.username).put({contacts: JSON.stringify(currentUser.contacts)});
+1346:            gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({status: 'accepted'});
+1347:            gun.get(`${NS}_inbox_${sid}`).get(currentUser.shortId).put({
+1361:            gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({status: 'rejected'});
+1403:                gun.get(`${NS}_registry`).get(id).once(uname => {
+1405:                        blockCheckSub = gun.get(`${NS}_users`).get(uname).on(u => {
+1424:                lastSeenSub = gun.get(`${NS}_status`).get(id).on(ts => {
+1443:                typingSub = gun.get(`${NS}_typing_private_${secret}`).get(id).on(ts => {
+1472:                           gun.get(`${NS}_status`).get(id).once(lastTs => {
+1494:            chatSub = gun.get(nodeName).map().on((data, mid) => {
+1540:                    gun.get(`${NS}_users`).get(currentUser.username).put({aliases: JSON.stringify(customNames)});
+1618:            gun.get(`${NS}_typing_private_${mix}`).get(currentUser.shortId).put(Date.now());
+1793:            gun.get(nodeName).set({ text, senderName: currentUser.username, senderId: currentUser.shortId, senderDp: currentUser.dp, ts: Date.now() });
+1822:            gun.get(`${NS}_users`).get(currentUser.username).once(data => {
+1827:                        gun.get(`${NS}_users`).get(currentUser.username).put({pin: newHashed});
+1874:            gun.get(`${NS}_appeals`).map().on((data, uname) => {
+1876:                    gun.get(`${NS}_bans`).get(uname).once(isBanned => {
+1906:            gun.get(`${NS}_registry`).map().on((uname, sid) => {
+1916:                    gun.get(`${NS}_users`).get(uname).once(u => {
+1918:                             gun.get(`${NS}_bans`).get(uname).once(isBanned => {
+1969:             gun.get(`${NS}_bans`).get(uname).put(false);
+1970:             gun.get(`${NS}_appeals`).get(uname).put({reason: ''});
+1977:             gun.get(`${NS}_appeals`).get(uname).put({reason: ''});
+1983:            gun.get(`${NS}_bans`).get(uname).once(isBanned => {
+1984:                gun.get(`${NS}_bans`).get(uname).put(!isBanned);
+2016:                    gun.get(`${NS}_users`).get(currentUser.username).put({blocked: JSON.stringify(currentUser.blocked)});
+2028:                    gun.get(`${NS}_users`).get(currentUser.username).put({blocked: JSON.stringify(currentUser.blocked)});
+2056:                gun.get(`${NS}_users`).get(currentUser.username).put({
+2327:            gun.get(nodeName).set({ text, senderName: currentUser.username, senderId: currentUser.shortId, senderDp: currentUser.dp, ts: Date.now() });
+2367:                    gun.get(nodeName).set({ text, senderName: currentUser.username, senderId: currentUser.shortId, senderDp: currentUser.dp, ts: Date.now() });
+2391:                gun.get(`${NS}_users`).get(currentUser.username).put({socials: JSON.stringify(currentUser.socials)});
+2406:                 gun.get(`${NS}_users`).get(uname).put({ dp: defaultDP });

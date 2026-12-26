@@ -1,0 +1,12 @@
+{
+  "name": "Kōmō",
+  "description": "A realtime messaging clone with Kimo Keyboard, voice, video, and hidden features.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
