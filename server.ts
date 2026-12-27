@@ -1646,6 +1646,18 @@ async function startServer() {
   }
   const userIdToSockets = new Map<string, Set<string>>();
   const activeCallUsers = new Map<string, { callId: string; mode: "audio" | "video" | "conference"; socketId: string; ts: number }>();
+  const ringingCalls = new Map<string, { toId: string; fromId: string; callerSocketId: string; ts: number }>();
+  const endedCallIds = new Map<string, number>();
+  const CALL_ENDED_TTL_MS = 10 * 60 * 1000;
+  function pruneEndedCalls() {
+    const now = Date.now();
+    for (const [k, ts] of endedCallIds.entries()) {
+      if (now - ts > CALL_ENDED_TTL_MS) endedCallIds.delete(k);
+    }
+    for (const [k, v] of ringingCalls.entries()) {
+      if (now - v.ts > 90 * 1000) ringingCalls.delete(k);
+    }
+  }
   const socketToUserId = new Map<string, string>();
 
   function emitToUser(shortId: string, event: string, payload: any) {
@@ -1803,6 +1815,13 @@ async function startServer() {
         return;
       }
 
+      pruneEndedCalls();
+      if (endedCallIds.has(callId)) {
+        if (typeof ack === "function") ack({ ok: false, delivered: 0, cancelled: true });
+        return;
+      }
+      ringingCalls.set(callId, { toId, fromId: callerId, callerSocketId: socket.id, ts: Date.now() });
+
       const delivered = emitToUser(toId, "call:incoming", {
         callId,
         callType: isVideoCall ? "video" : "audio",
@@ -1827,22 +1846,39 @@ async function startServer() {
       if (typeof ack === "function") ack({ ok: true, delivered, busy: false });
     });
 
+    socket.on("call:verify", (payload: { callId?: string }, ack?: (res: any) => void) => {
+      pruneEndedCalls();
+      const callId = String(payload?.callId || "").trim().slice(0, 128);
+      if (!callId) {
+        if (typeof ack === "function") ack({ live: false, cancelled: true });
+        return;
+      }
+      const isCancelled = endedCallIds.has(callId);
+      const isRinging = ringingCalls.has(callId);
+      if (typeof ack === "function") ack({ live: !isCancelled && isRinging, cancelled: isCancelled });
+    });
+
     socket.on("call:state", (payload: { shortId?: string; active?: boolean; mode?: string; callId?: string }) => {
       const uid = String(payload?.shortId || socketToUserId.get(socket.id) || "").trim().slice(0, 64);
       if (!uid) return;
+      const cid = String(payload?.callId || "").trim().slice(0, 128);
       if (payload?.active) {
         const mode: "audio" | "video" | "conference" =
           payload.mode === "video" ? "video" : payload.mode === "conference" ? "conference" : "audio";
         activeCallUsers.set(uid, {
-          callId: String(payload.callId || "active").slice(0, 128),
+          callId: cid || "active",
           mode,
           socketId: socket.id,
           ts: Date.now(),
         });
       } else {
         const cur = activeCallUsers.get(uid);
-        if (!cur || cur.socketId === socket.id || !payload?.callId || cur.callId === payload.callId) {
+        if (!cur || cur.socketId === socket.id || !cid || cur.callId === cid) {
           activeCallUsers.delete(uid);
+        }
+        if (cid && cid !== "active") {
+          ringingCalls.delete(cid);
+          endedCallIds.set(cid, Date.now());
         }
       }
     });
@@ -1859,6 +1895,10 @@ async function startServer() {
     socket.on("call:cancel", (payload: { toId?: string; callId?: string }) => {
       const toId = String(payload?.toId || "").trim().slice(0, 64);
       const callId = String(payload?.callId || "").trim().slice(0, 128);
+      if (callId) {
+        ringingCalls.delete(callId);
+        endedCallIds.set(callId, Date.now());
+      }
       if (toId && callId) {
         emitToUser(toId, "call:cancelled", { callId });
         void sendFcmV1ToUser(toId, {
@@ -2246,6 +2286,29 @@ async function startServer() {
       if (rtcCallId) {
         socketToRtcCall.delete(socket.id);
         socket.to(`rtc:${rtcCallId}`).emit("webrtc:peer-left", { callId: rtcCallId, fromSocketId: socket.id });
+      }
+      // Auto-cancel ringing calls if the caller's socket disappears unexpectedly (3s grace for quick reconnects)
+      const disconnectedSid = socket.id;
+      for (const [cid, info] of ringingCalls.entries()) {
+        if (info.callerSocketId === disconnectedSid) {
+          setTimeout(() => {
+            const cur = ringingCalls.get(cid);
+            if (!cur || cur.callerSocketId !== disconnectedSid) return;
+            // If caller didn't reconnect under a new socket, cancel the ghost ring!
+            const callerStillOnline = userIdToSockets.get(cur.fromId)?.size || 0;
+            if (callerStillOnline === 0) {
+              ringingCalls.delete(cid);
+              endedCallIds.set(cid, Date.now());
+              emitToUser(cur.toId, "call:cancelled", { callId: cid });
+              void sendFcmV1ToUser(cur.toId, {
+                kind: "call_cancelled",
+                title: "Missed Call",
+                body: "Call ended",
+                callId: cid,
+              }).catch(() => {});
+            }
+          }, 3000);
+        }
       }
     });
   });
