@@ -399,6 +399,15 @@ export const MusicWorldApp: React.FC = () => {
     searchTimerRef.current = window.setTimeout(() => runSearch(val, 0, true), 300);
   };
 
+  const userDismissedRef = useRef(false);
+  const isCallActiveNow = useCallback(() => {
+    try {
+      return Boolean((window as unknown as { __KOMO_CALL_ACTIVE__?: boolean }).__KOMO_CALL_ACTIVE__);
+    } catch {
+      return false;
+    }
+  }, []);
+
   // Singleton Audio Controller
   const ensureAudio = useCallback(() => {
     if (audioRef.current) return audioRef.current;
@@ -415,13 +424,21 @@ export const MusicWorldApp: React.FC = () => {
         }
       }
     });
-    audio.addEventListener('play', () => setIsPlaying(true));
+    audio.addEventListener('play', () => {
+      if (userDismissedRef.current || isCallActiveNow()) {
+        try { audio.pause(); } catch { /* ignore */ }
+        setIsPlaying(false);
+        return;
+      }
+      setIsPlaying(true);
+    });
     audio.addEventListener('pause', () => setIsPlaying(false));
     audio.addEventListener('ended', () => {
       if (playStartTrackRef.current) {
         recordTrackOutcome(playStartTrackRef.current.track, playStartTrackRef.current.dur, playStartTrackRef.current.dur);
         playStartTrackRef.current = null;
       }
+      if (userDismissedRef.current || isCallActiveNow()) return;
       if (repeatRef.current === 'one') {
         audio.currentTime = 0;
         audio.play().catch(() => {});
@@ -430,6 +447,7 @@ export const MusicWorldApp: React.FC = () => {
       playNextRef.current();
     });
     audio.addEventListener('error', () => {
+      if (userDismissedRef.current || isCallActiveNow()) return;
       const cur = playStartTrackRef.current?.track;
       if (cur?.fallbackUrl && audio.src !== cur.fallbackUrl) {
         audio.src = cur.fallbackUrl;
@@ -438,7 +456,7 @@ export const MusicWorldApp: React.FC = () => {
     });
     audioRef.current = audio;
     return audio;
-  }, [playbackRate]);
+  }, [playbackRate, isCallActiveNow]);
 
   const fadeInAudio = useCallback((audio: HTMLAudioElement) => {
     if (fadeIntervalRef.current) {
@@ -479,6 +497,11 @@ export const MusicWorldApp: React.FC = () => {
         );
       }
 
+      if (isCallActiveNow()) {
+        window.showToast?.('Call in progress', 'Music pauses during calls');
+        return;
+      }
+      userDismissedRef.current = false;
       try { window.stopStatusAudio?.(); } catch { /* ignore */ }
 
       const audio = ensureAudio();
@@ -521,16 +544,22 @@ export const MusicWorldApp: React.FC = () => {
             album: track.album || 'Music',
             artwork: track.artwork ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }] : [],
           });
-          navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
+          navigator.mediaSession.setActionHandler('play', () => {
+            if (!userDismissedRef.current && !isCallActiveNow()) audio.play().catch(() => {});
+          });
           navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-          navigator.mediaSession.setActionHandler('nexttrack', () => playNextRef.current());
-          navigator.mediaSession.setActionHandler('previoustrack', () => playPrevRef.current());
+          navigator.mediaSession.setActionHandler('nexttrack', () => {
+            if (!userDismissedRef.current && !isCallActiveNow()) playNextRef.current();
+          });
+          navigator.mediaSession.setActionHandler('previoustrack', () => {
+            if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
+          });
         } catch {
           // ignore
         }
       }
     },
-    [ensureAudio, fadeInAudio, playbackRate, quality]
+    [ensureAudio, fadeInAudio, playbackRate, quality, isCallActiveNow]
   );
 
   const playNext = useCallback(() => {
@@ -581,8 +610,16 @@ export const MusicWorldApp: React.FC = () => {
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
-    if (audio.paused) audio.play().catch(() => {});
-    else audio.pause();
+    if (audio.paused) {
+      if (isCallActiveNow()) {
+        window.showToast?.('Call in progress', 'Music pauses during calls');
+        return;
+      }
+      userDismissedRef.current = false;
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
   };
 
   const handleSeek = (sec: number) => {
@@ -612,7 +649,9 @@ export const MusicWorldApp: React.FC = () => {
           audioRef.current?.removeEventListener('loadedmetadata', onMeta);
           if (audioRef.current) {
             audioRef.current.currentTime = Math.min(pos, audioRef.current.duration || pos);
-            if (wasPlaying) audioRef.current.play().catch(() => {});
+            if (wasPlaying && !userDismissedRef.current && !isCallActiveNow()) {
+              audioRef.current.play().catch(() => {});
+            }
           }
         });
       }
@@ -707,16 +746,40 @@ export const MusicWorldApp: React.FC = () => {
     window.popNavLayer?.('view-music-world', fromPop);
   }, []);
 
+  const pauseForExternalOrCall = useCallback(() => {
+    if (fadeIntervalRef.current) {
+      window.clearInterval(fadeIntervalRef.current);
+      fadeIntervalRef.current = null;
+    }
+    const a = audioRef.current;
+    if (a) {
+      try {
+        a.pause();
+      } catch {
+        // ignore
+      }
+    }
+    setIsPlaying(false);
+  }, []);
+
   const dismissMusic = useCallback(() => {
+    userDismissedRef.current = true;
+    if (fadeIntervalRef.current) {
+      window.clearInterval(fadeIntervalRef.current);
+      fadeIntervalRef.current = null;
+    }
     const a = audioRef.current;
     if (a) {
       try {
         a.pause();
         a.currentTime = 0;
+        a.removeAttribute('src');
+        a.load();
       } catch {
         // ignore
       }
     }
+    playStartTrackRef.current = null;
     setIsPlaying(false);
     setFullPlayerOpen(false);
     setCurrentTrack(null);
@@ -733,9 +796,8 @@ export const MusicWorldApp: React.FC = () => {
       if (currentTrack) setFullPlayerOpen(true);
     };
     window.closeKmFullPlayer = () => setFullPlayerOpen(false);
-    window.kmPauseForExternal = () => {
-      if (audioRef.current && !audioRef.current.paused) audioRef.current.pause();
-    };
+    window.kmPauseForExternal = pauseForExternalOrCall;
+    (window as unknown as { komoPauseMusicForCall?: () => void }).komoPauseMusicForCall = pauseForExternalOrCall;
     window.kmPlayTrack = (t: Track) => playTrackNow(t);
     window.kmTogglePlay = togglePlay;
     window.kmNextTrack = playNext;
@@ -743,7 +805,7 @@ export const MusicWorldApp: React.FC = () => {
       if (currentTrack) setFullPlayerOpen(true);
     };
     window.kmDismissMusic = dismissMusic;
-  }, [openWorld, skipIntro, exitWorld, currentTrack, playTrackNow, togglePlay, playNext, dismissMusic]);
+  }, [openWorld, skipIntro, exitWorld, currentTrack, playTrackNow, togglePlay, playNext, dismissMusic, pauseForExternalOrCall]);
 
   // Keep the draggable Dynamic Island synced with live music playback
   useEffect(() => {

@@ -48,6 +48,11 @@
 
             socket.on('connect', () => {
                 socketConnecting = false;
+                try {
+                    if (typeof currentUser !== 'undefined' && currentUser && currentUser.shortId) {
+                        socket.emit('user:register', { shortId: currentUser.shortId });
+                    }
+                } catch (_) {}
                 for (const id of docSubs.keys()) socket.emit('db:sub', { id });
                 for (const parent of mapSubs.keys()) {
                     const since = mapLastSyncTs.get(parent) || 0;
@@ -1224,6 +1229,7 @@
         #chat-messages {
             min-height: 0;
             overflow-y: auto;
+            overflow-anchor: none;
             touch-action: pan-y;
             overscroll-behavior-y: contain;
             -webkit-overflow-scrolling: touch;
@@ -2532,20 +2538,20 @@
             margin: 0 auto;
             align-content: center;
         }
-        /* Desktop Zoom-style Gallery Layout */
-        @media (min-width: 768px) {
-            #meet-stage { padding: 16px 20px; }
-            #meet-grid { max-width: 1280px; }
-            #meet-grid.grid-1 { grid-template-columns: minmax(0, 820px); justify-content: center; }
+        /* Desktop / PC Zoom-style Gallery Layout (>=1024px) */
+        @media (min-width: 1024px) {
+            #meet-stage { padding: 18px 24px; }
+            #meet-grid { max-width: 1320px; gap: 12px; }
+            #meet-grid.grid-1 { grid-template-columns: minmax(0, 860px); justify-content: center; }
             #meet-grid.grid-1 .meet-tile { aspect-ratio: 16 / 9; min-height: 360px; max-height: 68vh; }
             #meet-grid.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            #meet-grid.grid-2 .meet-tile { aspect-ratio: 16 / 10; min-height: 290px; }
+            #meet-grid.grid-2 .meet-tile { aspect-ratio: 16 / 9; min-height: 280px; }
             #meet-grid.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            #meet-grid.grid-4 .meet-tile { aspect-ratio: 16 / 9; min-height: 210px; }
+            #meet-grid.grid-4 .meet-tile { aspect-ratio: 16 / 9; min-height: 220px; }
             #meet-grid.grid-many { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
             #meet-grid.grid-many .meet-tile { aspect-ratio: 16 / 9; min-height: 180px; }
             #meet-participants-panel {
-                width: 310px;
+                width: 320px;
                 border-left: 1px solid rgba(255, 255, 255, 0.1);
                 background: #11161d;
                 flex-shrink: 0;
@@ -2555,24 +2561,86 @@
             }
             #meet-participants-panel.hidden { display: none !important; }
             .meet-dock-inner {
-                border-radius: 20px;
+                border-radius: 22px;
                 padding: 10px 18px;
-                gap: 14px;
+                gap: 12px;
             }
             .meet-dock-desktop-only { display: flex !important; }
             .meet-dock-mobile-only { display: none !important; }
+            #meet-grid.has-pinned {
+                grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+            }
+            #meet-grid.has-pinned .meet-tile.is-pinned {
+                grid-column: 1 / -1;
+                aspect-ratio: 16 / 9;
+                max-height: 62vh;
+                min-height: 300px;
+            }
+            #meet-grid.has-pinned .meet-tile:not(.is-pinned) {
+                aspect-ratio: 16 / 9;
+                min-height: 112px;
+                max-height: 150px;
+            }
         }
-        /* Mobile Thumb-Friendly Conference Layout */
-        @media (max-width: 767px) {
-            #meet-stage { padding: 10px 10px; }
-            #meet-grid.grid-1 { grid-template-columns: 1fr; }
-            #meet-grid.grid-1 .meet-tile { min-height: 58vh; border-radius: 22px; }
-            #meet-grid.grid-2 { grid-template-columns: 1fr; }
-            #meet-grid.grid-2 .meet-tile { min-height: 30vh; border-radius: 20px; }
-            #meet-grid.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-            #meet-grid.grid-4 .meet-tile { min-height: 28vh; border-radius: 16px; }
-            #meet-grid.grid-many { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-            #meet-grid.grid-many .meet-tile { min-height: 165px; border-radius: 16px; }
+        /* Tablet Balanced 4:3 Conference Layout (640px - 1023px) */
+        @media (min-width: 640px) and (max-width: 1023px) {
+            #meet-stage { padding: 14px 16px; }
+            #meet-grid { max-width: 900px; gap: 10px; }
+            #meet-grid.grid-1 { grid-template-columns: minmax(0, 620px); justify-content: center; }
+            #meet-grid.grid-1 .meet-tile { aspect-ratio: 4 / 3; max-height: 64vh; border-radius: 22px; }
+            #meet-grid.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #meet-grid.grid-2 .meet-tile { aspect-ratio: 4 / 3; border-radius: 20px; }
+            #meet-grid.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #meet-grid.grid-4 .meet-tile { aspect-ratio: 4 / 3; border-radius: 18px; }
+            #meet-grid.grid-many { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            #meet-grid.grid-many .meet-tile { aspect-ratio: 4 / 3; border-radius: 16px; }
+            #meet-participants-panel {
+                position: fixed;
+                right: 12px;
+                bottom: 88px;
+                width: 320px;
+                max-height: 64vh;
+                z-index: 1250;
+                border-radius: 22px;
+                background: #141a23;
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+                display: flex;
+                flex-direction: column;
+            }
+            #meet-participants-panel.hidden { display: none !important; }
+            .meet-dock-inner {
+                border-radius: 24px;
+                padding: 9px 14px;
+                gap: 10px;
+            }
+            .meet-dock-desktop-only { display: flex !important; }
+            .meet-dock-mobile-only { display: flex !important; }
+            #meet-grid.has-pinned {
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            }
+            #meet-grid.has-pinned .meet-tile.is-pinned {
+                grid-column: 1 / -1;
+                aspect-ratio: 4 / 3;
+                max-height: 54vh;
+            }
+            #meet-grid.has-pinned .meet-tile:not(.is-pinned) {
+                aspect-ratio: 4 / 3;
+                max-height: 140px;
+            }
+        }
+        /* Phone Portrait-First Conference Layout (<640px) — Zero Ugly Stretched Boxes */
+        @media (max-width: 639px) {
+            #meet-stage { padding: 8px 10px; }
+            #meet-grid { gap: 8px; }
+            #meet-grid.grid-1 { grid-template-columns: 1fr; max-width: 380px; }
+            #meet-grid.grid-1 .meet-tile { aspect-ratio: 3 / 4; max-height: 62vh; min-height: 280px; border-radius: 22px; }
+            #meet-grid.grid-2 { grid-template-columns: 1fr 1fr; }
+            #meet-grid.grid-2 .meet-tile { aspect-ratio: 3 / 4; max-height: 54vh; min-height: 210px; border-radius: 18px; }
+            #meet-grid.grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #meet-grid.grid-4 .meet-tile { aspect-ratio: 4 / 5; min-height: 165px; border-radius: 16px; }
+            #meet-grid.grid-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            #meet-grid.grid-many .meet-tile { aspect-ratio: 4 / 5; min-height: 140px; border-radius: 16px; }
             #meet-participants-panel {
                 position: fixed;
                 inset-x: 0;
@@ -2589,22 +2657,46 @@
             }
             #meet-participants-panel.hidden { display: none !important; }
             .meet-dock-inner {
-                border-radius: 26px;
-                padding: 8px 10px;
-                gap: 6px;
+                border-radius: 24px;
+                padding: 7px 8px;
+                gap: 4px;
                 width: 100%;
                 justify-content: space-around;
             }
             .meet-dock-desktop-only { display: none !important; }
             .meet-dock-mobile-only { display: flex !important; }
-        }
-        #meet-grid.has-pinned {
-            grid-template-columns: 1fr !important;
-        }
-        #meet-grid.has-pinned .meet-tile.is-pinned {
-            grid-column: 1 / -1;
-            min-height: 52vh;
-            aspect-ratio: 16 / 9;
+            #meet-grid.has-pinned {
+                display: flex !important;
+                flex-wrap: wrap;
+                justify-content: center;
+                align-content: flex-start;
+                gap: 8px;
+            }
+            #meet-grid.has-pinned .meet-tile.is-pinned {
+                flex: 0 0 100%;
+                width: 100%;
+                aspect-ratio: 4 / 5;
+                max-height: 46vh;
+                min-height: 220px;
+                border-radius: 22px;
+            }
+            #meet-grid.has-pinned .meet-tile:not(.is-pinned) {
+                flex: 0 0 calc(33.333% - 6px);
+                max-width: 112px;
+                aspect-ratio: 3 / 4;
+                min-height: 88px;
+                max-height: 126px;
+                border-radius: 14px;
+                padding: 6px;
+            }
+            #meet-grid.has-pinned .meet-tile:not(.is-pinned) .meet-avatar-circle {
+                width: 40px;
+                height: 40px;
+                font-size: 16px;
+            }
+            #meet-grid.has-pinned .meet-tile:not(.is-pinned) .meet-tile-nameplate {
+                font-size: 9.5px;
+            }
         }
         #meet-end-btn {
             transition: opacity 0.35s ease, transform 0.2s ease, background-color 0.2s ease;
@@ -2641,106 +2733,114 @@
         }
         .meet-ctrl-btn:active { transform: scale(0.91); }
 
-        /* ===== Draggable Neutral Frosted Liquid Glass Dynamic Island (Matches Music Player) ===== */
+        /* ===== Pure Matte-Black iPhone Dynamic Island (Zero Glass Effect + Bouncy In/Out) ===== */
         #komo-dynamic-island {
             position: fixed;
             top: max(6px, env(safe-area-inset-top));
             left: 50%;
-            transform: translate3d(-50%, 0, 0);
+            transform: translate3d(-50%, 0, 0) scale(1);
             z-index: 1080;
             width: max-content;
             max-width: calc(100vw - 20px);
             border-radius: 9999px;
-            background: linear-gradient(155deg, rgba(22, 24, 29, 0.78) 0%, rgba(12, 14, 18, 0.82) 100%);
-            backdrop-filter: blur(26px) saturate(150%);
-            -webkit-backdrop-filter: blur(26px) saturate(150%);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            box-shadow:
-                0 16px 36px -8px rgba(0, 0, 0, 0.48),
-                inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
-                inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+            background: #000000;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
             color: #f8fafc;
             padding: 4px 6px;
             display: flex;
             align-items: center;
             gap: 6px;
             cursor: grab;
-            transition: transform 0.34s cubic-bezier(0.22, 1.48, 0.36, 1), opacity 0.2s ease, border-radius 0.24s ease, box-shadow 0.22s ease;
+            transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, max-width 0.32s cubic-bezier(0.34, 1.4, 0.64, 1), min-width 0.32s cubic-bezier(0.34, 1.4, 0.64, 1), padding 0.24s ease;
             will-change: transform, opacity;
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
-        }
-        #komo-dynamic-island::before {
-            content: "";
-            position: absolute;
-            inset: 1px 14px auto 14px;
-            height: 42%;
-            border-radius: 9999px;
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 100%);
-            pointer-events: none;
-            z-index: 0;
+            overflow: hidden;
         }
         #komo-dynamic-island > * { position: relative; z-index: 1; }
         #komo-dynamic-island[data-custom-pos="1"] {
-            transform: translate3d(0, 0, 0);
+            transform: translate3d(0, 0, 0) scale(1);
         }
         #komo-dynamic-island.island-idle {
             opacity: 0;
             pointer-events: none;
-            transform: translate3d(-50%, -14px, 0) scale(0.6);
+            transform: translate3d(-50%, -18px, 0) scale(0.45);
         }
         #komo-dynamic-island[data-custom-pos="1"].island-idle {
-            transform: translate3d(0, -10px, 0) scale(0.62);
+            transform: translate3d(0, -14px, 0) scale(0.48);
+        }
+        #komo-dynamic-island.di-bounce-in {
+            animation: komoDiSpringIn 0.46s cubic-bezier(0.22, 1.62, 0.36, 1) forwards;
+        }
+        @keyframes komoDiSpringIn {
+            0% { scale: 0.55 0.5; opacity: 0.2; }
+            55% { scale: 1.07 1.09; opacity: 1; }
+            78% { scale: 0.96 0.97; }
+            100% { scale: 1 1; opacity: 1; }
         }
         #komo-dynamic-island.di-dragging {
             transition: none !important;
             cursor: grabbing;
-            box-shadow:
-                0 22px 44px -8px rgba(0, 0, 0, 0.60),
-                inset 0 1.5px 1px rgba(255, 255, 255, 0.44);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.56);
         }
         #komo-dynamic-island.di-settle {
-            animation: komoDiCuteBounce 0.42s cubic-bezier(0.22, 1.52, 0.36, 1);
+            animation: komoDiCuteBounce 0.42s cubic-bezier(0.22, 1.56, 0.36, 1);
         }
         @keyframes komoDiCuteBounce {
-            0% { scale: 1.07 1.02; }
-            45% { scale: 0.95 0.98; }
-            75% { scale: 1.02 1.01; }
+            0% { scale: 1.09 1.02; }
+            45% { scale: 0.94 0.98; }
+            75% { scale: 1.03 1.01; }
             100% { scale: 1; }
         }
         #komo-dynamic-island.island-toast {
-            border-radius: 22px;
-            padding: 7px 11px 7px 8px;
-            min-width: min(264px, calc(100vw - 28px));
-            max-width: min(344px, calc(100vw - 24px));
+            border-radius: 26px;
+            padding: 8px 12px 8px 9px;
+            min-width: min(268px, calc(100vw - 26px));
+            max-width: min(352px, calc(100vw - 22px));
         }
         #komo-dynamic-island.island-call,
         #komo-dynamic-island.island-music {
             border-radius: 9999px;
             height: 46px;
-            padding: 4px 6px 4px 6px;
-            min-width: min(258px, calc(100vw - 24px));
-            max-width: min(340px, calc(100vw - 20px));
+            padding: 4px 7px 4px 6px;
+            min-width: min(262px, calc(100vw - 24px));
+            max-width: min(344px, calc(100vw - 20px));
+        }
+        #komo-dynamic-island.island-music.di-music-collapsed {
+            height: 36px;
+            min-width: 126px;
+            max-width: min(204px, calc(100vw - 80px));
+            padding: 3px 11px 3px 5px;
+        }
+        #komo-dynamic-island.island-music.di-music-collapsed .di-music-ctrls {
+            display: none !important;
+        }
+        #komo-dynamic-island.island-music.di-music-collapsed #di-music-art {
+            width: 26px;
+            height: 26px;
+        }
+        #komo-dynamic-island.island-music.di-music-collapsed .di-music-artist-row {
+            display: none !important;
         }
         .di-ctrl-btn {
-            width: 31px;
-            height: 31px;
-            min-width: 31px;
-            min-height: 31px;
+            width: 30px;
+            height: 30px;
+            min-width: 30px;
+            min-height: 30px;
             border-radius: 9999px;
             background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.24);
-            box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.28);
+            border: none;
             color: #ffffff;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            transition: transform 0.24s cubic-bezier(0.22, 1.52, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease;
+            transition: transform 0.24s cubic-bezier(0.22, 1.56, 0.36, 1), background-color 0.16s ease;
         }
-        .di-ctrl-btn:active { transform: scale(0.84); }
-        .di-ctrl-btn.is-active { background: rgba(255, 255, 255, 0.94); border-color: #ffffff; color: #0f172a; }
-        .di-ctrl-btn.is-muted { background: rgba(239, 68, 68, 0.88); border-color: rgba(254, 202, 202, 0.72); color: #ffffff; }
+        .di-ctrl-btn:active { transform: scale(0.82); }
+        .di-ctrl-btn.is-active { background: #ffffff; color: #000000; }
+        .di-ctrl-btn.is-muted { background: #ef4444; color: #ffffff; }
         .mini-wave {
             display: inline-flex;
             align-items: flex-end;
@@ -2751,21 +2851,24 @@
         .mini-wave span {
             width: 2.5px;
             border-radius: 99px;
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(203, 213, 225, 0.78) 100%);
+            background: #22c55e;
             height: 4px;
             transition: height 0.12s ease;
             animation: komoMiniWave 0.92s ease-in-out infinite;
         }
         .mini-wave span:nth-child(2) { animation-delay: 0.18s; }
         .mini-wave span:nth-child(3) { animation-delay: 0.36s; }
-        .mini-wave.paused span { animation: none; height: 4px; opacity: 0.4; }
+        .mini-wave.paused span { animation: none; height: 4px; opacity: 0.45; }
         @keyframes komoMiniWave {
             0%, 100% { height: 4px; }
             50% { height: 12px; }
         }
-        html.komo-low-end #komo-dynamic-island {
-            backdrop-filter: blur(12px) saturate(135%);
-            -webkit-backdrop-filter: blur(12px) saturate(135%);
+        /* Voice Focus Active Pill Styling */
+        .vf-active-btn {
+            background: rgba(16, 185, 129, 0.28) !important;
+            border-color: rgba(52, 211, 153, 0.85) !important;
+            color: #6ee7b7 !important;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
         }
 
         /* ===== Clean Circular Call Avatar & Subtle Emerald Ring (Zero Orb Overhead) ===== */
@@ -3948,34 +4051,10 @@
     <style id="komo-dynamic-theme-css"></style>
 </head>
 <body>
-    <!-- Gen Z Kinetic Video-Style Cold-Launch Splash Screen (tap to skip, plays ONCE per fresh launch) -->
-    <div id="komo-boot-splash" class="is-gone" aria-hidden="true" onclick="window.__dismissKomoSplash && window.__dismissKomoSplash()">
-        <div class="ks-aurora ks-a1"></div>
-        <div class="ks-aurora ks-a2"></div>
-        <div class="ks-aurora ks-a3"></div>
-        <div class="ks-grid-overlay"></div>
-        <div class="ks-ring"></div>
-        <div class="ks-ring ks-ring-2"></div>
-        <div class="ks-stage">
-            <div class="ks-badge">
-                <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-                    <path d="M9 7v22M26 7L12 19l15 10" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-            </div>
-            <div class="ks-word">
-                <span class="ks-letter">K</span>
-                <span class="ks-letter">ō</span>
-                <span class="ks-letter">m</span>
-                <span class="ks-letter">ō</span>
-            </div>
-            <div class="ks-tag">vibe · talk · real-time</div>
-        </div>
-        <div class="ks-bar-wrap"><div class="ks-bar-fill"></div></div>
-    </div>
     <script>
         (function() {
             try {
-                // Smart low-end detection (respects user Performance Mode setting; catches Lenovo Tab M10 HD & low-RAM tablets)
+                // Smart low-end detection (instant launch — zero boot splash delay!)
                 var perfPref = 'auto';
                 try { perfPref = localStorage.getItem('komo_perf_mode') || 'auto'; } catch (_) {}
                 var cores = Number(navigator.hardwareConcurrency || 8);
@@ -3986,23 +4065,9 @@
                 var isMobileLow = perfPref === 'smooth' ? true : (perfPref === 'full' ? false : autoLow);
                 window.__KOMO_LOW_END__ = isMobileLow;
                 window.__KOMO_AUTO_LOW_END__ = autoLow;
+                window.__dismissKomoSplash = function() {};
                 if (isMobileLow) document.documentElement.classList.add('komo-low-end');
                 else document.documentElement.classList.remove('komo-low-end');
-
-                // Cold-launch animated intro ONLY once per fresh launch (minimizing/resuming never replays it)
-                var splash = document.getElementById('komo-boot-splash');
-                var dismissed = false;
-                window.__dismissKomoSplash = function() {
-                    if (dismissed || !splash) return;
-                    dismissed = true;
-                    splash.classList.add('is-done');
-                    setTimeout(function() { splash.classList.add('is-gone'); }, 560);
-                };
-                if (splash && !sessionStorage.getItem('komo_splash_done')) {
-                    sessionStorage.setItem('komo_splash_done', '1');
-                    splash.classList.remove('is-gone');
-                    setTimeout(window.__dismissKomoSplash, 2050);
-                }
             } catch (_) {}
         })();
     </script>
@@ -4069,28 +4134,30 @@
             </div>
         </div>
 
-        <!-- Compact Dismissible Music Player View (Matches Music World Frosted Glass) -->
+        <!-- Compact Matte-Black Music Player View (Auto-collapses controls after 3s, tap to expand) -->
         <div id="di-music-wrap" class="hidden items-center gap-2 w-full min-w-0">
-            <button type="button" onclick="if(!window._diJustDragged && typeof window.kmOpenPlayerFromIsland === 'function') window.kmOpenPlayerFromIsland();" class="flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer" aria-label="Open music player">
+            <button type="button" onclick="if(!window._diJustDragged && typeof window.handleDynamicIslandMusicTap === 'function') window.handleDynamicIslandMusicTap();" class="flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer" aria-label="Expand music controls or open player">
                 <div class="relative shrink-0">
-                    <img id="di-music-art" src="" alt="" class="w-8 h-8 rounded-full object-cover border border-white/35 bg-neutral-900 shadow-sm">
+                    <img id="di-music-art" src="" alt="" class="w-8 h-8 rounded-full object-cover border border-white/20 bg-neutral-900 transition-all duration-200">
                 </div>
                 <div class="min-w-0 flex-1 leading-tight">
-                    <span id="di-music-title" class="block font-bold text-[12px] text-white truncate">Now Playing</span>
-                    <div class="flex items-center gap-1.5">
-                        <div id="di-music-wave" class="mini-wave" aria-hidden="true"><span></span><span></span><span></span></div>
-                        <span id="di-music-artist" class="text-[10.5px] font-medium text-white/65 truncate">Artist</span>
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="di-music-title" class="block font-bold text-[11.5px] text-white truncate">Now Playing</span>
+                        <div id="di-music-wave" class="mini-wave shrink-0" aria-hidden="true"><span></span><span></span><span></span></div>
+                    </div>
+                    <div class="di-music-artist-row flex items-center gap-1.5">
+                        <span id="di-music-artist" class="text-[10px] font-medium text-white/60 truncate">Artist</span>
                     </div>
                 </div>
             </button>
-            <div class="flex items-center gap-1 shrink-0">
-                <button type="button" id="di-music-play-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmTogglePlay === 'function') window.kmTogglePlay();" class="di-ctrl-btn" aria-label="Play or pause">
+            <div class="di-music-ctrls flex items-center gap-1 shrink-0">
+                <button type="button" id="di-music-play-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmTogglePlay === 'function') window.kmTogglePlay(); if(typeof window.scheduleDynamicIslandMusicCollapse === 'function') window.scheduleDynamicIslandMusicCollapse(3000);" class="di-ctrl-btn" aria-label="Play or pause">
                     <iconify-icon id="di-music-play-icon" icon="lucide:pause" class="text-[13px]"></iconify-icon>
                 </button>
-                <button type="button" id="di-music-next-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmNextTrack === 'function') window.kmNextTrack();" class="di-ctrl-btn" aria-label="Next track">
+                <button type="button" id="di-music-next-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmNextTrack === 'function') window.kmNextTrack(); if(typeof window.scheduleDynamicIslandMusicCollapse === 'function') window.scheduleDynamicIslandMusicCollapse(3000);" class="di-ctrl-btn" aria-label="Next track">
                     <iconify-icon icon="lucide:skip-forward" class="text-[13px]"></iconify-icon>
                 </button>
-                <button type="button" id="di-music-close-btn" onclick="event.stopPropagation(); komoHaptic('light'); if(typeof window.kmDismissMusic === 'function') window.kmDismissMusic(); else window.syncDynamicIslandMusic && window.syncDynamicIslandMusic({ active: false });" class="di-ctrl-btn !w-7 !h-7 !min-w-[28px] !min-h-[28px] opacity-80 hover:opacity-100" aria-label="Close music player" title="Dismiss">
+                <button type="button" id="di-music-close-btn" onclick="event.stopPropagation(); komoHaptic('light'); if(typeof window.kmDismissMusic === 'function') window.kmDismissMusic(); else window.syncDynamicIslandMusic && window.syncDynamicIslandMusic({ active: false });" class="di-ctrl-btn !w-7 !h-7 !min-w-[28px] !min-h-[28px] opacity-85 hover:opacity-100" aria-label="Close music player" title="Dismiss">
                     <iconify-icon icon="lucide:x" class="text-[13px]"></iconify-icon>
                 </button>
             </div>
@@ -5409,10 +5476,10 @@
                 </div>
                 <!-- Audio & Video Call Controls -->
                 <div id="chat-call-buttons" class="flex items-center gap-1.5 shrink-0">
-                    <button id="btn-chat-voice-call" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-green-600 hover:bg-green-50" onclick="initiateCall('audio')" title="Voice Call" aria-label="Start voice call">
+                    <button id="btn-chat-voice-call" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-green-600 hover:bg-green-50" onclick="if(isGroupChatId(currentChatId)) startGroupCall('audio'); else initiateCall('audio');" title="Voice Call" aria-label="Start voice call">
                         <iconify-icon icon="lucide:phone" class="text-lg"></iconify-icon>
                     </button>
-                    <button id="btn-chat-video-call" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-emerald-600 hover:bg-emerald-50" onclick="if(currentChatId && currentChatId !== 'community' && !isGroupChatId(currentChatId)) initiateVideoCall(currentChatId, document.getElementById('chat-title').innerText);" title="Video Call" aria-label="Start video call">
+                    <button id="btn-chat-video-call" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-emerald-600 hover:bg-emerald-50" onclick="if(isGroupChatId(currentChatId)) startGroupCall('video'); else if(currentChatId && currentChatId !== 'community') initiateVideoCall(currentChatId, document.getElementById('chat-title').innerText);" title="Video Call" aria-label="Start video call">
                         <iconify-icon icon="lucide:video" class="text-lg"></iconify-icon>
                     </button>
                     <button id="btn-chat-group-info" class="hidden w-11 h-11 rounded-full glass-btn flex items-center justify-center text-emerald-600 hover:bg-emerald-50" onclick="openGroupInfoModal()" title="Group Info & Roles" aria-label="Group info">
@@ -5825,8 +5892,12 @@
                 </button>
             </div>
 
-            <div class="flex items-center gap-5">
-                <button type="button" id="call-rec-btn" onclick="toggleCallRecording('voice')" class="h-12 px-4 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Record call locally" title="Save recording to this device">
+            <div class="flex items-center gap-3">
+                <button type="button" id="call-voice-focus-btn" onclick="toggleVoiceFocusMode()" class="h-12 px-3.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
+                    <iconify-icon icon="lucide:audio-lines" class="text-base"></iconify-icon>
+                    <span>Focus</span>
+                </button>
+                <button type="button" id="call-rec-btn" onclick="toggleCallRecording('voice')" class="h-12 px-3.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Record call locally" title="Save recording to this device">
                     <iconify-icon id="call-rec-icon" icon="lucide:disc" class="text-lg text-red-400"></iconify-icon>
                     <span id="call-rec-label">Record</span>
                 </button>
@@ -6058,7 +6129,14 @@
                     <span class="text-[10px] font-semibold text-white/80">Audio</span>
                 </button>
 
-                <button type="button" id="meet-rec-btn" onclick="event.stopPropagation(); toggleCallRecording('meet');" class="meet-ctrl-btn flex flex-col items-center gap-0.5 text-white min-w-[46px]" aria-label="Record locally">
+                <button type="button" id="meet-vf-btn" onclick="event.stopPropagation(); toggleVoiceFocusMode();" class="meet-ctrl-btn flex flex-col items-center gap-0.5 text-white min-w-[44px]" aria-label="Toggle Voice Focus" title="Isolate your voice & kill echo when sitting nearby">
+                    <div id="meet-vf-circle" class="w-11 h-11 rounded-full bg-white/12 border border-white/20 flex items-center justify-center">
+                        <iconify-icon icon="lucide:audio-lines" class="text-xl"></iconify-icon>
+                    </div>
+                    <span class="text-[10px] font-semibold text-white/80">Focus</span>
+                </button>
+
+                <button type="button" id="meet-rec-btn" onclick="event.stopPropagation(); toggleCallRecording('meet');" class="meet-ctrl-btn flex flex-col items-center gap-0.5 text-white min-w-[44px]" aria-label="Record locally">
                     <div id="meet-rec-circle" class="w-11 h-11 rounded-full bg-white/12 border border-white/20 flex items-center justify-center">
                         <iconify-icon id="meet-rec-icon" icon="lucide:disc" class="text-xl text-red-400"></iconify-icon>
                     </div>
@@ -6596,14 +6674,39 @@
                 <button type="button" onclick="flipVideoCamera()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Flip camera">
                     <iconify-icon icon="lucide:refresh-cw" class="text-xl"></iconify-icon>
                 </button>
-                <button type="button" id="vid-rec-btn" onclick="toggleCallRecording('video')" class="rounded-full bg-white/15 border border-white/20 text-red-300 flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Record call locally" title="Save recording to this device">
+                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
+                    <iconify-icon icon="lucide:audio-lines" class="text-lg"></iconify-icon>
+                </button>
+                <button type="button" id="vid-rec-btn" onclick="toggleCallRecording('video')" class="rounded-full bg-white/15 border border-white/20 text-red-300 flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Record call locally" title="Save recording to this device">
                     <iconify-icon id="vid-rec-icon" icon="lucide:disc" class="text-xl"></iconify-icon>
                 </button>
-                <button type="button" onclick="openConferenceInviteModal()" class="rounded-full bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Add to conference">
+                <button type="button" onclick="openConferenceInviteModal()" class="rounded-full bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Add to conference">
                     <iconify-icon icon="lucide:user-plus" class="text-xl"></iconify-icon>
                 </button>
                 <button type="button" onclick="endVideoCall(false)" class="rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-500/35 bouncy-tap" style="width:52px;height:52px;" aria-label="End video call">
                     <iconify-icon icon="lucide:phone-off" class="text-2xl"></iconify-icon>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Incoming WhatsApp-Style Group Call Ringing Modal -->
+    <div id="modal-group-incoming-call" class="fixed inset-0 bg-black/75 z-[380] hidden items-center justify-center p-5">
+        <div class="w-full max-w-xs rounded-[30px] bg-black border border-white/15 p-6 text-center text-white shadow-2xl space-y-5">
+            <div class="flex flex-col items-center gap-2">
+                <div class="w-20 h-20 rounded-full bg-emerald-600 flex items-center justify-center text-3xl font-extrabold shadow-lg ring-4 ring-emerald-500/30" id="grp-inc-avatar">
+                    <iconify-icon id="grp-inc-icon" icon="lucide:users"></iconify-icon>
+                </div>
+                <span id="grp-inc-mode-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wide">Group Voice Call</span>
+                <h3 id="grp-inc-group-name" class="text-xl font-bold truncate max-w-full">Group</h3>
+                <p id="grp-inc-caller" class="text-xs text-white/65 truncate max-w-full">Ringing...</p>
+            </div>
+            <div class="flex items-center justify-center gap-7 pt-1">
+                <button type="button" onclick="declineGroupIncomingCall()" class="w-15 h-15 rounded-full bg-red-500 active:bg-red-600 text-white flex items-center justify-center text-2xl shadow-lg bouncy-tap" style="width:58px;height:58px;" aria-label="Decline group call">
+                    <iconify-icon icon="lucide:phone-off"></iconify-icon>
+                </button>
+                <button type="button" onclick="acceptGroupIncomingCall()" class="w-15 h-15 rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-2xl shadow-lg bouncy-tap" style="width:58px;height:58px;" aria-label="Join group call">
+                    <iconify-icon id="grp-inc-accept-icon" icon="lucide:phone"></iconify-icon>
                 </button>
             </div>
         </div>
@@ -8486,6 +8589,10 @@
             try { customNames = typeof data.aliases === 'string' ? JSON.parse(data.aliases || '{}') : (data.aliases || {}); } catch (e) { customNames = {}; }
             applyWallpaper();
             saveLocal();
+            try {
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (s && currentUser && currentUser.shortId) s.emit('user:register', { shortId: currentUser.shortId });
+            } catch (_) {}
             showCentralSpinner(false);
             bootApp();
             showCentralPopup(toastTitle, `Welcome back, @${data.username}!`, 'success');
@@ -8567,9 +8674,7 @@
         window.submitRecoveredPinSetup = submitRecoveredPinSetup;
 
         async function executeAuth() {
-            if ("Notification" in window && Notification.permission === "default") {
-                Notification.requestPermission();
-            }
+            // Never auto-fire Notification.requestPermission() on login (prevents Chrome auto-block!)
             const rawUser = document.getElementById('auth-username').value.trim();
             const u = rawUser.toLowerCase();
             const p = document.getElementById('auth-pin').value.trim();
@@ -9007,6 +9112,40 @@
             return audioLive || videoLive;
         }
 
+        let _diMusicCollapseTimer = null;
+        let _diMusicCollapsed = false;
+
+        function triggerDynamicIslandBounce(island) {
+            if (!island) return;
+            island.classList.remove('di-bounce-in');
+            void island.offsetWidth;
+            island.classList.add('di-bounce-in');
+        }
+
+        function scheduleDynamicIslandMusicCollapse(ms = 3000) {
+            if (_diMusicCollapseTimer) { clearTimeout(_diMusicCollapseTimer); _diMusicCollapseTimer = null; }
+            _diMusicCollapseTimer = setTimeout(() => {
+                _diMusicCollapsed = true;
+                const island = document.getElementById('komo-dynamic-island');
+                if (island && island.classList.contains('island-music')) {
+                    island.classList.add('di-music-collapsed');
+                }
+            }, ms);
+        }
+        window.scheduleDynamicIslandMusicCollapse = scheduleDynamicIslandMusicCollapse;
+
+        window.handleDynamicIslandMusicTap = function () {
+            const island = document.getElementById('komo-dynamic-island');
+            if (_diMusicCollapsed && island && island.classList.contains('island-music')) {
+                _diMusicCollapsed = false;
+                island.classList.remove('di-music-collapsed');
+                triggerDynamicIslandBounce(island);
+                scheduleDynamicIslandMusicCollapse(3000);
+                return;
+            }
+            if (typeof window.kmOpenPlayerFromIsland === 'function') window.kmOpenPlayerFromIsland();
+        };
+
         function _renderDynamicIslandMusicView() {
             const island = document.getElementById('komo-dynamic-island');
             const toastWrap = document.getElementById('di-toast-wrap');
@@ -9015,10 +9154,13 @@
             if (!island || !toastWrap || !callWrap || !musicWrap) return;
 
             if (!_diMusicState || !_diMusicState.active) {
+                if (_diMusicCollapseTimer) { clearTimeout(_diMusicCollapseTimer); _diMusicCollapseTimer = null; }
+                _diMusicCollapsed = false;
+                island.classList.remove('di-music-collapsed');
                 musicWrap.classList.add('hidden');
                 musicWrap.classList.remove('flex');
                 if (!_diActiveToast && !_hasMinimizedBackgroundCall()) {
-                    island.classList.remove('island-call', 'island-toast', 'island-music');
+                    island.classList.remove('island-call', 'island-toast', 'island-music', 'di-bounce-in');
                     island.classList.add('island-idle');
                 }
                 return;
@@ -9026,10 +9168,12 @@
             if (_diActiveToast || _hasMinimizedBackgroundCall()) {
                 musicWrap.classList.add('hidden');
                 musicWrap.classList.remove('flex');
+                island.classList.remove('di-music-collapsed');
                 return;
             }
 
             bindDynamicIslandSwipe();
+            const wasShownAsMusic = island.classList.contains('island-music');
             toastWrap.classList.add('hidden');
             toastWrap.classList.remove('flex');
             callWrap.classList.add('hidden');
@@ -9038,6 +9182,14 @@
             musicWrap.classList.add('flex');
             island.classList.remove('island-idle', 'island-toast', 'island-call');
             island.classList.add('island-music');
+            island.classList.toggle('di-music-collapsed', _diMusicCollapsed);
+
+            if (!wasShownAsMusic) {
+                _diMusicCollapsed = false;
+                island.classList.remove('di-music-collapsed');
+                triggerDynamicIslandBounce(island);
+                scheduleDynamicIslandMusicCollapse(3000);
+            }
 
             const artEl = document.getElementById('di-music-art');
             const titleEl = document.getElementById('di-music-title');
@@ -9053,16 +9205,24 @@
         }
 
         window.syncDynamicIslandMusic = function (info) {
+            const prevTitle = _diMusicState ? _diMusicState.title : '';
             if (!info || !info.active) {
                 _diMusicState = null;
             } else {
+                const nextTitle = String(info.title || 'Now Playing');
+                if (nextTitle !== prevTitle) {
+                    _diMusicCollapsed = false;
+                }
                 _diMusicState = {
                     active: true,
-                    title: String(info.title || 'Now Playing'),
+                    title: nextTitle,
                     artist: String(info.artist || ''),
                     artwork: String(info.artwork || ''),
                     isPlaying: !!info.isPlaying
                 };
+                if (nextTitle !== prevTitle && _diMusicState.active) {
+                    scheduleDynamicIslandMusicCollapse(3000);
+                }
             }
             _renderDynamicIslandMusicView();
         };
@@ -9101,8 +9261,10 @@
             toastWrap.classList.remove('flex');
             callWrap.classList.remove('hidden');
             callWrap.classList.add('flex');
-            island.classList.remove('island-idle', 'island-toast', 'island-music');
+            const wasIdleCall = island.classList.contains('island-idle') || !island.classList.contains('island-call');
+            island.classList.remove('island-idle', 'island-toast', 'island-music', 'di-music-collapsed');
             island.classList.add('island-call');
+            if (wasIdleCall) triggerDynamicIslandBounce(island);
 
             const dpEl = document.getElementById('di-call-dp');
             const nameEl = document.getElementById('di-call-name');
@@ -9268,8 +9430,9 @@
             callWrap.classList.remove('flex');
             toastWrap.classList.remove('hidden');
             toastWrap.classList.add('flex');
-            island.classList.remove('island-idle', 'island-call', 'island-music');
+            island.classList.remove('island-idle', 'island-call', 'island-music', 'di-music-collapsed');
             island.classList.add('island-toast');
+            triggerDynamicIslandBounce(island);
 
             if (toastTimeout) clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
@@ -10966,16 +11129,16 @@
                     callBtns.classList.add('hidden');
                 } else {
                     callBtns.classList.remove('hidden');
-                    const canCallPeer = !isGroup && typeof isSavedContactForCall === 'function' && isSavedContactForCall(id);
+                    const canCallPeer = isGroup || (typeof isSavedContactForCall === 'function' && isSavedContactForCall(id));
                     if (voiceBtn) {
-                        voiceBtn.classList.toggle('hidden', isGroup);
+                        voiceBtn.classList.remove('hidden');
                         voiceBtn.classList.toggle('opacity-40', !isGroup && !canCallPeer);
-                        voiceBtn.title = canCallPeer ? 'Voice Call' : 'Save as contact to call';
+                        voiceBtn.title = isGroup ? 'Group Voice Call' : (canCallPeer ? 'Voice Call' : 'Save as contact to call');
                     }
                     if (videoBtn) {
-                        videoBtn.classList.toggle('hidden', isGroup);
+                        videoBtn.classList.remove('hidden');
                         videoBtn.classList.toggle('opacity-40', !isGroup && !canCallPeer);
-                        videoBtn.title = canCallPeer ? 'Video Call' : 'Save as contact to call';
+                        videoBtn.title = isGroup ? 'Group Video Call' : (canCallPeer ? 'Video Call' : 'Save as contact to call');
                     }
                     if (grpInfoBtn) grpInfoBtn.classList.toggle('hidden', !isGroup);
                     if (grpMenuBtn) grpMenuBtn.classList.toggle('hidden', !isGroup);
@@ -11792,12 +11955,17 @@
             }
         }
 
+        window._chatNearBottom = true;
         function onChatInputFocus() {
             closeChatDrawer();
             closeKimoKeyboard();
             syncChatInputReadonlyMode();
             const box = document.getElementById('chat-messages');
-            if (box) setTimeout(() => { box.scrollTop = box.scrollHeight; }, 120);
+            if (box && window._chatNearBottom !== false) {
+                requestAnimationFrame(() => {
+                    if (window._chatNearBottom !== false) box.scrollTop = box.scrollHeight;
+                });
+            }
         }
 
         function syncChatComposerHeight() {
@@ -14048,13 +14216,15 @@
         }
         
         // ============================================================
-        // REAL 1-ON-1 VOICE-ONLY WebRTC CALLING (Google Free STUN)
+        // EQUAL-PRIORITY WEBRTC CALLING (STUN/TURN + Server Config Sync)
         // ============================================================
         const RTC_CONFIG = {
             iceServers: [
                 { urls: 'stun:stun.l.google.com:19302' },
                 { urls: 'stun:stun1.l.google.com:19302' },
                 { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:stun3.l.google.com:19302' },
+                { urls: 'stun:stun4.l.google.com:19302' },
                 { urls: 'stun:stun.cloudflare.com:3478' },
                 { urls: 'stun:stun.relay.metered.ca:80' },
                 {
@@ -14068,8 +14238,315 @@
                     credential: 'openrelayproject'
                 }
             ],
-            iceCandidatePoolSize: 10
+            iceCandidatePoolSize: 10,
+            bundlePolicy: 'max-bundle',
+            rtcpMuxPolicy: 'require'
         };
+
+        // Sync fresh ICE/TURN config from server (supports custom Coturn via TURN_URL/TURN_USER/TURN_CRED env vars)
+        (async function syncServerRtcConfig() {
+            try {
+                const res = await fetch('/api/rtc-config');
+                if (!res.ok) return;
+                const json = await res.json();
+                if (json && json.ok && Array.isArray(json.iceServers) && json.iceServers.length > 0) {
+                    RTC_CONFIG.iceServers = json.iceServers;
+                }
+            } catch (_) {}
+        })();
+
+        // ===== Global Call Audio Guard (Stops Music Immediately & Blocks Auto-Resume) =====
+        window.__KOMO_CALL_ACTIVE__ = false;
+        function komoSetCallActiveState(isActive) {
+            window.__KOMO_CALL_ACTIVE__ = !!isActive;
+            if (isActive) {
+                try { if (typeof window.komoPauseMusicForCall === 'function') window.komoPauseMusicForCall(); } catch (_) {}
+                try { if (typeof window.kmPauseForExternal === 'function') window.kmPauseForExternal(); } catch (_) {}
+                try { if (typeof window.stopStatusAudio === 'function') window.stopStatusAudio(); } catch (_) {}
+            }
+        }
+        window.komoSetCallActiveState = komoSetCallActiveState;
+
+        // ===== Native APK PiP Aspect Ratio Hint Hook (Harmless on Plain Web) =====
+        function notifyNativePipRatio(mode) {
+            try {
+                const w = mode === 'landscape' ? 16 : 9;
+                const h = mode === 'landscape' ? 9 : 16;
+                if (window.KomoNative && typeof window.KomoNative.setPipAspectRatio === 'function') window.KomoNative.setPipAspectRatio(w, h);
+                else if (window.AndroidBridge && typeof window.AndroidBridge.setPipAspectRatio === 'function') window.AndroidBridge.setPipAspectRatio(w, h);
+                else if (window.Android && typeof window.Android.setPipAspectRatio === 'function') window.Android.setPipAspectRatio(w, h);
+            } catch (_) {}
+        }
+
+        // ===== Strong Echo-Cancellation Mic Constraints (Works When 2 People Sit Close) =====
+        function getEnhancedVoiceConstraints(deviceId) {
+            const base = {
+                echoCancellation: { ideal: true },
+                noiseSuppression: { ideal: true },
+                autoGainControl: { ideal: true },
+                channelCount: { ideal: 1 },
+                sampleRate: { ideal: 48000 },
+                googEchoCancellation: true,
+                googEchoCancellation2: true,
+                googAutoGainControl: true,
+                googAutoGainControl2: true,
+                googNoiseSuppression: true,
+                googNoiseSuppression2: true,
+                googHighpassFilter: true,
+                googTypingNoiseDetection: true,
+                googAudioMirroring: false
+            };
+            if (deviceId) base.deviceId = { ideal: deviceId };
+            return base;
+        }
+
+        // ===== Real Web Audio "Voice Focus" Mode DSP Chain =====
+        let _voiceFocusEnabled = false;
+        let _vfCtx = null;
+        let _vfRawTrack = null;
+        let _vfProcessedTrack = null;
+        let _vfNodes = [];
+
+        function updateVoiceFocusButtonsUI() {
+            const voiceBtn = document.getElementById('call-voice-focus-btn');
+            const vidBtn = document.getElementById('vid-vf-btn');
+            const meetCircle = document.getElementById('meet-vf-circle');
+            if (voiceBtn) voiceBtn.classList.toggle('vf-active-btn', _voiceFocusEnabled);
+            if (vidBtn) vidBtn.classList.toggle('vf-active-btn', _voiceFocusEnabled);
+            if (meetCircle) {
+                meetCircle.className = _voiceFocusEnabled
+                    ? 'w-11 h-11 rounded-full bg-emerald-600 border border-emerald-300 flex items-center justify-center shadow-lg'
+                    : 'w-11 h-11 rounded-full bg-white/12 border border-white/20 flex items-center justify-center';
+            }
+        }
+
+        function teardownVoiceFocusGraph() {
+            try { _vfNodes.forEach(n => { try { n.disconnect(); } catch (_) {} }); } catch (_) {}
+            _vfNodes = [];
+            if (_vfProcessedTrack) { try { _vfProcessedTrack.stop(); } catch (_) {} _vfProcessedTrack = null; }
+            if (_vfCtx) { try { _vfCtx.close().catch(() => {}); } catch (_) {} _vfCtx = null; }
+            _vfRawTrack = null;
+        }
+
+        function buildVoiceFocusTrack(rawAudioTrack) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC || !rawAudioTrack) return null;
+            teardownVoiceFocusGraph();
+            const ctx = new AC();
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            const src = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
+            // High-pass removes AC hum, fan noise, table rumble (<150 Hz)
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass';
+            hp.frequency.value = 150;
+            hp.Q.value = 0.8;
+            // Low-pass trims hiss, keyboard clicks & harsh echo (>3800 Hz)
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 3800;
+            lp.Q.value = 0.7;
+            // Presence boost focuses on close human speech fundamentals
+            const eq = ctx.createBiquadFilter();
+            eq.type = 'peaking';
+            eq.frequency.value = 1600;
+            eq.Q.value = 1.1;
+            eq.gain.value = 3.5;
+            // Tight compressor suppresses feedback spikes & distant voices
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -26;
+            comp.knee.value = 12;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.14;
+            const dest = ctx.createMediaStreamDestination();
+            src.connect(hp);
+            hp.connect(lp);
+            lp.connect(eq);
+            eq.connect(comp);
+            comp.connect(dest);
+            const outTrack = dest.stream.getAudioTracks()[0] || null;
+            if (outTrack) {
+                outTrack.enabled = rawAudioTrack.enabled;
+                try { if ('contentHint' in outTrack) outTrack.contentHint = 'speech'; } catch (_) {}
+            }
+            _vfCtx = ctx;
+            _vfRawTrack = rawAudioTrack;
+            _vfProcessedTrack = outTrack;
+            _vfNodes = [src, hp, lp, eq, comp, dest];
+            return outTrack;
+        }
+
+        function replaceAudioTrackAcrossActiveCalls(targetTrack) {
+            if (!targetTrack) return;
+            const pcs = [];
+            if (typeof peerConnection !== 'undefined' && peerConnection) pcs.push(peerConnection);
+            if (typeof _vidPc !== 'undefined' && _vidPc) pcs.push(_vidPc);
+            if (typeof meetPeerConns !== 'undefined' && meetPeerConns && meetPeerConns.size) {
+                meetPeerConns.forEach(pc => pcs.push(pc));
+            }
+            pcs.forEach(pc => {
+                try {
+                    const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'audio');
+                    if (sender && typeof sender.replaceTrack === 'function') {
+                        sender.replaceTrack(targetTrack).catch(() => {});
+                    }
+                } catch (_) {}
+            });
+        }
+
+        function toggleVoiceFocusMode() {
+            const rawStream = (typeof meetJoined !== 'undefined' && meetJoined && meetLocalStream)
+                ? meetLocalStream
+                : ((typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && _vidLocalStream)
+                    ? _vidLocalStream
+                    : (typeof localAudioStream !== 'undefined' ? localAudioStream : null));
+            const rawTrack = rawStream ? rawStream.getAudioTracks()[0] : null;
+            if (!rawTrack) {
+                _voiceFocusEnabled = !_voiceFocusEnabled;
+                updateVoiceFocusButtonsUI();
+                showToast('Voice Focus', _voiceFocusEnabled ? 'On for next call' : 'Off');
+                return;
+            }
+            _voiceFocusEnabled = !_voiceFocusEnabled;
+            if (_voiceFocusEnabled) {
+                const processed = buildVoiceFocusTrack(rawTrack);
+                if (processed) {
+                    replaceAudioTrackAcrossActiveCalls(processed);
+                    showToast('Voice Focus On', 'Isolating your voice & cutting echo/noise', 'success');
+                } else {
+                    _voiceFocusEnabled = false;
+                    showToast('Voice Focus', 'Audio filter unavailable on this browser', 'error');
+                }
+            } else {
+                const restoreTrack = _vfRawTrack || rawTrack;
+                replaceAudioTrackAcrossActiveCalls(restoreTrack);
+                teardownVoiceFocusGraph();
+                showToast('Voice Focus Off', 'Standard mic audio restored');
+            }
+            updateVoiceFocusButtonsUI();
+        }
+        window.toggleVoiceFocusMode = toggleVoiceFocusMode;
+
+        // ===== Speaker vs Earpiece Output Routing (Native APK Bridge + setSinkId + Gain Fallback) =====
+        async function applyAudioOutputRoute(els, speakerOn) {
+            const list = Array.isArray(els) ? els.filter(Boolean) : (els ? [els] : []);
+            try {
+                if (window.KomoNative && typeof window.KomoNative.setSpeakerphoneOn === 'function') window.KomoNative.setSpeakerphoneOn(!!speakerOn);
+                if (window.AndroidBridge && typeof window.AndroidBridge.setSpeakerphoneOn === 'function') window.AndroidBridge.setSpeakerphoneOn(!!speakerOn);
+                if (window.Android && typeof window.Android.setSpeakerphoneOn === 'function') window.Android.setSpeakerphoneOn(!!speakerOn);
+                if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === 'function') {
+                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SET_SPEAKERPHONE', enabled: !!speakerOn }));
+                }
+            } catch (_) {}
+            try {
+                if (navigator.mediaDevices && typeof navigator.mediaDevices.enumerateDevices === 'function') {
+                    const devs = await navigator.mediaDevices.enumerateDevices();
+                    const outputs = devs.filter(d => d && d.kind === 'audiooutput');
+                    const earpiece = outputs.find(d => /earpiece|handset|receiver|phone/i.test(d.label || ''));
+                    const speaker = outputs.find(d => /speaker/i.test(d.label || '')) || outputs[0];
+                    const target = speakerOn ? speaker : earpiece;
+                    if (target && target.deviceId) {
+                        for (const el of list) {
+                            if (typeof el.setSinkId === 'function') {
+                                try { await el.setSinkId(target.deviceId); } catch (_) {}
+                            }
+                        }
+                    }
+                }
+            } catch (_) {}
+            list.forEach(el => {
+                try { el.volume = speakerOn ? 1.0 : 0.62; } catch (_) {}
+            });
+        }
+        window.applyAudioOutputRoute = applyAudioOutputRoute;
+
+        // ===== Direct WhatsApp-Style Group Call State & Functions ("Group Talk") =====
+        let _incomingGroupCall = null;
+        let _groupCallTimeout = null;
+
+        function startGroupCall(mode) {
+            if (!currentChatId || !isGroupChatId(currentChatId)) return;
+            const grp = windowGroupsMap[currentChatId] || {};
+            const groupName = grp.name || (document.getElementById('chat-title') && document.getElementById('chat-title').innerText) || 'Group Call';
+            let memberIds = [];
+            if (Array.isArray(grp.members)) memberIds = grp.members.slice();
+            else if (typeof grp.members === 'string') {
+                try { const p = JSON.parse(grp.members); if (Array.isArray(p)) memberIds = p; } catch (_) {}
+            }
+            const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+            if (!s) { showToast('Network', 'Reconnecting to server...', 'error'); return; }
+            komoSetCallActiveState(true);
+            const fallbackRoomId = String('grpcall_' + currentChatId).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48);
+            s.emit('group:start-call', {
+                ns: NS,
+                groupId: currentChatId,
+                groupName,
+                memberIds,
+                mode: mode === 'video' ? 'video' : 'audio',
+                callerId: currentUser && currentUser.shortId,
+                callerName: currentUser && currentUser.username,
+                callerDp: (currentUser && currentUser.dp && currentUser.dp.length < 4000) ? currentUser.dp : ''
+            }, (res) => {
+                const roomId = (res && res.roomId) ? res.roomId : fallbackRoomId;
+                showToast(mode === 'video' ? 'Group Video Call' : 'Group Voice Call', `Ringing ${groupName}...`);
+                openMeetRoom(roomId, { startVideo: mode === 'video', autoJoin: true, title: groupName });
+            });
+        }
+        window.startGroupCall = startGroupCall;
+
+        function showGroupIncomingCallModal(payload) {
+            if (!payload || !payload.roomId) return;
+            if ((typeof activeCallId !== 'undefined' && activeCallId) || (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) || (typeof meetJoined !== 'undefined' && meetJoined)) return;
+            _incomingGroupCall = payload;
+            komoSetCallActiveState(true);
+            const modal = document.getElementById('modal-group-incoming-call');
+            const nameEl = document.getElementById('grp-inc-group-name');
+            const callerEl = document.getElementById('grp-inc-caller');
+            const pillEl = document.getElementById('grp-inc-mode-pill');
+            const accIcon = document.getElementById('grp-inc-accept-icon');
+            const isVid = payload.mode === 'video';
+            if (nameEl) nameEl.innerText = payload.groupName || 'Group Call';
+            if (callerEl) callerEl.innerText = `${payload.callerName || 'Member'} started a ${isVid ? 'video' : 'voice'} call`;
+            if (pillEl) pillEl.innerText = isVid ? 'Group Video Call' : 'Group Voice Call';
+            if (accIcon) accIcon.setAttribute('icon', isVid ? 'lucide:video' : 'lucide:phone');
+            if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+            if (typeof startRingtonePlayback === 'function') startRingtonePlayback();
+            if (typeof komoHaptic === 'function') komoHaptic('ring');
+            if (typeof sendSwMessage === 'function' && document.visibilityState !== 'visible') {
+                sendSwMessage({
+                    type: 'SHOW_CALL_NOTIFICATION',
+                    isVideo: isVid,
+                    title: `${payload.groupName || 'Group'} · ${isVid ? 'Video' : 'Voice'} Call`,
+                    body: `${payload.callerName || 'Member'} is calling the group`,
+                    icon: '/favicon.ico',
+                    callId: payload.roomId
+                });
+            }
+            if (_groupCallTimeout) clearTimeout(_groupCallTimeout);
+            _groupCallTimeout = setTimeout(() => declineGroupIncomingCall(), 45000);
+        }
+
+        function acceptGroupIncomingCall() {
+            const inc = _incomingGroupCall;
+            if (!inc) return;
+            _incomingGroupCall = null;
+            if (_groupCallTimeout) { clearTimeout(_groupCallTimeout); _groupCallTimeout = null; }
+            if (typeof stopRingtonePlayback === 'function') stopRingtonePlayback();
+            const modal = document.getElementById('modal-group-incoming-call');
+            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+            openMeetRoom(inc.roomId, { startVideo: inc.mode === 'video', autoJoin: true, title: inc.groupName || 'Group Call' });
+        }
+        window.acceptGroupIncomingCall = acceptGroupIncomingCall;
+
+        function declineGroupIncomingCall() {
+            _incomingGroupCall = null;
+            if (_groupCallTimeout) { clearTimeout(_groupCallTimeout); _groupCallTimeout = null; }
+            if (typeof stopRingtonePlayback === 'function') stopRingtonePlayback();
+            const modal = document.getElementById('modal-group-incoming-call');
+            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+            if (!activeCallId && !_vidActiveCallId && !meetJoined) komoSetCallActiveState(false);
+        }
+        window.declineGroupIncomingCall = declineGroupIncomingCall;
 
         let peerConnection = null;
         let localAudioStream = null;
@@ -14235,10 +14712,48 @@
             });
         }
 
-        // ===== Safe WebRTC SDP Pass-Through (No Destructive Regex Mutation!) =====
-        // Mutating Opus fmtp strings caused silent/failed audio on Android WebView, Safari & Chrome.
+        // ===== Safe Spec-Compliant Opus SDP Tuning (Crystal-Clear Even on Terrible Networks!) =====
+        // Adds inband FEC (recovers lost packets), DTX (saves bandwidth), and caps voice bitrate at 28 kbps.
         function enhanceOpusSdp(sdp) {
-            return sdp;
+            if (!sdp || typeof sdp !== 'string') return sdp;
+            try {
+                const lines = sdp.split(/\r\n/);
+                let opusPt = null;
+                for (let i = 0; i < lines.length; i++) {
+                    const m = /^a=rtpmap:(\d+)\s+opus\/48000/i.exec(lines[i]);
+                    if (m) { opusPt = m[1]; break; }
+                }
+                if (!opusPt) return sdp;
+                const fmtpPrefix = `a=fmtp:${opusPt} `;
+                let found = false;
+                for (let i = 0; i < lines.length; i++) {
+                    if (lines[i].startsWith(fmtpPrefix)) {
+                        found = true;
+                        const rawParams = lines[i].slice(fmtpPrefix.length).split(';').map(s => s.trim()).filter(Boolean);
+                        const map = {};
+                        rawParams.forEach(p => {
+                            const idx = p.indexOf('=');
+                            if (idx > 0) map[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
+                        });
+                        map['useinbandfec'] = '1';
+                        map['usedtx'] = '1';
+                        map['cbr'] = '0';
+                        map['maxaveragebitrate'] = '28000';
+                        map['minptime'] = '10';
+                        lines[i] = fmtpPrefix + Object.keys(map).map(k => `${k}=${map[k]}`).join(';');
+                        break;
+                    }
+                }
+                if (!found) {
+                    const rtpIdx = lines.findIndex(l => l.startsWith(`a=rtpmap:${opusPt} `));
+                    if (rtpIdx >= 0) {
+                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;useinbandfec=1;usedtx=1;cbr=0;maxaveragebitrate=28000`);
+                    }
+                }
+                return lines.join('\r\n');
+            } catch (_) {
+                return sdp;
+            }
         }
 
         function tuneAudioAndVideoReceivers(pc) {
@@ -14248,10 +14763,10 @@
                     const track = receiver.track;
                     if (!track) return;
                     if ('playoutDelayHint' in receiver) {
-                        receiver.playoutDelayHint = track.kind === 'video' ? 0.10 : 0.08;
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.12 : 0.10;
                     }
                     if ('jitterBufferTarget' in receiver) {
-                        receiver.jitterBufferTarget = track.kind === 'video' ? 100 : 80;
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 120 : 90;
                     }
                 });
             } catch (_) {}
@@ -14268,6 +14783,7 @@
                             if (params && params.encodings && params.encodings[0]) {
                                 params.encodings[0].networkPriority = 'high';
                                 params.encodings[0].priority = 'high';
+                                params.encodings[0].maxBitrate = 28000;
                                 sender.setParameters(params).catch(() => {});
                             }
                         } catch (_) {}
@@ -14647,71 +15163,112 @@
             });
         }
 
+        function processIncomingCallPayload(callId, data, fromRealtimeSocket = false) {
+            if (!data || !callId) return;
+            if (seenCallIds.has(callId)) return;
+            if (!fromRealtimeSocket && Math.abs(Date.now() - (data.ts || 0)) > 120000) return; // clock-skew tolerant!
+            if (currentUser && currentUser.blocked && currentUser.blocked.includes(data.fromId)) return;
+
+            if (data.isConference && data.roomId) {
+                seenCallIds.add(callId);
+                komoSetCallActiveState(true);
+                const inviter = customNames[data.fromId] || data.fromName || 'Someone';
+                showToast('Conference Call Invite', `${inviter} invited you to join a live call`, data.fromDp || defaultDP, data.fromId);
+                if (typeof startRingtonePlayback === 'function') startRingtonePlayback();
+                setTimeout(() => { if (typeof stopRingtonePlayback === 'function') stopRingtonePlayback(); }, 4000);
+                openMeetRoom(data.roomId);
+                return;
+            }
+
+            if (!data.offer) return;
+            if (activeCallId || _vidActiveCallId) return;
+
+            seenCallIds.add(callId);
+            komoSetCallActiveState(true);
+            const cached = windowContactCache[data.fromId] || {};
+            const meta = {
+                verifiedBlueTick: !!(data.fromVerified || cached.verifiedBlueTick || (verifiedBlueTickMap[data.fromId] && verifiedBlueTickMap[data.fromId].verifiedBlueTick)),
+                enterpriseName: data.fromEnterprise || cached.enterpriseName || ''
+            };
+            const displayName = customNames[data.fromId] || data.fromName || 'Incoming Call';
+            const resolvedDp = cached.dp || data.fromDp || defaultDP;
+
+            if (data.callType === 'video') {
+                handleIncomingVideoCall(callId, { ...data, fromDp: resolvedDp }, displayName, meta);
+                return;
+            }
+
+            currentIncomingCall = { callId, ...data, fromDp: resolvedDp };
+            showCallScreen(displayName, resolvedDp, 'Incoming voice call...', true, meta);
+            startRingtonePlayback();
+            komoHaptic('ring');
+            if (document.visibilityState !== 'visible' || ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0')) {
+                sendSwMessage({
+                    type: 'SHOW_CALL_NOTIFICATION',
+                    title: displayName + (meta.verifiedBlueTick ? ' ✓' : ''),
+                    body: meta.enterpriseName ? `${meta.enterpriseName} · Incoming voice call` : 'Incoming HD voice call on Kōmō',
+                    icon: (resolvedDp && !resolvedDp.startsWith('data:')) ? resolvedDp : '/favicon.ico',
+                    callId,
+                    fromId: data.fromId
+                });
+            }
+
+            if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
+            callSignalSub = gun.get(`${NS}_call_signals_${callId}`).get('state').on((st) => {
+                if (st && (st.status === 'ended' || st.status === 'cancelled')) {
+                    if (currentIncomingCall && currentIncomingCall.callId === callId && !activeCallId) {
+                        stopRingtonePlayback();
+                        sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId });
+                        currentIncomingCall = null;
+                        komoSetCallActiveState(false);
+                        hideCallScreen();
+                    }
+                }
+            });
+        }
+
         function setupIncomingCallListener() {
             if (!currentUser || !currentUser.shortId) return;
+            // Register user on direct low-latency Socket.IO signaling (equal priority for ALL users!)
+            try {
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (s) {
+                    s.emit('user:register', { shortId: currentUser.shortId });
+                    if (!window._komoDirectCallBound) {
+                        window._komoDirectCallBound = true;
+                        s.on('call:incoming', (pkt) => {
+                            if (pkt && pkt.callId) processIncomingCallPayload(pkt.callId, pkt, true);
+                        });
+                        s.on('call:cancelled', (pkt) => {
+                            if (!pkt || !pkt.callId) return;
+                            if (currentIncomingCall && currentIncomingCall.callId === pkt.callId && !activeCallId) {
+                                stopRingtonePlayback();
+                                currentIncomingCall = null;
+                                komoSetCallActiveState(false);
+                                hideCallScreen();
+                            }
+                            if (_vidIncomingData && _vidIncomingData.callId === pkt.callId && !_vidActiveCallId) {
+                                stopRingtonePlayback();
+                                _vidIncomingData = null;
+                                komoSetCallActiveState(false);
+                                const vui = document.getElementById('video-call-ui');
+                                if (vui) vui.classList.add('hidden');
+                            }
+                        });
+                        s.on('group:incoming-call', (pkt) => showGroupIncomingCallModal(pkt));
+                        s.on('group:call-ended', (pkt) => {
+                            if (_incomingGroupCall && pkt && _incomingGroupCall.roomId === pkt.roomId) {
+                                declineGroupIncomingCall();
+                            }
+                        });
+                    }
+                }
+            } catch (_) {}
+
             if (callInboxSub) { callInboxSub.off(); callInboxSub = null; }
             callInboxSub = gun.get(`${NS}_call_inbox_${currentUser.shortId}`).map().on((data, callId) => {
                 if (!data || data.status !== 'ringing') return;
-                if (seenCallIds.has(callId)) return;
-                if (Date.now() - (data.ts || 0) > 45000) return; // ignore stale rings
-                if (currentUser.blocked && currentUser.blocked.includes(data.fromId)) return;
-
-                // Seamless Conference Invite (no offer needed — promotes straight to live room!)
-                if (data.isConference && data.roomId) {
-                    seenCallIds.add(callId);
-                    const inviter = customNames[data.fromId] || data.fromName || 'Someone';
-                    showToast('Conference Call Invite', `${inviter} invited you to join a live call`, data.fromDp || defaultDP, data.fromId);
-                    if (typeof startRingtonePlayback === 'function') startRingtonePlayback();
-                    setTimeout(() => { if (typeof stopRingtonePlayback === 'function') stopRingtonePlayback(); }, 4000);
-                    openMeetRoom(data.roomId);
-                    return;
-                }
-
-                if (!data.offer) return;
-                if (activeCallId || _vidActiveCallId) return;
-
-                seenCallIds.add(callId);
-                const cached = windowContactCache[data.fromId] || {};
-                const meta = {
-                    verifiedBlueTick: !!(data.fromVerified || cached.verifiedBlueTick || (verifiedBlueTickMap[data.fromId] && verifiedBlueTickMap[data.fromId].verifiedBlueTick)),
-                    enterpriseName: data.fromEnterprise || cached.enterpriseName || ''
-                };
-                const displayName = customNames[data.fromId] || data.fromName || 'Incoming Call';
-
-                // Route HD Video Calls directly to fullscreen real-camera Video Call UI!
-                if (data.callType === 'video') {
-                    handleIncomingVideoCall(callId, data, displayName, meta);
-                    return;
-                }
-
-                currentIncomingCall = { callId, ...data };
-                showCallScreen(displayName, data.fromDp || cached.dp || defaultDP, 'Incoming voice call...', true, meta);
-                startRingtonePlayback();
-                komoHaptic('ring');
-                // Fire background OS-level call notification if tab is not visible or user allowed alerts
-                if (document.visibilityState !== 'visible' || ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0')) {
-                    sendSwMessage({
-                        type: 'SHOW_CALL_NOTIFICATION',
-                        title: displayName + (meta.verifiedBlueTick ? ' ✓' : ''),
-                        body: meta.enterpriseName ? `${meta.enterpriseName} · Incoming voice call` : 'Incoming HD voice call on Kōmō',
-                        icon: data.fromDp || cached.dp || '/favicon.ico',
-                        callId,
-                        fromId: data.fromId
-                    });
-                }
-
-                // Listen if caller cancels before we answer
-                if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
-                callSignalSub = gun.get(`${NS}_call_signals_${callId}`).get('state').on((st) => {
-                    if (st && (st.status === 'ended' || st.status === 'cancelled')) {
-                        if (currentIncomingCall && currentIncomingCall.callId === callId && !activeCallId) {
-                            stopRingtonePlayback();
-                            sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId });
-                            currentIncomingCall = null;
-                            hideCallScreen();
-                        }
-                    }
-                });
+                processIncomingCallPayload(callId, data, false);
             });
         }
 
@@ -14741,7 +15298,7 @@
 
             try {
                 localAudioStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                    audio: getEnhancedVoiceConstraints(),
                     video: false
                 });
             } catch (err) {
@@ -14803,6 +15360,7 @@
             gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(inc.callId).put({ status: 'declined' });
             if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
             playCallEndedBeep();
+            komoSetCallActiveState(false);
             hideCallScreen();
         }
 
@@ -14837,13 +15395,14 @@
             updateMuteVisual();
             updateHoldVisual();
             acquireCallWakeLock();
+            komoSetCallActiveState(true);
             startCallKeepalive(contactName, dp, cachedPeer);
 
             showCallScreen(contactName, dp, 'Accessing microphone...', false, cachedPeer);
 
             try {
                 localAudioStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                    audio: getEnhancedVoiceConstraints(),
                     video: false
                 });
             } catch (err) {
@@ -14873,18 +15432,27 @@
                 const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
                 await peerConnection.setLocalDescription(offer);
 
-                // Push call invite to recipient's call inbox (persisted even if they're in background)
-                await gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put({
+                const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
+                const offerStr = JSON.stringify(offer);
+                const invitePayload = {
                     callId: activeCallId,
+                    toId: peerId,
                     fromId: currentUser.shortId,
                     fromName: currentUser.username,
-                    fromDp: currentUser.dp || defaultDP,
+                    fromDp: lightDp,
                     fromVerified: !!currentUser.verifiedBlueTick,
                     fromEnterprise: currentUser.enterpriseName || '',
                     status: 'ringing',
-                    offer: JSON.stringify(offer),
+                    offer: offerStr,
                     ts: Date.now()
-                });
+                };
+                // 1. Instant direct Socket.IO relay (zero DP bloat, zero clock-skew drops, equal priority!)
+                try {
+                    const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                    if (s) s.emit('call:invite', invitePayload);
+                } catch (_) {}
+                // 2. Persisted inbox backup (catches background/reconnecting users)
+                await gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
 
                 listenRemoteIce(activeCallId, 'callee');
 
@@ -14966,6 +15534,7 @@
                     track.enabled = !isMuted;
                 });
             }
+            if (_vfProcessedTrack && !isHoldOn) _vfProcessedTrack.enabled = !isMuted;
             updateMuteVisual();
         }
 
@@ -14976,9 +15545,7 @@
             if (wrap) {
                 wrap.classList.toggle('op-active', isSpeakerOn);
             }
-            if (remoteAudio) {
-                remoteAudio.volume = isSpeakerOn ? 1.0 : 0.72;
-            }
+            applyAudioOutputRoute(remoteAudio, isSpeakerOn);
             syncMiniCallBar();
         }
 
@@ -15035,6 +15602,10 @@
         function endCall(fromRemote = false) {
             if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'voice') { try { stopKomoCallRecording(true); } catch (_) {} }
             isCallMinimized = false;
+            _voiceFocusEnabled = false;
+            teardownVoiceFocusGraph();
+            updateVoiceFocusButtonsUI();
+            if (!_vidActiveCallId && !meetJoined) komoSetCallActiveState(false);
             syncDynamicIslandCall();
             popNavLayer('call-screen', false);
             stopRingtonePlayback();
@@ -15059,6 +15630,10 @@
                     });
                     if (peerToClose) {
                         gun.get(`${NS}_call_inbox_${peerToClose}`).get(callIdToClose).put({ status: 'ended' });
+                        try {
+                            const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                            if (s) s.emit('call:cancel', { toId: peerToClose, callId: callIdToClose });
+                        } catch (_) {}
                     }
                 }
                 emitRtcLeave(callIdToClose);
@@ -17158,7 +17733,19 @@
                 renderMeetHeaderMeta();
             }
 
+            if (opts && opts.title) {
+                meetRoomMeta = { roomId: cleanId, title: String(opts.title), hostName: (currentUser && currentUser.username) || 'Group' };
+                renderMeetHeaderMeta();
+            }
+
             bindMeetSocketEvents();
+            if (opts && opts.autoJoin) {
+                setTimeout(() => {
+                    if (meetActiveRoomId === cleanId && !meetJoined) {
+                        joinActiveMeetRoom(Boolean(opts.startVideo));
+                    }
+                }, 120);
+            }
         }
 
         function bindMeetSocketEvents() {
@@ -17256,16 +17843,36 @@
                 if (!pc) return;
                 try {
                     if (sig.type === 'offer') {
-                        await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+                        // Perfect Negotiation glare protection: if both sides sent offers simultaneously,
+                        // polite peer rolls back cleanly so NO user's audio or video gets dropped!
+                        const offerCollision = pc.signalingState !== 'stable';
+                        const isPolite = String(meetSelfSocketId || s.id || '') < String(fromId || '');
+                        if (offerCollision) {
+                            if (!isPolite) {
+                                return; // impolite peer keeps its offer; polite peer will answer ours
+                            }
+                            try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+                        }
+                        const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
+                        await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
                         await flushMeetPendingIce(fromId);
-                        const answer = await pc.createAnswer();
+                        const rawAnswer = await pc.createAnswer();
+                        const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
                         await pc.setLocalDescription(answer);
-                        s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: fromId, signal: { type: 'answer', sdp: pc.localDescription } });
+                        s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: fromId, signal: { type: 'answer', sdp: answer } });
+                        tuneAudioSenders(pc);
+                        tuneAudioAndVideoReceivers(pc);
                     } else if (sig.type === 'answer') {
-                        await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-                        await flushMeetPendingIce(fromId);
+                        if (pc.signalingState === 'have-local-offer') {
+                            const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
+                            await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
+                            await flushMeetPendingIce(fromId);
+                            tuneAudioSenders(pc);
+                            tuneAudioAndVideoReceivers(pc);
+                            enforceMeetVideoEncoding(pc);
+                        }
                     } else if (sig.type === 'candidate' && sig.candidate) {
-                        if (pc.remoteDescription) {
+                        if (pc.remoteDescription && pc.remoteDescription.type) {
                             await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
                         } else {
                             if (!meetPendingIce.has(fromId)) meetPendingIce.set(fromId, []);
@@ -17383,16 +17990,24 @@
         function enforceMeetVideoEncoding(pc) {
             try {
                 const peerCount = Math.max(1, meetPeerConns.size);
-                // Adaptive per-peer bitrate for silky multi-user calls with ZERO rainbow pixelation
-                const targetBitrate = peerCount >= 4 ? 420000 : (peerCount >= 2 ? 680000 : 1100000);
-                const maxFps = peerCount >= 4 ? 20 : 24;
+                // Adaptive multi-user scaling: protects voice clarity even with 5+ users on weak mobile data!
+                const targetBitrate = peerCount >= 5 ? 280000 : (peerCount >= 3 ? 380000 : (peerCount >= 2 ? 560000 : 950000));
+                const maxFps = peerCount >= 4 ? 16 : (peerCount >= 2 ? 20 : 24);
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
                         const params = sender.getParameters();
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
                         params.encodings[0].maxBitrate = targetBitrate;
                         params.encodings[0].maxFramerate = maxFps;
-                        params.degradationPreference = 'balanced';
+                        params.encodings[0].priority = 'medium';
+                        params.degradationPreference = 'maintain-framerate';
+                        sender.setParameters(params).catch(() => {});
+                    } else if (sender.track && sender.track.kind === 'audio' && typeof sender.getParameters === 'function') {
+                        const params = sender.getParameters();
+                        if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+                        params.encodings[0].maxBitrate = 28000;
+                        params.encodings[0].priority = 'high';
+                        params.encodings[0].networkPriority = 'high';
                         sender.setParameters(params).catch(() => {});
                     }
                 });
@@ -17598,38 +18213,53 @@
             if (meetPinnedSocketId) cls += ' has-pinned';
             grid.className = cls;
 
-            grid.innerHTML = list.map(p => {
+            // In-place DOM reconciliation: NEVER destroy live <video> elements when someone new joins/leaves!
+            const activeIds = new Set(list.map(p => 'meet-tile-' + p.socketId));
+            Array.from(grid.children).forEach(child => {
+                if (!activeIds.has(child.id)) child.remove();
+            });
+
+            list.forEach((p, idx) => {
+                const tileId = 'meet-tile-' + p.socketId;
                 const isSelf = p.socketId === meetSelfSocketId;
-                const initial = getMeetInitial(p.name);
-                const bg = getMeetColorForName(p.name);
-                const hasRealDp = p.dp && p.dp !== defaultDP && !p.dp.includes('svg+xml');
-                const avatarContent = hasRealDp
-                    ? `<img src="${p.dp}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover">`
-                    : `<span>${escapeHtml(initial)}</span>`;
-                const bt = p.verifiedBlueTick ? renderBlueTickHtml({ verifiedBlueTick: true, enterpriseName: p.enterpriseName }) : '';
-                const hostPill = p.isHost ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-300 text-[9px] font-bold uppercase shrink-0">Host</span>' : '';
                 const showVideo = (!p.videoOff || p.screenSharing);
-                const statusBadge = p.onHold
-                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="lucide:pause"></iconify-icon> Hold</span>'
-                    : (p.muted ? '<span class="w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center shadow"><iconify-icon icon="lucide:mic-off" class="text-xs"></iconify-icon></span>' : (p.screenSharing ? '<span class="px-2 py-0.5 rounded-full bg-sky-500/90 text-white text-[10px] font-bold">Sharing</span>' : ''));
-                const pinnedCls = meetPinnedSocketId === p.socketId ? 'is-pinned' : '';
-                return `
-                    <div id="meet-tile-${p.socketId}" onclick="toggleMeetPin('${p.socketId}')" class="meet-tile ${showVideo ? 'is-video-on' : ''} ${p.screenSharing ? 'is-screen' : ''} ${p.onHold ? 'is-hold' : ''} ${p.speaking && !p.muted && !p.onHold ? 'is-speaking' : ''} ${pinnedCls}">
+                const pinnedCls = meetPinnedSocketId === p.socketId;
+                let tile = document.getElementById(tileId);
+                if (!tile) {
+                    const initial = getMeetInitial(p.name);
+                    const bg = getMeetColorForName(p.name);
+                    const hasRealDp = p.dp && p.dp !== defaultDP && !p.dp.includes('svg+xml');
+                    const avatarContent = hasRealDp
+                        ? `<img src="${p.dp}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover">`
+                        : `<span>${escapeHtml(initial)}</span>`;
+                    const bt = p.verifiedBlueTick ? renderBlueTickHtml({ verifiedBlueTick: true, enterpriseName: p.enterpriseName }) : '';
+                    const hostPill = p.isHost ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-400/40 text-amber-300 text-[9px] font-bold uppercase shrink-0">Host</span>' : '';
+                    tile = document.createElement('div');
+                    tile.id = tileId;
+                    tile.onclick = () => toggleMeetPin(p.socketId);
+                    tile.className = 'meet-tile';
+                    tile.innerHTML = `
                         <video id="meet-video-${p.socketId}" autoplay playsinline webkit-playsinline ${isSelf ? 'muted' : ''} style="display:${showVideo ? 'block' : 'none'};"></video>
-                        <div id="meet-status-${p.socketId}" class="absolute top-2.5 right-2.5 z-10">${statusBadge}</div>
+                        <div id="meet-status-${p.socketId}" class="absolute top-2.5 right-2.5 z-10"></div>
                         <div class="meet-avatar-circle" style="background:${bg};">${avatarContent}</div>
                         <div class="meet-tile-nameplate">
                             <span class="text-xs font-bold text-white truncate max-w-[140px]">${escapeHtml(p.name)}${isSelf ? ' (You)' : ''}</span>
                             ${bt}
                             ${hostPill}
                         </div>
-                    </div>
-                `;
-            }).join('');
+                    `;
+                    grid.appendChild(tile);
+                }
+                tile.classList.toggle('is-pinned', pinnedCls);
+                updateMeetTileDOM(p.socketId, p);
 
-            // Reattach live streams after DOM refresh
-            list.forEach(p => {
-                if (p.socketId === meetSelfSocketId) {
+                // Keep visual order in sync without recreating existing <video> element
+                if (grid.children[idx] !== tile) {
+                    grid.insertBefore(tile, grid.children[idx] || null);
+                }
+
+                // Ensure live MediaStream stays attached & playing
+                if (isSelf) {
                     const st = meetScreenSharing && meetScreenStream ? meetScreenStream : meetLocalStream;
                     if (st) attachMeetRemoteStreamToTile(p.socketId, st);
                     const vid = document.getElementById('meet-video-' + p.socketId);
@@ -17676,12 +18306,14 @@
                 }
             }
 
+            komoSetCallActiveState(true);
             try {
                 meetLocalStream = await navigator.mediaDevices.getUserMedia({
-                    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                    audio: getEnhancedVoiceConstraints(),
                     video: false
                 });
             } catch (err) {
+                komoSetCallActiveState(false);
                 if (typeof showToast === 'function') showToast('Microphone Required', 'Allow microphone permission to join the meeting.');
                 if (joinBtn) joinBtn.disabled = false;
                 if (joinVidBtn) { joinVidBtn.disabled = false; joinVidBtn.innerHTML = '<iconify-icon icon="lucide:video" class="text-base"></iconify-icon> Join Video'; }
@@ -17805,6 +18437,7 @@
             if (meetLocalStream && !meetOnHold) {
                 meetLocalStream.getAudioTracks().forEach(t => { t.enabled = !meetMuted; });
             }
+            if (_vfProcessedTrack && !meetOnHold) _vfProcessedTrack.enabled = !meetMuted;
             updateMeetControlsUI();
             const me = meetParticipants.get(meetSelfSocketId);
             if (me) { me.muted = meetMuted; updateMeetTileDOM(meetSelfSocketId, me); }
@@ -17835,19 +18468,23 @@
                 }
                 meetLocalStream.addTrack(vt);
                 meetVideoOn = true;
+                const renegTasks = [];
                 for (const [sid, pc] of meetPeerConns.entries()) {
-                    const vTrans = pc.getTransceivers().find(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
-                    if (vTrans && vTrans.sender && typeof vTrans.sender.replaceTrack === 'function') {
-                        vTrans.direction = 'sendrecv';
-                        await vTrans.sender.replaceTrack(vt).catch(() => {});
-                        enforceMeetVideoEncoding(pc);
-                        await renegotiateMeetPeer(sid);
-                    } else {
-                        pc.addTrack(vt, meetLocalStream);
-                        enforceMeetVideoEncoding(pc);
-                        await renegotiateMeetPeer(sid);
-                    }
+                    renegTasks.push((async () => {
+                        const vTrans = pc.getTransceivers().find(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
+                        if (vTrans && vTrans.sender && typeof vTrans.sender.replaceTrack === 'function') {
+                            vTrans.direction = 'sendrecv';
+                            await vTrans.sender.replaceTrack(vt).catch(() => {});
+                            enforceMeetVideoEncoding(pc);
+                            await renegotiateMeetPeer(sid);
+                        } else {
+                            pc.addTrack(vt, meetLocalStream);
+                            enforceMeetVideoEncoding(pc);
+                            await renegotiateMeetPeer(sid);
+                        }
+                    })());
                 }
+                await Promise.allSettled(renegTasks);
                 attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             }
             updateMeetControlsUI();
@@ -17939,9 +18576,8 @@
         function toggleMeetSpeaker() {
             resetMeetEndBtnFade();
             meetSpeakerOn = !meetSpeakerOn;
-            document.querySelectorAll('#meet-remote-audios audio').forEach(a => {
-                a.volume = meetSpeakerOn ? 1.0 : 0.0;
-            });
+            const audios = Array.from(document.querySelectorAll('#meet-remote-audios audio'));
+            applyAudioOutputRoute(audios, meetSpeakerOn);
             updateMeetControlsUI();
         }
 
@@ -17975,6 +18611,10 @@
 
         function leaveMeetRoom(fromLobby = false, endedTitle = '', endedDesc = '') {
             if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'meet') { try { stopKomoCallRecording(true); } catch (_) {} }
+            _voiceFocusEnabled = false;
+            teardownVoiceFocusGraph();
+            updateVoiceFocusButtonsUI();
+            if (!activeCallId && !_vidActiveCallId) komoSetCallActiveState(false);
             if (meetEndFadeTimer) { clearTimeout(meetEndFadeTimer); meetEndFadeTimer = null; }
             if (meetTimerInt) { clearInterval(meetTimerInt); meetTimerInt = null; }
             if (meetMeterRaf) { cancelAnimationFrame(meetMeterRaf); meetMeterRaf = null; }
@@ -18283,7 +18923,7 @@
 
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
-            const audioCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+            const audioCfg = getEnhancedVoiceConstraints();
             const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
             const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { width: 1280, height: 720 };
             const fps = Math.min(30, prefs.fps || 30);
@@ -18809,6 +19449,8 @@
             _vidMuted = false; _vidCamOff = false; _vidPendingIce = [];
 
             showVideoOverlay(displayName, dp, 'Opening camera...', false, meta);
+            komoSetCallActiveState(true);
+            notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(displayName, dp, meta);
 
@@ -18874,18 +19516,26 @@
             const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
             await _vidPc.setLocalDescription(offer);
 
-            await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put({
+            const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
+            const offerStr = JSON.stringify(offer);
+            const vidInvitePayload = {
                 callId: _vidActiveCallId,
+                toId: peerId,
                 callType: 'video',
                 fromId: currentUser.shortId,
                 fromName: currentUser.username,
-                fromDp: currentUser.dp || defaultDP,
+                fromDp: lightDp,
                 fromVerified: !!currentUser.verifiedBlueTick,
                 fromEnterprise: currentUser.enterpriseName || '',
                 status: 'ringing',
-                offer: JSON.stringify(offer),
+                offer: offerStr,
                 ts: Date.now()
-            });
+            };
+            try {
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (s) s.emit('call:invite', vidInvitePayload);
+            } catch (_) {}
+            await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put(vidInvitePayload);
 
             if (_vidRingTimeout) clearTimeout(_vidRingTimeout);
             _vidRingTimeout = setTimeout(() => {
@@ -18898,6 +19548,8 @@
 
         function handleIncomingVideoCall(callId, data, displayName, meta) {
             _vidIncomingData = { callId, ...data };
+            komoSetCallActiveState(true);
+            notifyNativePipRatio('portrait');
             showVideoOverlay(displayName, data.fromDp || defaultDP, 'Incoming Video Call...', true, meta);
             startRingtonePlayback();
             komoHaptic('ring');
@@ -18948,6 +19600,8 @@
             document.getElementById('vid-active-controls').classList.remove('hidden');
             document.getElementById('vid-status-text').innerText = 'Opening camera...';
             setVidQualityTag('Connecting', 'amber');
+            komoSetCallActiveState(true);
+            notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(inc.fromName || 'Video Call', inc.fromDp || defaultDP, {});
 
@@ -19025,12 +19679,14 @@
             const mini = document.getElementById('video-mini-pip');
             if (mini) mini.classList.add('hidden');
             popNavLayer('video-call-screen', false);
+            if (!activeCallId && !meetJoined) komoSetCallActiveState(false);
             syncDynamicIslandCall();
         }
 
         function toggleVideoMute() {
             _vidMuted = !_vidMuted;
             if (_vidLocalStream) _vidLocalStream.getAudioTracks().forEach(t => { t.enabled = !_vidMuted; });
+            if (_vfProcessedTrack) _vfProcessedTrack.enabled = !_vidMuted;
             document.getElementById('vid-mute-icon').setAttribute('icon', _vidMuted ? 'lucide:mic-off' : 'lucide:mic');
             document.getElementById('vid-mute-btn').classList.toggle('!bg-red-500', _vidMuted);
             syncDynamicIslandCall();
@@ -19165,6 +19821,10 @@
 
         function endVideoCall(fromRemote = false) {
             if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'video') { try { stopKomoCallRecording(true); } catch (_) {} }
+            _voiceFocusEnabled = false;
+            teardownVoiceFocusGraph();
+            updateVoiceFocusButtonsUI();
+            if (!activeCallId && !meetJoined) komoSetCallActiveState(false);
             stopRingtonePlayback();
             if (_vidTimerInt) { clearInterval(_vidTimerInt); _vidTimerInt = null; }
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
@@ -19177,6 +19837,12 @@
                 if (!fromRemote) {
                     emitRtcSignal(_vidActiveCallId, { type: 'ended' });
                     gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').put({ status: 'ended', ts: Date.now() });
+                    if (_vidPeerId) {
+                        try {
+                            const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                            if (s) s.emit('call:cancel', { toId: _vidPeerId, callId: _vidActiveCallId });
+                        } catch (_) {}
+                    }
                 }
                 emitRtcLeave(_vidActiveCallId);
             }
@@ -21569,6 +22235,7 @@
             const btn = document.getElementById('chat-scroll-bottom-btn');
             if (!box || !btn) return;
             const distFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+            window._chatNearBottom = distFromBottom < 140;
             btn.classList.toggle('hidden', distFromBottom < 200);
         }
         function scrollChatToBottom() {

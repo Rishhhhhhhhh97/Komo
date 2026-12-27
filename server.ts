@@ -1036,9 +1036,24 @@ async function startServer() {
   const meetRooms = new Map<string, Map<string, MeetParticipant>>();
   const socketToMeetRoom = new Map<string, string>();
   const socketToRtcCall = new Map<string, string>();
+  const userIdToSockets = new Map<string, Set<string>>();
+  const socketToUserId = new Map<string, string>();
+
+  function emitToUser(shortId: string, event: string, payload: any) {
+    const cleanId = String(shortId || "").trim();
+    if (!cleanId) return 0;
+    const set = userIdToSockets.get(cleanId);
+    if (!set || set.size === 0) return 0;
+    let count = 0;
+    for (const sid of set) {
+      io.to(sid).emit(event, payload);
+      count++;
+    }
+    return count;
+  }
 
   function normalizeRoomId(raw: any): string {
-    return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 32);
+    return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 48);
   }
 
   function leaveMeetRoom(socketId: string) {
@@ -1120,6 +1135,116 @@ async function startServer() {
       } catch (err: any) {
         if (typeof ack === "function") ack({ ok: false, error: err?.message || "Write error" });
       }
+    });
+
+    // ===== User Socket Presence Registry (Equal Priority for ALL Users) =====
+    socket.on("user:register", (payload: { shortId?: string }) => {
+      const uid = String(payload?.shortId || "").trim().slice(0, 64);
+      if (!uid) return;
+      const prev = socketToUserId.get(socket.id);
+      if (prev && prev !== uid) {
+        const prevSet = userIdToSockets.get(prev);
+        if (prevSet) {
+          prevSet.delete(socket.id);
+          if (prevSet.size === 0) userIdToSockets.delete(prev);
+        }
+      }
+      socketToUserId.set(socket.id, uid);
+      let set = userIdToSockets.get(uid);
+      if (!set) {
+        set = new Set();
+        userIdToSockets.set(uid, set);
+      }
+      set.add(socket.id);
+      socket.join(`user:${uid}`);
+    });
+
+    // ===== Direct Zero-Bloat Instant 1-on-1 Call Invite Relay (Bypasses Huge Base64 DP Bottlenecks) =====
+    socket.on("call:invite", (payload: any, ack?: (res: any) => void) => {
+      const toId = String(payload?.toId || "").trim().slice(0, 64);
+      const callId = String(payload?.callId || "").trim().slice(0, 128);
+      if (!toId || !callId || !payload?.offer) {
+        if (typeof ack === "function") ack({ ok: false });
+        return;
+      }
+      // Keep DP lightweight for instant socket signaling; receiver resolves full DP from cache
+      const rawDp = typeof payload?.fromDp === "string" && payload.fromDp.length < 4096 ? payload.fromDp : "";
+      const delivered = emitToUser(toId, "call:incoming", {
+        callId,
+        callType: payload?.callType === "video" ? "video" : "audio",
+        fromId: String(payload?.fromId || "").trim().slice(0, 64),
+        fromName: String(payload?.fromName || "Contact").trim().slice(0, 48),
+        fromDp: rawDp,
+        fromVerified: Boolean(payload?.fromVerified),
+        fromEnterprise: String(payload?.fromEnterprise || "").trim().slice(0, 60),
+        offer: String(payload.offer),
+        ts: Date.now(),
+      });
+      if (typeof ack === "function") ack({ ok: true, delivered });
+    });
+
+    socket.on("call:cancel", (payload: { toId?: string; callId?: string }) => {
+      const toId = String(payload?.toId || "").trim().slice(0, 64);
+      const callId = String(payload?.callId || "").trim().slice(0, 128);
+      if (toId && callId) emitToUser(toId, "call:cancelled", { callId });
+    });
+
+    // ===== Direct WhatsApp-Style Group Call Broadcast ("Group Talk") =====
+    socket.on("group:start-call", (payload: any, ack?: (res: any) => void) => {
+      const ns = String(payload?.ns || "komo").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "komo";
+      const groupId = String(payload?.groupId || "").trim().slice(0, 64);
+      const callerId = String(payload?.callerId || socketToUserId.get(socket.id) || "").trim().slice(0, 64);
+      const mode = payload?.mode === "video" ? "video" : "audio";
+      if (!groupId || !callerId) {
+        if (typeof ack === "function") ack({ ok: false, error: "Invalid group call request" });
+        return;
+      }
+      const roomId = normalizeRoomId(`grpcall_${groupId}`);
+      const gDoc = store.get(`${ns}_groups|${groupId}`);
+      let memberIds: string[] = [];
+      if (gDoc && gDoc.members) {
+        if (Array.isArray(gDoc.members)) {
+          memberIds = gDoc.members.map((m: any) => String(m || "").trim()).filter(Boolean);
+        } else if (typeof gDoc.members === "string") {
+          try {
+            const parsed = JSON.parse(gDoc.members);
+            if (Array.isArray(parsed)) memberIds = parsed.map((m: any) => String(m || "").trim()).filter(Boolean);
+          } catch {}
+        }
+      }
+      if (Array.isArray(payload?.memberIds)) {
+        for (const m of payload.memberIds) {
+          const idStr = String(m || "").trim();
+          if (idStr && !memberIds.includes(idStr)) memberIds.push(idStr);
+        }
+      }
+      const groupName = String(payload?.groupName || (gDoc && gDoc.name) || "Group Call").trim().slice(0, 60);
+      const callerName = String(payload?.callerName || "Member").trim().slice(0, 48);
+      const callerDp = typeof payload?.callerDp === "string" && payload.callerDp.length < 4096 ? payload.callerDp : "";
+      const ringPayload = {
+        groupId,
+        groupName,
+        roomId,
+        mode,
+        callerId,
+        callerName,
+        callerDp,
+        ts: Date.now(),
+      };
+      let notified = 0;
+      const seen = new Set<string>();
+      for (const mId of memberIds) {
+        if (!mId || mId === callerId || seen.has(mId)) continue;
+        seen.add(mId);
+        notified += emitToUser(mId, "group:incoming-call", ringPayload);
+      }
+      if (typeof ack === "function") ack({ ok: true, roomId, notified });
+    });
+
+    socket.on("group:call-dismiss", (payload: { groupId?: string; roomId?: string }) => {
+      const roomId = normalizeRoomId(payload?.roomId || (payload?.groupId ? `grpcall_${payload.groupId}` : ""));
+      if (!roomId) return;
+      io.emit("group:call-ended", { roomId, groupId: String(payload?.groupId || "") });
     });
 
     // ===== Direct 1-on-1 Low-Latency WebRTC Signaling Relay =====
@@ -1381,6 +1506,15 @@ async function startServer() {
 
     socket.on("disconnect", () => {
       leaveMeetRoom(socket.id);
+      const uid = socketToUserId.get(socket.id);
+      if (uid) {
+        socketToUserId.delete(socket.id);
+        const set = userIdToSockets.get(uid);
+        if (set) {
+          set.delete(socket.id);
+          if (set.size === 0) userIdToSockets.delete(uid);
+        }
+      }
       const rtcCallId = socketToRtcCall.get(socket.id);
       if (rtcCallId) {
         socketToRtcCall.delete(socket.id);
@@ -2242,6 +2376,42 @@ async function startServer() {
     }
     list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return res.json({ ok: true, rooms: list.slice(0, 12) });
+  });
+
+  app.get("/api/rtc-config", (_req, res) => {
+    const iceServers: any[] = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun3.l.google.com:19302" },
+      { urls: "stun:stun4.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" },
+      { urls: "stun:stun.relay.metered.ca:80" },
+    ];
+    if (process.env.TURN_URL) {
+      iceServers.push({
+        urls: process.env.TURN_URL.split(",").map((s) => s.trim()).filter(Boolean),
+        username: process.env.TURN_USER || "",
+        credential: process.env.TURN_CRED || "",
+      });
+    }
+    iceServers.push({
+      urls: [
+        "turn:global.relay.metered.ca:80",
+        "turn:global.relay.metered.ca:80?transport=tcp",
+        "turn:global.relay.metered.ca:443",
+        "turns:global.relay.metered.ca:443?transport=tcp",
+      ],
+      username: "openrelayproject",
+      credential: "openrelayproject",
+    });
+    return res.json({
+      ok: true,
+      iceServers,
+      iceCandidatePoolSize: 10,
+      bundlePolicy: "max-bundle",
+      rtcpMuxPolicy: "require",
+    });
   });
 
   app.get("/api/meet/:roomId", (req, res) => {
