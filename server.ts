@@ -1036,6 +1036,14 @@ async function startServer() {
   const meetRooms = new Map<string, Map<string, MeetParticipant>>();
   const socketToMeetRoom = new Map<string, string>();
   const socketToRtcCall = new Map<string, string>();
+  const rtcSignalBuffer = new Map<string, { ts: number; items: Array<{ fromSocketId: string; signal: any }> }>();
+  const RTC_BUFFER_TTL_MS = 90_000;
+  function pruneRtcSignalBuffer() {
+    const now = Date.now();
+    for (const [k, v] of rtcSignalBuffer.entries()) {
+      if (now - v.ts > RTC_BUFFER_TTL_MS) rtcSignalBuffer.delete(k);
+    }
+  }
   const userIdToSockets = new Map<string, Set<string>>();
   const socketToUserId = new Map<string, string>();
 
@@ -1247,16 +1255,30 @@ async function startServer() {
       io.emit("group:call-ended", { roomId, groupId: String(payload?.groupId || "") });
     });
 
-    // ===== Direct 1-on-1 Low-Latency WebRTC Signaling Relay =====
+    // ===== Direct 1-on-1 Low-Latency WebRTC Signaling Relay (with Early ICE Buffering) =====
     socket.on("webrtc:join", (payload: { callId?: string; role?: string }) => {
       const callId = String(payload?.callId || "").trim().slice(0, 128);
       if (!callId) return;
+      pruneRtcSignalBuffer();
       const prev = socketToRtcCall.get(socket.id);
       if (prev && prev !== callId) {
         socket.leave(`rtc:${prev}`);
       }
       socket.join(`rtc:${callId}`);
       socketToRtcCall.set(socket.id, callId);
+      // Replay any early ICE candidates or offers sent before this peer joined the room
+      const buf = rtcSignalBuffer.get(callId);
+      if (buf && buf.items.length > 0) {
+        for (const item of buf.items) {
+          if (item.fromSocketId !== socket.id) {
+            socket.emit("webrtc:signal", {
+              callId,
+              fromSocketId: item.fromSocketId,
+              signal: item.signal,
+            });
+          }
+        }
+      }
       socket.to(`rtc:${callId}`).emit("webrtc:peer-ready", {
         callId,
         fromSocketId: socket.id,
@@ -1267,10 +1289,28 @@ async function startServer() {
     socket.on("webrtc:signal", (payload: { callId?: string; signal?: any }) => {
       const callId = String(payload?.callId || "").trim().slice(0, 128);
       if (!callId || !payload?.signal) return;
+      const sig = payload.signal;
+      if (sig.type === "ended" || sig.type === "declined") {
+        rtcSignalBuffer.delete(callId);
+      } else if (sig.type === "ice" || sig.type === "offer" || sig.type === "answer") {
+        pruneRtcSignalBuffer();
+        let buf = rtcSignalBuffer.get(callId);
+        if (!buf) {
+          buf = { ts: Date.now(), items: [] };
+          rtcSignalBuffer.set(callId, buf);
+        }
+        buf.ts = Date.now();
+        if (buf.items.length >= 60) {
+          const dropIdx = buf.items.findIndex((it) => it.signal?.type === "ice");
+          if (dropIdx >= 0) buf.items.splice(dropIdx, 1);
+          else buf.items.shift();
+        }
+        buf.items.push({ fromSocketId: socket.id, signal: sig });
+      }
       socket.to(`rtc:${callId}`).emit("webrtc:signal", {
         callId,
         fromSocketId: socket.id,
-        signal: payload.signal,
+        signal: sig,
       });
     });
 
@@ -2378,35 +2418,70 @@ async function startServer() {
     return res.json({ ok: true, rooms: list.slice(0, 12) });
   });
 
-  app.get("/api/rtc-config", (_req, res) => {
-    const iceServers: any[] = [
-      { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" },
-      { urls: "stun:stun2.l.google.com:19302" },
-      { urls: "stun:stun3.l.google.com:19302" },
-      { urls: "stun:stun4.l.google.com:19302" },
-      { urls: "stun:stun.cloudflare.com:3478" },
-      { urls: "stun:stun.relay.metered.ca:80" },
-    ];
+  app.get("/api/rtc-config", (req, res) => {
+    const iceServers: any[] = [];
+    let selfHostedTurn = false;
+    let turnHostUsed: string | null = null;
+
+    // 1. Self-Hosted Coturn with dynamic HMAC-SHA1 time-limited credentials (preferred — 100% hosted on your VPS!)
+    const turnSecret = String(process.env.TURN_SECRET || "").trim();
+    const configuredHost = String(process.env.TURN_HOST || "").trim();
+    if (turnSecret && configuredHost) {
+      const ttlSeconds = 24 * 60 * 60;
+      const unixExpiry = Math.floor(Date.now() / 1000) + ttlSeconds;
+      const username = `${unixExpiry}:komo`;
+      const credential = crypto.createHmac("sha1", turnSecret).update(username).digest("base64");
+      const host = configuredHost.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").trim();
+      const ports = [
+        `turn:${host}:3478?transport=udp`,
+        `turn:${host}:3478?transport=tcp`,
+        `turn:${host}:443?transport=tcp`,
+        `turns:${host}:5349?transport=tcp`,
+      ];
+      iceServers.push({ urls: `stun:${host}:3478` });
+      iceServers.push({ urls: ports, username, credential });
+      selfHostedTurn = true;
+      turnHostUsed = host;
+    }
+
+    // 2. Explicit static TURN_URL / TURN_USER / TURN_CRED override
     if (process.env.TURN_URL) {
       iceServers.push({
         urls: process.env.TURN_URL.split(",").map((s) => s.trim()).filter(Boolean),
         username: process.env.TURN_USER || "",
         credential: process.env.TURN_CRED || "",
       });
+      selfHostedTurn = true;
+      if (!turnHostUsed) turnHostUsed = "custom";
     }
-    iceServers.push({
-      urls: [
-        "turn:global.relay.metered.ca:80",
-        "turn:global.relay.metered.ca:80?transport=tcp",
-        "turn:global.relay.metered.ca:443",
-        "turns:global.relay.metered.ca:443?transport=tcp",
-      ],
-      username: "openrelayproject",
-      credential: "openrelayproject",
-    });
+
+    // 3. Global low-latency STUN servers (helps fast direct P2P when both peers allow UDP)
+    iceServers.push(
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" },
+      { urls: "stun:stun.relay.metered.ca:80" }
+    );
+
+    // 4. Backup public TURN relay (only as fallback behind your own self-hosted TURN server)
+    if (!selfHostedTurn || process.env.TURN_ALLOW_FALLBACK === "1") {
+      iceServers.push({
+        urls: [
+          "turn:global.relay.metered.ca:80",
+          "turn:global.relay.metered.ca:80?transport=tcp",
+          "turn:global.relay.metered.ca:443",
+          "turns:global.relay.metered.ca:443?transport=tcp",
+        ],
+        username: "openrelayproject",
+        credential: "openrelayproject",
+      });
+    }
+
     return res.json({
       ok: true,
+      selfHostedTurn,
+      turnHost: turnHostUsed,
       iceServers,
       iceCandidatePoolSize: 10,
       bundlePolicy: "max-bundle",

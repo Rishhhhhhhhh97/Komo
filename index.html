@@ -14370,17 +14370,35 @@
             rtcpMuxPolicy: 'require'
         };
 
-        // Sync fresh ICE/TURN config from server (supports custom Coturn via TURN_URL/TURN_USER/TURN_CRED env vars)
-        (async function syncServerRtcConfig() {
-            try {
-                const res = await fetch('/api/rtc-config');
-                if (!res.ok) return;
-                const json = await res.json();
-                if (json && json.ok && Array.isArray(json.iceServers) && json.iceServers.length > 0) {
-                    RTC_CONFIG.iceServers = json.iceServers;
-                }
-            } catch (_) {}
-        })();
+        // Sync fresh ICE/TURN config from server (supports self-hosted Coturn via TURN_HOST/TURN_SECRET or TURN_URL/TURN_USER/TURN_CRED)
+        let _rtcConfigFetchedAt = 0;
+        let _rtcConfigPromise = null;
+        async function ensureFreshRtcConfig(force = false) {
+            const now = Date.now();
+            if (!force && _rtcConfigFetchedAt && (now - _rtcConfigFetchedAt < 5 * 60 * 1000)) {
+                return RTC_CONFIG;
+            }
+            if (_rtcConfigPromise) return _rtcConfigPromise;
+            _rtcConfigPromise = (async () => {
+                try {
+                    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                    const t = ctrl ? setTimeout(() => ctrl.abort(), 1600) : null;
+                    const res = await fetch('/api/rtc-config', ctrl ? { signal: ctrl.signal, cache: 'no-store' } : { cache: 'no-store' });
+                    if (t) clearTimeout(t);
+                    if (!res.ok) return RTC_CONFIG;
+                    const json = await res.json();
+                    if (json && json.ok && Array.isArray(json.iceServers) && json.iceServers.length > 0) {
+                        RTC_CONFIG.iceServers = json.iceServers;
+                        RTC_CONFIG._selfHostedTurn = !!json.selfHostedTurn;
+                        _rtcConfigFetchedAt = Date.now();
+                    }
+                } catch (_) {}
+                finally { _rtcConfigPromise = null; }
+                return RTC_CONFIG;
+            })();
+            return _rtcConfigPromise;
+        }
+        ensureFreshRtcConfig(true);
 
         // ===== Global Call Audio Guard (Stops Music Immediately & Blocks Auto-Resume) =====
         window.__KOMO_CALL_ACTIVE__ = false;
@@ -14787,6 +14805,29 @@
                 if (s && callId) s.emit('webrtc:leave', { callId });
             } catch (e) {}
         }
+        // Real ICE-Restart Renegotiation (calling pc.restartIce() alone is a no-op without sending a fresh offer!)
+        async function triggerRtcIceRestart(callId, pc, kind, forceRelay = false) {
+            if (!callId || !pc || pc.signalingState === 'closed' || pc.connectionState === 'connected') return;
+            try {
+                if (forceRelay && typeof pc.setConfiguration === 'function') {
+                    try {
+                        pc.setConfiguration({ ...RTC_CONFIG, iceTransportPolicy: 'relay' });
+                    } catch (_) {}
+                }
+                if (pc.signalingState === 'have-local-offer') {
+                    try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+                }
+                const rawOffer = await pc.createOffer({
+                    iceRestart: true,
+                    offerToReceiveAudio: true,
+                    offerToReceiveVideo: kind === 'video'
+                });
+                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+                await pc.setLocalDescription(offer);
+                emitRtcSignal(callId, { type: 'offer', offer: JSON.stringify(offer), iceRestart: true, kind });
+            } catch (_) {}
+        }
+
         function initWebRTCSocketRelay() {
             if (_rtcSocketBound) return;
             const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
@@ -14802,11 +14843,27 @@
                         } else {
                             pendingIceCandidates.push(signal.candidate);
                         }
-                    } else if (signal.type === 'answer' && signal.answer && !_voiceAnswerApplied) {
+                    } else if (signal.type === 'offer' && signal.offer && signal.iceRestart) {
+                        try {
+                            if (peerConnection.signalingState !== 'stable') {
+                                try { await peerConnection.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+                            }
+                            const remOffer = typeof signal.offer === 'string' ? JSON.parse(signal.offer) : signal.offer;
+                            if (remOffer && remOffer.sdp) remOffer.sdp = enhanceOpusSdp(remOffer.sdp);
+                            await peerConnection.setRemoteDescription(new RTCSessionDescription(remOffer));
+                            await flushPendingIceCandidates();
+                            const rawAns = await peerConnection.createAnswer();
+                            const ans = { type: rawAns.type, sdp: enhanceOpusSdp(rawAns.sdp) };
+                            await peerConnection.setLocalDescription(ans);
+                            emitRtcSignal(callId, { type: 'answer', answer: JSON.stringify(ans), iceRestart: true });
+                        } catch (_) {}
+                    } else if (signal.type === 'answer' && signal.answer && (!_voiceAnswerApplied || signal.iceRestart)) {
                         _voiceAnswerApplied = true;
                         document.getElementById('call-subtitle').innerText = 'Connecting audio...';
                         try {
-                            await peerConnection.setRemoteDescription(new RTCSessionDescription(JSON.parse(signal.answer)));
+                            const ansObj = typeof signal.answer === 'string' ? JSON.parse(signal.answer) : signal.answer;
+                            if (ansObj && ansObj.sdp) ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
+                            await peerConnection.setRemoteDescription(new RTCSessionDescription(ansObj));
                             await flushPendingIceCandidates();
                         } catch (_) {}
                     } else if (signal.type === 'hold' && typeof signal.hold === 'boolean') {
@@ -14821,13 +14878,32 @@
                         } else {
                             _vidPendingIce.push(signal.candidate);
                         }
-                    } else if (signal.type === 'answer' && signal.answer && !_vidAnswerApplied) {
+                    } else if (signal.type === 'offer' && signal.offer && signal.iceRestart) {
+                        try {
+                            if (_vidPc.signalingState !== 'stable') {
+                                try { await _vidPc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+                            }
+                            const remOffer = typeof signal.offer === 'string' ? JSON.parse(signal.offer) : signal.offer;
+                            if (remOffer && remOffer.sdp) remOffer.sdp = enhanceOpusSdp(remOffer.sdp);
+                            await _vidPc.setRemoteDescription(new RTCSessionDescription(remOffer));
+                            while (_vidPendingIce.length) {
+                                try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
+                            }
+                            const rawAns = await _vidPc.createAnswer();
+                            const ans = { type: rawAns.type, sdp: enhanceOpusSdp(rawAns.sdp) };
+                            await _vidPc.setLocalDescription(ans);
+                            emitRtcSignal(callId, { type: 'answer', answer: JSON.stringify(ans), iceRestart: true });
+                            enforceSmoothVideoEncoding(_vidPc);
+                        } catch (_) {}
+                    } else if (signal.type === 'answer' && signal.answer && (!_vidAnswerApplied || signal.iceRestart)) {
                         _vidAnswerApplied = true;
                         stopRingtonePlayback();
                         if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
                         document.getElementById('vid-status-text').innerText = 'Connecting video...';
                         try {
-                            await _vidPc.setRemoteDescription(new RTCSessionDescription(JSON.parse(signal.answer)));
+                            const ansObj = typeof signal.answer === 'string' ? JSON.parse(signal.answer) : signal.answer;
+                            if (ansObj && ansObj.sdp) ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
+                            await _vidPc.setRemoteDescription(new RTCSessionDescription(ansObj));
                             while (_vidPendingIce.length) {
                                 try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
                             }
@@ -14963,22 +15039,38 @@
                 }
             };
 
+            let _voiceRestartCount = 0;
+            let _voiceRestartTimer = null;
             pc.onconnectionstatechange = () => {
                 const state = pc.connectionState;
                 if (state === 'connected') {
+                    _voiceRestartCount = 0;
+                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
                     tuneAudioSenders(pc);
                     tuneAudioAndVideoReceivers(pc);
                     onCallConnected();
                     startCallQualityMonitor(pc);
-                } else if (state === 'disconnected') {
-                    if (activeCallId === callId) {
-                        document.getElementById('call-subtitle').innerText = 'Reconnecting...';
-                        try { if (typeof pc.restartIce === 'function') pc.restartIce(); } catch (e) {}
-                    }
-                } else if (state === 'failed') {
-                    if (activeCallId === callId) {
-                        document.getElementById('call-subtitle').innerText = 'Connection lost';
-                        setTimeout(() => endCall(true), 1200);
+                } else if (state === 'disconnected' || state === 'failed') {
+                    if (activeCallId !== callId) return;
+                    if (_voiceRestartCount < 3) {
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = _voiceRestartCount === 0 ? 'Reconnecting...' : 'Routing via relay...';
+                        if (!_voiceRestartTimer) {
+                            const attempt = _voiceRestartCount;
+                            _voiceRestartCount++;
+                            const delay = attempt === 0 ? 1200 : (attempt === 1 ? 3500 : 6000);
+                            _voiceRestartTimer = setTimeout(() => {
+                                _voiceRestartTimer = null;
+                                if (activeCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                                    // On 2nd+ retry, force TURN relay to punch through strict 200+ km mobile CGNAT!
+                                    triggerRtcIceRestart(callId, pc, 'audio', attempt >= 1);
+                                }
+                            }, delay);
+                        }
+                    } else if (state === 'failed') {
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = 'Connection lost';
+                        setTimeout(() => { if (activeCallId === callId) endCall(true); }, 1800);
                     }
                 }
             };
@@ -15554,6 +15646,7 @@
                 return;
             }
 
+            await ensureFreshRtcConfig();
             peerConnection = createPeerConnection(activeCallId, 'callee');
             localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
 
@@ -15643,6 +15736,7 @@
             acquireCallWakeLock();
             komoSetCallActiveState(true);
             startCallKeepalive(contactName, dp, cachedPeer);
+            ensureFreshRtcConfig();
 
             showCallScreen(contactName, dp, 'Accessing microphone...', false, cachedPeer);
 
@@ -18335,8 +18429,18 @@
                     tuneAudioSenders(pc);
                     tuneAudioAndVideoReceivers(pc);
                     enforceMeetVideoEncoding(pc);
-                } else if (pc.connectionState === 'disconnected' && typeof pc.restartIce === 'function') {
-                    try { pc.restartIce(); } catch (e) {}
+                } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                    setTimeout(async () => {
+                        if (meetPeerConns.get(remoteSocketId) === pc && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                            try {
+                                const rawOffer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true, offerToReceiveVideo: true });
+                                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+                                await pc.setLocalDescription(offer);
+                                const sock = window.getKomoSocket && window.getKomoSocket();
+                                if (sock && meetActiveRoomId) sock.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: remoteSocketId, signal: { type: 'offer', sdp: offer } });
+                            } catch (_) {}
+                        }
+                    }, pc.connectionState === 'failed' ? 1000 : 2500);
                 }
             };
 
@@ -19844,9 +19948,37 @@
                 }
                 startVideoTimer();
             };
+            let _vidRestartCount = 0;
+            let _vidRestartTimer = null;
+            const scheduleVidIceRecovery = (immediateRelay = false) => {
+                if (_vidActiveCallId !== callId || pc.connectionState === 'connected' || pc.connectionState === 'closed') return;
+                if (_vidRestartCount >= 3) {
+                    showToast('Connection Lost', 'Network could not hold the video call. Please retry.');
+                    setTimeout(() => { if (_vidActiveCallId === callId && pc.connectionState === 'failed') endVideoCall(false); }, 1800);
+                    return;
+                }
+                if (_vidRestartTimer) return;
+                const attempt = _vidRestartCount;
+                _vidRestartCount++;
+                setVidQualityTag(attempt === 0 ? 'Reconnecting' : 'Using relay', 'amber');
+                const stEl = document.getElementById('vid-status-text');
+                if (stEl && _vidRemoteStream && _vidRemoteStream.getVideoTracks().length === 0) {
+                    stEl.innerText = attempt === 0 ? 'Reconnecting video...' : 'Connecting through server relay...';
+                }
+                const delay = immediateRelay ? 900 : (attempt === 0 ? 1500 : (attempt === 1 ? 3500 : 6000));
+                _vidRestartTimer = setTimeout(() => {
+                    _vidRestartTimer = null;
+                    if (_vidActiveCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                        // Force TURN relay from retry #2 onward so 200+ km symmetric CGNAT always punches through!
+                        triggerRtcIceRestart(callId, pc, 'video', attempt >= 1 || immediateRelay);
+                    }
+                }, delay);
+            };
             pc.oniceconnectionstatechange = () => {
                 const s = pc.iceConnectionState;
                 if (s === 'connected' || s === 'completed') {
+                    _vidRestartCount = 0;
+                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
                     stopRingtonePlayback();
                     if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
                     tuneAudioSenders(pc);
@@ -19858,15 +19990,15 @@
                 } else if (s === 'checking') {
                     setVidQualityTag('Connecting', 'amber');
                 } else if (s === 'disconnected') {
-                    setVidQualityTag('Reconnecting', 'amber');
-                    if (typeof pc.restartIce === 'function') { try { pc.restartIce(); } catch (_) {} }
+                    scheduleVidIceRecovery(false);
                 } else if (s === 'failed') {
-                    setVidQualityTag('Weak network', 'red');
-                    if (typeof pc.restartIce === 'function') { try { pc.restartIce(); } catch (_) {} }
+                    scheduleVidIceRecovery(true);
                 }
             };
             pc.onconnectionstatechange = () => {
                 if (pc.connectionState === 'connected') {
+                    _vidRestartCount = 0;
+                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
                     stopRingtonePlayback();
                     if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
                     tuneAudioSenders(pc);
@@ -19875,8 +20007,7 @@
                     startVideoStatsMonitor(pc);
                     startVideoTimer();
                 } else if (pc.connectionState === 'failed') {
-                    showToast('Connection Lost', 'Could not maintain video connection.');
-                    endVideoCall(false);
+                    scheduleVidIceRecovery(true);
                 }
             };
             return pc;
@@ -19921,6 +20052,7 @@
             notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(displayName, dp, meta);
+            await ensureFreshRtcConfig();
 
             try {
                 _vidLocalStream = await getSmoothHDVideoStream(_vidFacingMode);
@@ -20092,6 +20224,7 @@
                 return;
             }
 
+            await ensureFreshRtcConfig();
             _vidPc = createVideoPC(_vidActiveCallId, 'callee');
             await attachLocalStreamToVideoPC(_vidPc, _vidLocalStream);
 
