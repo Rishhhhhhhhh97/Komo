@@ -116,6 +116,44 @@ function getStreamUrl(track: Track, q: AudioQuality): string {
   return track.previewUrl || track.fallbackUrl || '';
 }
 
+function resolveAbsoluteArtworkUrl(src?: string): string {
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+  const fallback = origin ? `${origin}/pwa-512x512.png` : '/pwa-512x512.png';
+  if (!src) return fallback;
+  const trimmed = String(src).trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith('data:')) return fallback;
+  if (trimmed.startsWith('https://')) return trimmed;
+  if (trimmed.startsWith('http://')) {
+    return typeof window !== 'undefined' && window.location.protocol === 'https:'
+      ? trimmed.replace(/^http:\/\//i, 'https://')
+      : trimmed;
+  }
+  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+  if (trimmed.startsWith('/')) return origin ? `${origin}${trimmed}` : trimmed;
+  return origin ? `${origin}/${trimmed}` : trimmed;
+}
+
+function detectArtworkMime(url: string): string {
+  const clean = url.split('?')[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  return 'image/jpeg';
+}
+
+function buildMusicMediaArtwork(rawSrc?: string): MediaImage[] {
+  const abs = resolveAbsoluteArtworkUrl(rawSrc);
+  const type = detectArtworkMime(abs);
+  const sizes = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'];
+  const list: MediaImage[] = sizes.map((sz) => ({ src: abs, sizes: sz, type }));
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+  const fallbackPng = origin ? `${origin}/pwa-512x512.png` : '/pwa-512x512.png';
+  if (abs !== fallbackPng) {
+    list.push({ src: fallbackPng, sizes: '512x512', type: 'image/png' });
+  }
+  return list;
+}
+
 export const MusicWorldApp: React.FC = () => {
   const [worldOpen, setWorldOpen] = useState(false);
   const [introVisible, setIntroVisible] = useState(false);
@@ -201,6 +239,8 @@ export const MusicWorldApp: React.FC = () => {
   const poolRef = useRef<Track[]>([]);
   const crossfadeRef = useRef(0);
   const fadeIntervalRef = useRef<number | null>(null);
+  const currentTrackRef = useRef<Track | null>(null);
+  const lastMsPosSyncRef = useRef(0);
 
   queueRef.current = queue;
   queueIndexRef.current = queueIndex;
@@ -208,6 +248,7 @@ export const MusicWorldApp: React.FC = () => {
   shuffleRef.current = shuffle;
   autoplayRef.current = autoplayEnabled;
   crossfadeRef.current = crossfadeSec;
+  currentTrackRef.current = currentTrack;
 
   // Keep combined unique track pool for autoplay & recommendation engine
   const combinedPool = useMemo(
@@ -408,12 +449,103 @@ export const MusicWorldApp: React.FC = () => {
     }
   }, []);
 
+  const syncMusicMediaSession = useCallback(
+    (track: Track | null, audio: HTMLAudioElement | null, state: 'playing' | 'paused' | 'none') => {
+      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+      if (isCallActiveNow()) return; // Never overwrite active call lock-screen controls!
+      try {
+        if (!track || state === 'none') {
+          navigator.mediaSession.playbackState = 'none';
+          navigator.mediaSession.metadata = null;
+          return;
+        }
+        const albumLabel = track.album ? `${track.album} · Kōmō Music` : 'Kōmō Music';
+        if (typeof MediaMetadata === 'function') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title || 'Unknown Track',
+            artist: track.artist || 'Kōmō Music',
+            album: albumLabel,
+            artwork: buildMusicMediaArtwork(track.artwork),
+          });
+        }
+        navigator.mediaSession.playbackState = state;
+        const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+          ['play', () => {
+            const a = audioRef.current;
+            if (a && !userDismissedRef.current && !isCallActiveNow()) a.play().catch(() => {});
+          }],
+          ['pause', () => {
+            const a = audioRef.current;
+            if (a) a.pause();
+          }],
+          ['stop', () => {
+            const a = audioRef.current;
+            if (a) a.pause();
+          }],
+          ['nexttrack', () => {
+            if (!userDismissedRef.current && !isCallActiveNow()) playNextRef.current();
+          }],
+          ['previoustrack', () => {
+            if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
+          }],
+          ['seekbackward', (details) => {
+            const a = audioRef.current;
+            if (!a) return;
+            const offset = (details && details.seekOffset) || 10;
+            a.currentTime = Math.max(0, a.currentTime - offset);
+          }],
+          ['seekforward', (details) => {
+            const a = audioRef.current;
+            if (!a) return;
+            const offset = (details && details.seekOffset) || 10;
+            const maxD = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : a.currentTime + offset;
+            a.currentTime = Math.min(maxD, a.currentTime + offset);
+          }],
+          ['seekto', (details) => {
+            const a = audioRef.current;
+            if (!a || !details || typeof details.seekTime !== 'number') return;
+            if (details.fastSeek && 'fastSeek' in a) {
+              try { (a as HTMLAudioElement & { fastSeek: (t: number) => void }).fastSeek(details.seekTime); return; } catch { /* fallback */ }
+            }
+            a.currentTime = Math.max(0, Math.min(details.seekTime, Number.isFinite(a.duration) && a.duration > 0 ? a.duration : details.seekTime));
+          }],
+        ];
+        for (const [action, fn] of handlers) {
+          try { navigator.mediaSession.setActionHandler(action, fn); } catch { /* unsupported action */ }
+        }
+        if (audio && Number.isFinite(audio.duration) && audio.duration > 0 && typeof navigator.mediaSession.setPositionState === 'function') {
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: audio.duration,
+              playbackRate: audio.playbackRate || 1,
+              position: Math.max(0, Math.min(audio.currentTime || 0, audio.duration)),
+            });
+          } catch { /* ignore */ }
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [isCallActiveNow]
+  );
+
   // Singleton Audio Controller
   const ensureAudio = useCallback(() => {
     if (audioRef.current) return audioRef.current;
     const audio = new Audio();
     audio.preload = 'auto';
+    audio.setAttribute('playsinline', 'true');
+    audio.setAttribute('webkit-playsinline', 'true');
+    audio.setAttribute('x-webkit-airplay', 'allow');
     audio.playbackRate = playbackRate;
+    audio.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration);
+      }
+      if (currentTrackRef.current && !isCallActiveNow()) {
+        syncMusicMediaSession(currentTrackRef.current, audio, audio.paused ? 'paused' : 'playing');
+      }
+    });
     audio.addEventListener('timeupdate', () => {
       setCurrentTime(audio.currentTime || 0);
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -421,6 +553,17 @@ export const MusicWorldApp: React.FC = () => {
         if (playStartTrackRef.current) {
           playStartTrackRef.current.listened = Math.max(playStartTrackRef.current.listened, audio.currentTime);
           playStartTrackRef.current.dur = audio.duration;
+        }
+        const now = Date.now();
+        if (now - lastMsPosSyncRef.current > 1500 && !isCallActiveNow() && typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function') {
+          lastMsPosSyncRef.current = now;
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: audio.duration,
+              playbackRate: audio.playbackRate || 1,
+              position: Math.max(0, Math.min(audio.currentTime || 0, audio.duration)),
+            });
+          } catch { /* ignore */ }
         }
       }
     });
@@ -431,8 +574,19 @@ export const MusicWorldApp: React.FC = () => {
         return;
       }
       setIsPlaying(true);
+      if (currentTrackRef.current) syncMusicMediaSession(currentTrackRef.current, audio, 'playing');
     });
-    audio.addEventListener('pause', () => setIsPlaying(false));
+    audio.addEventListener('playing', () => {
+      if (userDismissedRef.current || isCallActiveNow()) return;
+      setIsPlaying(true);
+      if (currentTrackRef.current) syncMusicMediaSession(currentTrackRef.current, audio, 'playing');
+    });
+    audio.addEventListener('pause', () => {
+      setIsPlaying(false);
+      if (currentTrackRef.current && !userDismissedRef.current && !isCallActiveNow()) {
+        syncMusicMediaSession(currentTrackRef.current, audio, 'paused');
+      }
+    });
     audio.addEventListener('ended', () => {
       if (playStartTrackRef.current) {
         recordTrackOutcome(playStartTrackRef.current.track, playStartTrackRef.current.dur, playStartTrackRef.current.dur);
@@ -456,7 +610,7 @@ export const MusicWorldApp: React.FC = () => {
     });
     audioRef.current = audio;
     return audio;
-  }, [playbackRate, isCallActiveNow]);
+  }, [playbackRate, isCallActiveNow, syncMusicMediaSession]);
 
   const fadeInAudio = useCallback((audio: HTMLAudioElement) => {
     if (fadeIntervalRef.current) {
@@ -506,9 +660,16 @@ export const MusicWorldApp: React.FC = () => {
 
       const audio = ensureAudio();
       audio.src = src;
+      audio.title = `${track.title} — ${track.artist} (Kōmō Music)`;
       audio.playbackRate = playbackRate;
       fadeInAudio(audio);
-      audio.play().catch(() => window.showToast?.('Tap play to start audio', 'info'));
+      currentTrackRef.current = track;
+      syncMusicMediaSession(track, audio, 'playing');
+      audio.play()
+        .then(() => {
+          syncMusicMediaSession(track, audio, 'playing');
+        })
+        .catch(() => window.showToast?.('Tap play to start audio', 'info'));
 
       playStartTrackRef.current = { track, listened: 0, dur: track.durationSec || 180 };
       recordTrackPlay(track);
@@ -534,32 +695,8 @@ export const MusicWorldApp: React.FC = () => {
           setQueueIndex(0);
         }
       }
-
-      // Media Session API for lock-screen / OS notification controls
-      if ('mediaSession' in navigator) {
-        try {
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: track.title,
-            artist: track.artist,
-            album: track.album || 'Music',
-            artwork: track.artwork ? [{ src: track.artwork, sizes: '500x500', type: 'image/jpeg' }] : [],
-          });
-          navigator.mediaSession.setActionHandler('play', () => {
-            if (!userDismissedRef.current && !isCallActiveNow()) audio.play().catch(() => {});
-          });
-          navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-          navigator.mediaSession.setActionHandler('nexttrack', () => {
-            if (!userDismissedRef.current && !isCallActiveNow()) playNextRef.current();
-          });
-          navigator.mediaSession.setActionHandler('previoustrack', () => {
-            if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
-          });
-        } catch {
-          // ignore
-        }
-      }
     },
-    [ensureAudio, fadeInAudio, playbackRate, quality, isCallActiveNow]
+    [ensureAudio, fadeInAudio, playbackRate, quality, isCallActiveNow, syncMusicMediaSession]
   );
 
   const playNext = useCallback(() => {
@@ -805,7 +942,12 @@ export const MusicWorldApp: React.FC = () => {
       if (currentTrack) setFullPlayerOpen(true);
     };
     window.kmDismissMusic = dismissMusic;
-  }, [openWorld, skipIntro, exitWorld, currentTrack, playTrackNow, togglePlay, playNext, dismissMusic, pauseForExternalOrCall]);
+    (window as unknown as { komoRestoreMusicMediaSession?: () => void }).komoRestoreMusicMediaSession = () => {
+      if (currentTrackRef.current && audioRef.current && !userDismissedRef.current && !isCallActiveNow()) {
+        syncMusicMediaSession(currentTrackRef.current, audioRef.current, audioRef.current.paused ? 'paused' : 'playing');
+      }
+    };
+  }, [openWorld, skipIntro, exitWorld, currentTrack, playTrackNow, togglePlay, playNext, dismissMusic, pauseForExternalOrCall, isCallActiveNow, syncMusicMediaSession]);
 
   // Keep the draggable Dynamic Island synced with live music playback
   useEffect(() => {
@@ -980,14 +1122,14 @@ export const MusicWorldApp: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 14 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[95] flex flex-col text-white overflow-hidden bg-[#0b0d12]"
+            className="fixed inset-0 z-[95] flex flex-col text-white overflow-hidden bg-black"
           >
-            {/* Zero-CPU Transparent Smoked-Glass Backdrop (100% opaque — zero bleed-through!) */}
+            {/* Pure Matte AMOLED Black Canvas */}
             <AmbientCanvas palette={palette} isPlaying={isPlaying} dimOpacity={ambientDim} />
 
-            {/* Clean Opaque-Frosted Top Header (prevents scrolled content bleeding under buttons) */}
+            {/* Pure Matte AMOLED Header (zero glass, zero blur) */}
             <header
-              className="relative z-30 shrink-0 px-4 sm:px-6 lg:px-10 pb-3 flex items-center justify-between gap-3 bg-[#0b0d12]/88 backdrop-blur-xl border-b border-white/10"
+              className="relative z-30 shrink-0 px-4 sm:px-6 lg:px-10 pb-3 flex items-center justify-between gap-3 bg-black border-b border-white/[0.08]"
               style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -1724,7 +1866,7 @@ export const MusicWorldApp: React.FC = () => {
 
             {/* Stacked Bottom Dock (Mini-Player sits cleanly ABOVE Nav Bar — zero overlap!) */}
             <div
-              className="relative z-30 shrink-0 px-3 pt-2 flex flex-col items-center gap-2 bg-gradient-to-t from-[#0b0d12] via-[#0b0d12]/95 to-transparent"
+              className="relative z-30 shrink-0 px-3 pt-2 flex flex-col items-center gap-2 bg-black border-t border-white/[0.07]"
               style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
             >
               {currentTrack && !fullPlayerOpen && (
@@ -1733,11 +1875,11 @@ export const MusicWorldApp: React.FC = () => {
                   initial={{ y: 18, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 18, opacity: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 28, mass: 0.7 }}
                   onClick={() => setFullPlayerOpen(true)}
-                  className="w-full max-w-md cursor-pointer rounded-2xl overflow-hidden bg-[#151a24] border border-white/15 shadow-2xl"
+                  className="w-full max-w-md cursor-pointer rounded-2xl overflow-hidden bg-[#0e0e0e] border border-white/[0.12] shadow-2xl"
                 >
-                  <div className="h-[2.5px] w-full bg-white/12">
+                  <div className="h-[2.5px] w-full bg-[#242424]">
                     <div
                       className="h-full transition-all duration-200"
                       style={{
@@ -1788,7 +1930,7 @@ export const MusicWorldApp: React.FC = () => {
                 </motion.div>
               )}
 
-              <nav className="w-full max-w-md rounded-full bg-[#151a24] border border-white/15 shadow-2xl">
+              <nav className="w-full max-w-md rounded-full bg-[#0c0c0c] border border-white/[0.12] shadow-2xl">
                 <div className="flex items-center justify-between gap-1 px-2 py-1.5">
                   {[
                     { id: 'home' as WorldTab, label: 'Listen', Icon: Home },
@@ -1982,7 +2124,7 @@ export const MusicWorldApp: React.FC = () => {
                   onChange={(e) => setPlNameDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') submitPlaylistModal(); }}
                   placeholder="Folder name..."
-                  className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-white/20 text-white placeholder-white/45 text-sm font-medium focus:outline-none focus:border-white/55"
+                  className="w-full px-4 py-3 rounded-2xl bg-[#111111] border border-white/[0.12] text-white placeholder-white/45 text-sm font-medium focus:outline-none focus:border-white/40"
                 />
                 <div className="flex items-center gap-2.5">
                   {PLAYLIST_GRADIENTS.map((g) => (

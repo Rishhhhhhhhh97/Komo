@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { motion, type HTMLMotionProps } from 'motion/react';
 import type { GlassAppearance, GlassMaterial, GlassMotionMode } from './types';
 
@@ -25,11 +25,6 @@ export function rubberBand(offset: number, dimension: number, coeff = RUBBER_BAN
   return sign * ((1.0 - 1.0 / ((abs * coeff) / safeDim + 1.0)) * safeDim);
 }
 
-/**
- * No-op placeholder kept for clean module compatibility.
- * Heavy SVG feDisplacementMap filters are intentionally omitted so even low-RAM
- * devices stay silky smooth with zero readback stalls.
- */
 export const LiquidGlassDefs: React.FC = () => null;
 
 export interface LiquidGlassProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -49,14 +44,14 @@ export interface LiquidGlassProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Pure transparent, translucent frosted glass surface with crisp hairline specular edges.
- * Zero pink/red/purple tint, zero ResizeObserver, zero SVG displacement.
+ * Pure Matte AMOLED Black Surface matching Kōmō's Dynamic Island aesthetic.
+ * Zero backdrop-blur, zero glass gloss, crisp subtle borders & bouncy spring motion.
  */
 export const LiquidGlass: React.FC<LiquidGlassProps> = ({
   material = 'regular',
   appearance = 'dark',
   radius = 24,
-  nested = true,
+  nested: _nested = true,
   tint,
   dispersion = false,
   fluid = false,
@@ -70,51 +65,36 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = ({
   children,
   ...rest
 }) => {
-  const lowEnd = useMemo(() => isLowEndDevice(), []);
   const isDark = appearance === 'dark';
   const isClear = material === 'clear';
 
-  // Only top-level non-nested floating chrome gets light GPU blur on capable devices
-  const useBlur = !lowEnd && !nested;
-  const blurCss = useBlur ? (isClear ? 'blur(16px) saturate(130%)' : 'blur(22px) saturate(140%)') : undefined;
-
   const baseFill = isDark
     ? isClear
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.06) 100%)'
-      : 'linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.05) 55%, rgba(15, 23, 42, 0.24) 100%)'
-    : isClear
-      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.34) 100%)'
-      : 'linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.44) 100%)';
+      ? '#0a0a0a'
+      : '#101010'
+    : '#f4f4f5';
 
   const borderCss = isDark
     ? dispersion
-      ? '1px solid rgba(255, 255, 255, 0.22)'
-      : '1px solid rgba(255, 255, 255, 0.14)'
-    : '1px solid rgba(255, 255, 255, 0.78)';
+      ? '1px solid rgba(255, 255, 255, 0.14)'
+      : '1px solid rgba(255, 255, 255, 0.08)'
+    : '1px solid rgba(15, 23, 42, 0.12)';
 
   const shadowCss = isDark
-    ? dispersion
-      ? '0 16px 38px -14px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -1px 0 rgba(255, 255, 255, 0.06)'
-      : '0 12px 30px -14px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(255, 255, 255, 0.05)'
-    : '0 10px 26px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92)';
+    ? '0 10px 28px -12px rgba(0, 0, 0, 0.85)'
+    : '0 6px 20px -10px rgba(15, 23, 42, 0.12)';
 
   const mergedStyle: React.CSSProperties = {
     borderRadius: radius,
-    background: tint ? `linear-gradient(145deg, ${tint}, rgba(15, 23, 42, 0.38) 78%)` : baseFill,
+    background: tint || baseFill,
     border: borderCss,
     boxShadow: shadowCss,
-    backdropFilter: blurCss,
-    WebkitBackdropFilter: blurCss,
     ...style,
   };
 
   const interactiveCls = interactive
-    ? 'transition-transform duration-150 active:scale-[0.982] hover:-translate-y-[1px]'
+    ? 'transition-transform duration-150 active:scale-[0.97]'
     : '';
-
-  const highlightBg = isDark
-    ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.01) 52%, transparent 100%)'
-    : 'linear-gradient(180deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.08) 58%, transparent 100%)';
 
   if (fluid || layoutId) {
     return (
@@ -122,14 +102,9 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = ({
         layoutId={layoutId}
         className={`relative overflow-hidden ${interactiveCls} ${className}`}
         style={mergedStyle}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ type: 'spring', stiffness: 460, damping: 28, mass: 0.7 }}
         {...(rest as unknown as HTMLMotionProps<'div'>)}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-1/2"
-          style={{ background: highlightBg }}
-        />
         <div className="relative z-10 h-full w-full">{children}</div>
       </motion.div>
     );
@@ -141,11 +116,6 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = ({
       style={mergedStyle}
       {...rest}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-1/2"
-        style={{ background: highlightBg }}
-      />
       <div className="relative z-10 h-full w-full">{children}</div>
     </div>
   );
@@ -166,8 +136,8 @@ export interface LiquidGlassButtonProps extends Omit<HTMLMotionProps<'button'>, 
 }
 
 /**
- * Pure transparent, translucent glass button with clean specular rim.
- * Active state uses crisp frosted white translucent glass (zero pink/red/purple).
+ * Pure Matte AMOLED Button matching Kōmō's Dynamic Island aesthetic.
+ * Active state uses crisp solid white on true black. Zero blur, zero glossy shine.
  */
 export const LiquidGlassButton: React.FC<LiquidGlassButtonProps> = ({
   size = 'icon',
@@ -195,70 +165,46 @@ export const LiquidGlassButton: React.FC<LiquidGlassButtonProps> = ({
           : 'h-11 px-5 rounded-full text-sm font-semibold gap-2';
 
   const bgCss = active
-    ? tint ||
-      (isDark
-        ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 232, 240, 0.86) 100%)'
-        : 'linear-gradient(155deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 41, 59, 0.80) 100%)')
+    ? tint || (isDark ? '#ffffff' : '#000000')
     : isDark
       ? material === 'clear'
-        ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.04) 100%)'
-        : 'linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%)'
-      : 'linear-gradient(160deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.42) 100%)';
+        ? '#141414'
+        : '#181818'
+      : '#e4e4e7';
 
   const textCls = active
     ? tint
       ? 'text-white'
       : isDark
-        ? 'text-slate-950'
+        ? 'text-black'
         : 'text-white'
     : isDark
       ? 'text-white/90 hover:text-white'
-      : 'text-slate-800 hover:text-slate-950';
+      : 'text-slate-800 hover:text-black';
 
   const borderCss = active
     ? isDark
-      ? '1px solid rgba(255, 255, 255, 0.96)'
-      : '1px solid rgba(255, 255, 255, 0.32)'
+      ? '1px solid #ffffff'
+      : '1px solid #000000'
     : isDark
       ? dispersion
-        ? '1px solid rgba(255, 255, 255, 0.28)'
-        : '1px solid rgba(255, 255, 255, 0.16)'
-      : '1px solid rgba(255, 255, 255, 0.85)';
-
-  const shadowCss = active
-    ? isDark
-      ? '0 8px 22px -8px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 1)'
-      : '0 8px 20px -8px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28)'
-    : isDark
-      ? '0 6px 16px -8px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.20)'
-      : '0 4px 14px -6px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95)';
+        ? '1px solid rgba(255, 255, 255, 0.16)'
+        : '1px solid rgba(255, 255, 255, 0.09)'
+      : '1px solid rgba(0, 0, 0, 0.12)';
 
   return (
     <motion.button
       type={type}
-      whileTap={interactive ? { scale: 0.92 } : undefined}
-      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative inline-flex items-center justify-center overflow-hidden select-none whitespace-nowrap shrink-0 cursor-pointer transition-shadow duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-45 disabled:pointer-events-none ${sizeClasses} ${textCls} ${className}`}
+      whileTap={interactive ? { scale: 0.9 } : undefined}
+      transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.6 }}
+      className={`relative inline-flex items-center justify-center overflow-hidden select-none whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-45 disabled:pointer-events-none ${sizeClasses} ${textCls} ${className}`}
       style={{
         background: bgCss,
         border: borderCss,
-        boxShadow: shadowCss,
         ...style,
       }}
       {...rest}
     >
-      {/* Top glossy specular edge */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1 top-[1px] h-[45%] rounded-full"
-        style={{
-          background: active
-            ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.04) 100%)'
-            : isDark
-              ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.01) 100%)'
-              : 'linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.10) 100%)',
-        }}
-      />
       <span className="relative z-10 inline-flex items-center justify-center gap-1.5">{children}</span>
     </motion.button>
   );
@@ -272,8 +218,7 @@ export interface WarmToggleSwitchProps {
 }
 
 /**
- * Rounded frosted-glass toggle switch with soft warm orange & cream lighting,
- * subtle inner sheen, and crisp layered depth.
+ * Clean Matte AMOLED Toggle Switch matching Dynamic Island aesthetic.
  */
 export const WarmToggleSwitch: React.FC<WarmToggleSwitchProps> = ({
   checked,
@@ -287,41 +232,16 @@ export const WarmToggleSwitch: React.FC<WarmToggleSwitchProps> = ({
     aria-checked={checked}
     aria-label={label}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-8 w-[58px] shrink-0 items-center rounded-full p-1 cursor-pointer transition-all duration-250 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300/90 ${className}`}
+    className={`relative inline-flex h-8 w-[56px] shrink-0 items-center rounded-full p-1 cursor-pointer transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${className}`}
     style={{
-      background: checked
-        ? 'linear-gradient(135deg, #ffedd5 0%, #fdba74 32%, #fb923c 68%, #ea580c 100%)'
-        : 'linear-gradient(145deg, rgba(255, 247, 237, 0.92) 0%, rgba(254, 215, 170, 0.52) 100%)',
-      border: checked
-        ? '1px solid rgba(255, 237, 213, 0.92)'
-        : '1px solid rgba(255, 247, 237, 0.78)',
-      boxShadow: checked
-        ? '0 6px 18px -6px rgba(234, 88, 12, 0.56), 0 0 12px -2px rgba(251, 146, 60, 0.45), inset 0 1.5px 1px rgba(255, 255, 255, 0.72), inset 0 -1.5px 3px rgba(194, 65, 12, 0.22)'
-        : '0 4px 12px -6px rgba(154, 52, 18, 0.24), inset 0 1.5px 2px rgba(255, 255, 255, 0.85), inset 0 -1px 2px rgba(251, 146, 60, 0.18)',
+      background: checked ? '#22c55e' : '#1f1f1f',
+      border: checked ? '1px solid #4ade80' : '1px solid rgba(255, 255, 255, 0.14)',
     }}
   >
-    {/* Subtle frosted specular sheen along top edge of track */}
     <span
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-1.5 top-[1px] h-[42%] rounded-full"
-      style={{
-        background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.05) 100%)',
-      }}
-    />
-    {/* Glossy cream & pearl rounded thumb */}
-    <span
-      className={`relative z-10 h-6 w-6 rounded-full transition-transform duration-250 ease-out ${
-        checked ? 'translate-x-[24px]' : 'translate-x-0'
+      className={`relative z-10 h-6 w-6 rounded-full bg-white transition-transform duration-200 ease-out ${
+        checked ? 'translate-x-[22px]' : 'translate-x-0'
       }`}
-      style={{
-        background: checked
-          ? 'linear-gradient(145deg, #fffdf8 0%, #fff7ed 58%, #fed7aa 100%)'
-          : 'linear-gradient(145deg, #ffffff 0%, #fff7ed 68%, #ffedd5 100%)',
-        border: '1px solid rgba(255, 255, 255, 0.96)',
-        boxShadow: checked
-          ? '0 3px 10px -2px rgba(154, 52, 18, 0.36), inset 0 1.5px 1px #ffffff'
-          : '0 3px 8px -2px rgba(124, 45, 18, 0.22), inset 0 1.5px 1px #ffffff',
-      }}
     />
   </button>
 );

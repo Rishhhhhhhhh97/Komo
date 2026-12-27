@@ -215,7 +215,7 @@ export const TrackArtwork: React.FC<{
 
   return (
     <div
-      className={`relative overflow-hidden bg-white/10 shrink-0 ${className}`}
+      className={`relative overflow-hidden bg-[#141414] shrink-0 ${className}`}
       style={{
         borderRadius: radius,
         boxShadow: '0 6px 18px -6px rgba(0, 0, 0, 0.45)',
@@ -279,7 +279,7 @@ export const PlaylistCover: React.FC<{ playlist: Playlist; sizeClass?: string; r
 };
 
 export const SkeletonRow: React.FC = () => (
-  <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-white/10 border border-white/15">
+  <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#0c0c0c] border border-white/[0.08]">
     <div className="w-12 h-12 rounded-xl mw-skeleton shrink-0" />
     <div className="flex-1 min-w-0 space-y-2">
       <div className="h-3.5 w-3/5 rounded-full mw-skeleton" />
@@ -652,21 +652,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          className="fixed inset-0 z-[1065] flex flex-col text-white overflow-hidden select-none"
-          style={{
-            background:
-              'linear-gradient(160deg, #0b0d12 0%, #14171f 40%, #0e1116 74%, #07080b 100%)',
-          }}
+          className="fixed inset-0 z-[1065] flex flex-col text-white overflow-hidden select-none bg-black"
+          style={{ background: '#000000' }}
         >
-          {/* Subtle neutral translucent silver sheen */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(72% 52% at 20% 12%, rgba(255,255,255,0.14) 0%, rgba(203,213,225,0.05) 45%, transparent 74%), radial-gradient(64% 48% at 84% 84%, rgba(148,163,184,0.10) 0%, transparent 74%)',
-            }}
-          />
 
           <motion.div
             style={{ y: dragY, opacity: sheetOpacity }}

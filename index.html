@@ -1847,11 +1847,12 @@
         #video-call-ui {
             position: fixed;
             inset: 0;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            max-height: 100dvh;
             z-index: 230;
-            background:
-                radial-gradient(110% 70% at 20% 10%, rgba(16, 185, 129, 0.16) 0%, transparent 55%),
-                radial-gradient(90% 60% at 85% 90%, rgba(5, 150, 105, 0.14) 0%, transparent 58%),
-                #040906;
+            background: #000000;
             color: #fff;
             display: flex;
             flex-direction: column;
@@ -1859,23 +1860,60 @@
             transition: transform 0.3s cubic-bezier(0.22, 1.16, 0.36, 1), opacity 0.22s ease;
         }
         #video-call-ui.hidden { display: none !important; }
+        #vid-remote-video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
         #vid-local-pip {
             position: absolute;
-            right: 16px;
-            top: max(112px, calc(env(safe-area-inset-top) + 104px));
-            width: 112px;
-            height: 158px;
-            border-radius: 22px;
+            right: 12px;
+            top: max(84px, calc(env(safe-area-inset-top) + 74px));
+            width: 92px;
+            height: 128px;
+            border-radius: 18px;
             overflow: hidden;
-            border: 1.5px solid rgba(255, 255, 255, 0.32);
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
-            background: #0f172a;
+            border: 1.5px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.62);
+            background: #0a0a0a;
             z-index: 15;
             touch-action: none;
             cursor: grab;
         }
         @media (min-width: 640px) {
-            #vid-local-pip { width: 156px; height: 216px; border-radius: 24px; }
+            #vid-local-pip { right: 18px; top: max(96px, calc(env(safe-area-inset-top) + 84px)); width: 156px; height: 216px; border-radius: 24px; }
+        }
+        #vid-active-controls .vid-dock-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            max-width: calc(100vw - 16px);
+            padding: 8px 10px;
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        #vid-active-controls .vid-dock-pill::-webkit-scrollbar { display: none; }
+        #vid-active-controls .vid-dock-btn {
+            width: 40px !important;
+            height: 40px !important;
+            flex-shrink: 0;
+        }
+        #vid-active-controls .vid-dock-end {
+            width: 46px !important;
+            height: 46px !important;
+            flex-shrink: 0;
+        }
+        @media (min-width: 640px) {
+            #vid-active-controls .vid-dock-pill { gap: 10px; padding: 10px 14px; }
+            #vid-active-controls .vid-dock-btn { width: 46px !important; height: 46px !important; }
+            #vid-active-controls .vid-dock-end { width: 52px !important; height: 52px !important; }
         }
         #vid-local-video { transform: scaleX(-1); }
         #video-mini-pip {
@@ -6678,38 +6716,38 @@
         </div>
 
         <!-- Autoplay Unmute Pill (shown only if browser blocks unmuted autoplay) -->
-        <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden absolute left-1/2 -translate-x-1/2 top-[max(118px,calc(env(safe-area-inset-top)+108px))] z-20 px-4 py-2.5 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-xl flex items-center gap-1.5 bouncy-tap">
-            <iconify-icon icon="lucide:volume-2" class="text-sm"></iconify-icon> Tap to unmute audio
+        <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden absolute left-4 top-[max(92px,calc(env(safe-area-inset-top)+82px))] z-20 px-3.5 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-xl flex items-center gap-1.5 bouncy-tap">
+            <iconify-icon icon="lucide:volume-2" class="text-sm"></iconify-icon> Unmute audio
         </button>
 
         <!-- Draggable Local Self-View PiP -->
         <div id="vid-local-pip">
             <video id="vid-local-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover"></video>
-            <div id="vid-local-off-overlay" class="hidden absolute inset-0 bg-slate-900/90 flex items-center justify-center text-white/80">
+            <div id="vid-local-off-overlay" class="hidden absolute inset-0 bg-black/90 flex items-center justify-center text-white/80">
                 <iconify-icon icon="lucide:video-off" class="text-2xl"></iconify-icon>
             </div>
         </div>
 
-        <!-- Top Liquid Glass Bar (Clears punch-hole Dynamic Island + Back Minimize button) -->
-        <div class="absolute top-0 left-0 right-0 px-4 pb-5 flex items-center justify-between gap-3 bg-gradient-to-b from-black/75 via-black/35 to-transparent z-10" style="padding-top: max(54px, calc(env(safe-area-inset-top) + 46px));">
-            <button type="button" onclick="minimizeVideoCall()" class="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Back and minimize video call" title="Minimize to Picture-in-Picture">
-                <iconify-icon icon="lucide:chevron-left" class="text-2xl"></iconify-icon>
+        <!-- Top Video Call Bar (Clean phone safe-area + Back Minimize button) -->
+        <div class="absolute top-0 left-0 right-0 px-3 sm:px-4 pb-4 flex items-center justify-between gap-2 bg-gradient-to-b from-black/85 via-black/40 to-transparent z-10" style="padding-top: max(18px, calc(env(safe-area-inset-top) + 12px));">
+            <button type="button" onclick="minimizeVideoCall()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Back and minimize video call" title="Minimize to Picture-in-Picture">
+                <iconify-icon icon="lucide:chevron-left" class="text-xl"></iconify-icon>
             </button>
-            <div class="flex-1 min-w-0 flex flex-col items-center text-center">
+            <div class="flex-1 min-w-0 flex flex-col items-center text-center px-1">
                 <div class="flex items-center justify-center gap-1.5 max-w-full">
-                    <span id="vid-top-name" class="text-sm font-bold text-white truncate">HD Call</span>
+                    <span id="vid-top-name" class="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-[260px]">HD Call</span>
                     <button type="button" id="vid-quality-tag" onclick="cycleVideoQualityQuick()" title="Tap to switch video quality" class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold shrink-0">Connecting</button>
                     <span id="vid-rec-indicator" class="komo-rec-pill hidden shrink-0"><span class="komo-rec-dot"></span><span id="vid-rec-timer">0:00</span></span>
                 </div>
-                <p id="vid-top-timer" class="text-xs text-white/80 tabular-nums mt-0.5">0:00</p>
+                <p id="vid-top-timer" class="text-[11px] text-white/80 tabular-nums mt-0.5">0:00</p>
             </div>
-            <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Flip camera">
+            <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Flip camera">
                 <iconify-icon icon="lucide:switch-camera" class="text-lg"></iconify-icon>
             </button>
         </div>
 
         <!-- Incoming Video Call Controls -->
-        <div id="vid-incoming-controls" class="hidden absolute bottom-0 left-0 right-0 pb-10 pt-8 bg-gradient-to-t from-black/85 to-transparent flex items-center justify-center gap-14 z-20" style="padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 16px));">
+        <div id="vid-incoming-controls" class="hidden absolute bottom-0 left-0 right-0 pt-8 bg-gradient-to-t from-black/90 to-transparent flex items-center justify-center gap-14 z-20" style="padding-bottom: max(28px, calc(env(safe-area-inset-bottom) + 14px));">
             <button type="button" onclick="declineVideoCall()" class="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center text-2xl shadow-xl shadow-red-500/35 bouncy-tap" aria-label="Decline video call">
                 <iconify-icon icon="lucide:phone-off"></iconify-icon>
             </button>
@@ -6718,29 +6756,29 @@
             </button>
         </div>
 
-        <!-- Active Video Call Controls (Frosted Liquid Glass Thumb Dock) -->
-        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-3 pt-8 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-center justify-center z-20" style="padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 10px));">
-            <div class="flex items-center justify-center gap-2 sm:gap-3 px-3.5 py-2.5 rounded-full bg-white/12 backdrop-blur-2xl border border-white/20 shadow-2xl">
-                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Mute">
-                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-xl"></iconify-icon>
+        <!-- Active Video Call Controls (Responsive Matte-Black Pill Dock — Zero Phone Overflow!) -->
+        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-2 sm:px-3 pt-8 bg-gradient-to-t from-black/90 via-black/45 to-transparent flex items-center justify-center z-20" style="padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));">
+            <div class="vid-dock-pill">
+                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Mute">
+                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-lg sm:text-xl"></iconify-icon>
                 </button>
-                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Toggle camera">
-                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-xl"></iconify-icon>
+                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Toggle camera">
+                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-lg sm:text-xl"></iconify-icon>
                 </button>
-                <button type="button" onclick="flipVideoCamera()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:46px;height:46px;" aria-label="Flip camera">
-                    <iconify-icon icon="lucide:refresh-cw" class="text-xl"></iconify-icon>
+                <button type="button" onclick="flipVideoCamera()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Flip camera">
+                    <iconify-icon icon="lucide:refresh-cw" class="text-base sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="rounded-full bg-white/15 border border-white/20 text-white flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
-                    <iconify-icon icon="lucide:audio-lines" class="text-lg"></iconify-icon>
+                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
+                    <iconify-icon icon="lucide:audio-lines" class="text-base sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" id="vid-rec-btn" onclick="toggleCallRecording('video')" class="rounded-full bg-white/15 border border-white/20 text-red-300 flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Record call locally" title="Save recording to this device">
-                    <iconify-icon id="vid-rec-icon" icon="lucide:disc" class="text-xl"></iconify-icon>
+                <button type="button" id="vid-rec-btn" onclick="toggleCallRecording('video')" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-red-300 flex items-center justify-center bouncy-tap" aria-label="Record call locally" title="Save recording to this device">
+                    <iconify-icon id="vid-rec-icon" icon="lucide:disc" class="text-lg sm:text-xl"></iconify-icon>
                 </button>
-                <button type="button" onclick="openConferenceInviteModal()" class="rounded-full bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 flex items-center justify-center bouncy-tap" style="width:44px;height:44px;" aria-label="Add to conference">
-                    <iconify-icon icon="lucide:user-plus" class="text-xl"></iconify-icon>
+                <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn rounded-full bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 flex items-center justify-center bouncy-tap" aria-label="Add to conference">
+                    <iconify-icon icon="lucide:user-plus" class="text-base sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" onclick="endVideoCall(false)" class="rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-500/35 bouncy-tap" style="width:52px;height:52px;" aria-label="End video call">
-                    <iconify-icon icon="lucide:phone-off" class="text-2xl"></iconify-icon>
+                <button type="button" onclick="endVideoCall(false)" class="vid-dock-end rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-500/35 bouncy-tap" aria-label="End video call">
+                    <iconify-icon icon="lucide:phone-off" class="text-xl sm:text-2xl"></iconify-icon>
                 </button>
             </div>
         </div>
@@ -14958,7 +14996,88 @@
         let callKeepaliveGain = null;
         let _miniBarDragInit = false;
 
+        let _komoBgCallAudioEl = null;
+        let _komoSilentWavUrl = null;
+
+        function _getSilentKeepaliveWavUrl() {
+            if (_komoSilentWavUrl) return _komoSilentWavUrl;
+            try {
+                // Valid 1-second 8kHz mono silent PCM WAV so Android/OnePlus OxygenOS keeps background calls alive like Music!
+                const sampleRate = 8000;
+                const numSamples = sampleRate;
+                const dataSize = numSamples * 2;
+                const buffer = new ArrayBuffer(44 + dataSize);
+                const view = new DataView(buffer);
+                const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+                writeStr(0, 'RIFF');
+                view.setUint32(4, 36 + dataSize, true);
+                writeStr(8, 'WAVE');
+                writeStr(12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true);
+                view.setUint16(22, 1, true);
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, sampleRate * 2, true);
+                view.setUint16(32, 2, true);
+                view.setUint16(34, 16, true);
+                writeStr(36, 'data');
+                view.setUint32(40, dataSize, true);
+                const blob = new Blob([buffer], { type: 'audio/wav' });
+                _komoSilentWavUrl = URL.createObjectURL(blob);
+            } catch (_) {
+                _komoSilentWavUrl = '';
+            }
+            return _komoSilentWavUrl;
+        }
+
+        function _buildCallMediaArtwork(dp) {
+            const origin = (window.location && window.location.origin) ? window.location.origin : '';
+            const fallbackPng = origin ? `${origin}/pwa-512x512.png` : '/pwa-512x512.png';
+            let artSrc = fallbackPng;
+            if (dp && typeof dp === 'string' && !dp.startsWith('data:') && !dp.endsWith('.ico')) {
+                artSrc = dp.startsWith('http') ? dp : (dp.startsWith('/') ? `${origin}${dp}` : `${origin}/${dp}`);
+            }
+            const clean = artSrc.split('?')[0].toLowerCase();
+            const mime = clean.endsWith('.jpg') || clean.endsWith('.jpeg') ? 'image/jpeg' : (clean.endsWith('.webp') ? 'image/webp' : 'image/png');
+            const sizes = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'];
+            const list = sizes.map(sz => ({ src: artSrc, sizes: sz, type: mime }));
+            if (artSrc !== fallbackPng) list.push({ src: fallbackPng, sizes: '512x512', type: 'image/png' });
+            return list;
+        }
+
+        function _hasAnyLiveCall() {
+            const hasMeet = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
+            const hasVid = Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
+            const hasAud = Boolean((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall));
+            return hasMeet || hasVid || hasAud;
+        }
+
         function startCallKeepalive(peerName, dp, meta) {
+            // 1. Silent HTML5 <audio loop> keepalive (uses exact same OS media pipeline as Music on OnePlus/Android!)
+            try {
+                const wavUrl = _getSilentKeepaliveWavUrl();
+                if (wavUrl) {
+                    if (!_komoBgCallAudioEl) {
+                        _komoBgCallAudioEl = document.getElementById('komo-bg-call-audio');
+                        if (!_komoBgCallAudioEl) {
+                            _komoBgCallAudioEl = document.createElement('audio');
+                            _komoBgCallAudioEl.id = 'komo-bg-call-audio';
+                            _komoBgCallAudioEl.loop = true;
+                            _komoBgCallAudioEl.setAttribute('playsinline', 'true');
+                            _komoBgCallAudioEl.setAttribute('webkit-playsinline', 'true');
+                            _komoBgCallAudioEl.className = 'fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none';
+                            document.body.appendChild(_komoBgCallAudioEl);
+                        }
+                    }
+                    if (_komoBgCallAudioEl.src !== wavUrl) _komoBgCallAudioEl.src = wavUrl;
+                    _komoBgCallAudioEl.volume = 0.01;
+                    _komoBgCallAudioEl.muted = false;
+                    _komoBgCallAudioEl.title = `${peerName || 'Contact'} · Kōmō Call`;
+                    _komoBgCallAudioEl.play().catch(() => {});
+                }
+            } catch (e) {}
+
+            // 2. Web Audio keepalive oscillator
             try {
                 const AC = window.AudioContext || window.webkitAudioContext;
                 if (AC && !callKeepaliveCtx) {
@@ -14967,7 +15086,7 @@
                     const gain = callKeepaliveCtx.createGain();
                     osc.type = 'sine';
                     osc.frequency.value = 180;
-                    gain.gain.value = 0.0001; // practically silent keepalive to keep mobile audio pipeline awake
+                    gain.gain.value = 0.0001;
                     osc.connect(gain);
                     gain.connect(callKeepaliveCtx.destination);
                     osc.start();
@@ -14979,42 +15098,50 @@
                 }
             } catch (e) {}
 
+            // 3. Rich MediaSession metadata + multi-size artwork (works reliably on OnePlus lock screen & notification shade!)
+            const isMeet = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
+            const isVid = !isMeet && Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
+            const modeLabel = isMeet ? 'Conference Call' : (isVid ? 'Video Call' : 'Voice Call');
             try {
                 if ('mediaSession' in navigator) {
-                    const artSrc = (dp && !dp.startsWith('data:')) ? dp : '/favicon.ico';
-                    const isVid = Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
                     if (typeof MediaMetadata === 'function') {
                         navigator.mediaSession.metadata = new MediaMetadata({
-                            title: (peerName || 'Contact') + (isVid ? ' · Video Call' : ' · Voice Call'),
-                            artist: (meta && meta.enterpriseName) ? meta.enterpriseName : 'Kōmō HD Call Active',
-                            album: 'In Call (Background Ready)',
-                            artwork: [{ src: artSrc, sizes: '192x192', type: 'image/png' }]
+                            title: `${peerName || 'Contact'} · ${modeLabel}`,
+                            artist: (meta && meta.enterpriseName) ? meta.enterpriseName : 'Kōmō Call',
+                            album: 'Kōmō · Active in Background',
+                            artwork: _buildCallMediaArtwork(dp)
                         });
                     }
                     navigator.mediaSession.playbackState = 'playing';
-                    try { navigator.mediaSession.setActionHandler('hangup', () => { if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) endVideoCall(false); else endCall(false); }); } catch (e) {}
+                    const endActive = () => {
+                        if (typeof meetJoined !== 'undefined' && meetJoined) leaveMeetRoom(false);
+                        else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) endVideoCall(false);
+                        else endCall(false);
+                    };
+                    try { navigator.mediaSession.setActionHandler('hangup', endActive); } catch (e) {}
+                    try { navigator.mediaSession.setActionHandler('stop', endActive); } catch (e) {}
                     try { navigator.mediaSession.setActionHandler('pause', () => { resumeCallAudioIfNeeded(); }); } catch (e) {}
                     try { navigator.mediaSession.setActionHandler('play', () => resumeCallAudioIfNeeded()); } catch (e) {}
                 }
             } catch (e) {}
 
-            // Show WhatsApp-style persistent silent ongoing call notification
+            // 4. Persistent silent ongoing call notification
             try {
-                const isVid = Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
+                const origin = (window.location && window.location.origin) ? window.location.origin : '';
                 sendSwMessage({
                     type: 'SHOW_ONGOING_CALL_NOTIFICATION',
                     isVideo: isVid,
-                    title: `${isVid ? 'Video Call' : 'Voice Call'} · ${peerName || 'Contact'}`,
-                    body: 'Call active in background · Tap to return',
-                    icon: (dp && !dp.startsWith('data:')) ? dp : '/favicon.ico',
-                    callId: activeCallId || (typeof _vidActiveCallId !== 'undefined' ? _vidActiveCallId : '')
+                    title: `${modeLabel} · ${peerName || 'Contact'}`,
+                    body: 'Active in background · Tap to return to Kōmō',
+                    icon: (dp && !dp.startsWith('data:') && !dp.endsWith('.ico')) ? dp : `${origin}/pwa-192x192.png`,
+                    callId: activeCallId || (typeof _vidActiveCallId !== 'undefined' ? _vidActiveCallId : (typeof meetActiveRoomId !== 'undefined' ? meetActiveRoomId : ''))
                 });
             } catch (e) {}
 
-            // Keep mic & audio context awake every 3s while call is active in background
+            // Keep mic, video audio & silent keepalive awake every 3s across Voice, Video & Conference calls
             if (window._komoCallBgInterval) clearInterval(window._komoCallBgInterval);
             window._komoCallBgInterval = setInterval(() => {
-                if (activeCallId || (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId)) {
+                if (_hasAnyLiveCall()) {
                     resumeCallAudioIfNeeded();
                 } else {
                     clearInterval(window._komoCallBgInterval);
@@ -15030,6 +15157,12 @@
             }
             try { sendSwMessage({ type: 'CLOSE_ONGOING_CALL_NOTIFICATION' }); } catch (e) {}
             try {
+                if (_komoBgCallAudioEl) {
+                    _komoBgCallAudioEl.pause();
+                    _komoBgCallAudioEl.currentTime = 0;
+                }
+            } catch (e) {}
+            try {
                 if (callKeepaliveOsc) { callKeepaliveOsc.stop(); callKeepaliveOsc.disconnect(); callKeepaliveOsc = null; }
                 if (callKeepaliveGain) { callKeepaliveGain.disconnect(); callKeepaliveGain = null; }
                 if (callKeepaliveCtx) { callKeepaliveCtx.close().catch(() => {}); callKeepaliveCtx = null; }
@@ -15039,16 +15172,24 @@
                     navigator.mediaSession.playbackState = 'none';
                     navigator.mediaSession.metadata = null;
                     try { navigator.mediaSession.setActionHandler('hangup', null); } catch (e) {}
+                    try { navigator.mediaSession.setActionHandler('stop', null); } catch (e) {}
                     try { navigator.mediaSession.setActionHandler('pause', null); } catch (e) {}
                     try { navigator.mediaSession.setActionHandler('play', null); } catch (e) {}
                 }
             } catch (e) {}
+            if (!_hasAnyLiveCall() && typeof window.komoRestoreMusicMediaSession === 'function') {
+                try { window.komoRestoreMusicMediaSession(); } catch (e) {}
+            }
         }
 
         function resumeCallAudioIfNeeded() {
+            const hasMeet = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
             const hasVid = Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
-            if (!activeCallId && !currentIncomingCall && !hasVid) return;
+            if (!activeCallId && !currentIncomingCall && !hasVid && !hasMeet) return;
             try {
+                if (_komoBgCallAudioEl && _komoBgCallAudioEl.paused && _komoBgCallAudioEl.src) {
+                    _komoBgCallAudioEl.play().catch(() => {});
+                }
                 if (callKeepaliveCtx && callKeepaliveCtx.state === 'suspended') {
                     callKeepaliveCtx.resume().catch(() => {});
                 }
@@ -15071,6 +15212,11 @@
                 if (hasVid && vidRemote && vidRemote.srcObject) {
                     vidRemote.play().catch(() => {});
                 }
+                if (hasMeet && !meetOnHold) {
+                    document.querySelectorAll('#meet-remote-audios audio').forEach(a => {
+                        if (a.srcObject) a.play().catch(() => {});
+                    });
+                }
                 if ('mediaSession' in navigator) {
                     navigator.mediaSession.playbackState = 'playing';
                 }
@@ -15079,19 +15225,24 @@
                         try { peerConnection.restartIce(); } catch (e) {}
                     }
                 }
+                if (hasVid && typeof _vidPc !== 'undefined' && _vidPc && (_vidPc.connectionState === 'disconnected' || _vidPc.connectionState === 'failed')) {
+                    if (typeof _vidPc.restartIce === 'function') {
+                        try { _vidPc.restartIce(); } catch (e) {}
+                    }
+                }
             } catch (e) {}
         }
 
         if (!window._komoCallResumeBound) {
             window._komoCallResumeBound = true;
             document.addEventListener('visibilitychange', () => {
-                if (activeCallId || currentIncomingCall) {
+                if (_hasAnyLiveCall()) {
                     resumeCallAudioIfNeeded();
                 }
             });
             ['pageshow', 'focus', 'online'].forEach(evt => {
                 window.addEventListener(evt, () => {
-                    if (activeCallId || currentIncomingCall) {
+                    if (_hasAnyLiveCall()) {
                         resumeCallAudioIfNeeded();
                     }
                 });
