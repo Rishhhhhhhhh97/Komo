@@ -923,9 +923,9 @@ export const MusicWorldApp: React.FC = () => {
             {/* Zero-CPU Transparent Smoked-Glass Backdrop (100% opaque — zero bleed-through!) */}
             <AmbientCanvas palette={palette} isPlaying={isPlaying} dimOpacity={ambientDim} />
 
-            {/* Clean Top Chrome */}
+            {/* Clean Opaque-Frosted Top Header (prevents scrolled content bleeding under buttons) */}
             <header
-              className="relative z-20 shrink-0 px-4 sm:px-6 lg:px-10 pb-3 flex items-center justify-between gap-3"
+              className="relative z-30 shrink-0 px-4 sm:px-6 lg:px-10 pb-3 flex items-center justify-between gap-3 bg-[#0b0d12]/88 backdrop-blur-xl border-b border-white/10"
               style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -989,8 +989,8 @@ export const MusicWorldApp: React.FC = () => {
               )}
             </AnimatePresence>
 
-            {/* Scrollable Body */}
-            <main ref={scrollRef} className="relative z-10 flex-1 min-h-0 overflow-y-auto mw-hide-scroll px-4 sm:px-6 lg:px-10 pt-1 pb-44">
+            {/* Scrollable Body (generous bottom clearance so mini-player + nav never cover last row) */}
+            <main ref={scrollRef} className="relative z-10 flex-1 min-h-0 overflow-y-auto mw-hide-scroll px-4 sm:px-6 lg:px-10 pt-4 pb-52">
               <div className="max-w-5xl mx-auto space-y-7">
 
                 {/* TAB 1: LISTEN NOW */}
@@ -1660,19 +1660,73 @@ export const MusicWorldApp: React.FC = () => {
               </div>
             </main>
 
-            {/* Floating Frosted Bottom Navigation Bar */}
-            <nav
-              className="fixed left-0 right-0 bottom-0 z-30 flex justify-center px-3 pointer-events-none"
+            {/* Stacked Bottom Dock (Mini-Player sits cleanly ABOVE Nav Bar — zero overlap!) */}
+            <div
+              className="relative z-30 shrink-0 px-3 pt-2 flex flex-col items-center gap-2 bg-gradient-to-t from-[#0b0d12] via-[#0b0d12]/95 to-transparent"
               style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
             >
-              <LiquidGlass
-                material="regular"
-                appearance="dark"
-                radius={28}
-                nested={false}
-                dispersion
-                className="pointer-events-auto w-full max-w-md"
-              >
+              {currentTrack && !fullPlayerOpen && (
+                <motion.div
+                  key="mini-player-capsule"
+                  initial={{ y: 18, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: 18, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={() => setFullPlayerOpen(true)}
+                  className="w-full max-w-md cursor-pointer rounded-2xl overflow-hidden bg-[#151a24] border border-white/15 shadow-2xl"
+                >
+                  <div className="h-[2.5px] w-full bg-white/12">
+                    <div
+                      className="h-full transition-all duration-200"
+                      style={{
+                        width: `${progressPct}%`,
+                        background: 'linear-gradient(90deg, #34d399 0%, #ffffff 100%)',
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-3 px-3 py-2">
+                    <div className={`relative shrink-0 mw-spin-slow ${isPlaying ? '' : 'mw-spin-paused'}`}>
+                      <TrackArtwork src={currentTrack.artwork} alt={currentTrack.title} className="w-10 h-10" radius={999} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-white truncate">{currentTrack.title}</div>
+                      <div className="text-[10.5px] text-white/60 truncate">{currentTrack.artist}</div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <LiquidGlassButton
+                        size="icon"
+                        appearance="dark"
+                        active
+                        aria-label={isPlaying ? 'Pause' : 'Play'}
+                        onClick={togglePlay}
+                        className="!h-9 !w-9"
+                      >
+                        {isPlaying ? <Pause className="w-4 h-4 fill-slate-950 text-slate-950" /> : <Play className="w-4 h-4 fill-slate-950 text-slate-950 ml-0.5" />}
+                      </LiquidGlassButton>
+                      <LiquidGlassButton
+                        size="icon"
+                        appearance="dark"
+                        aria-label="Next"
+                        onClick={playNext}
+                        className="!h-9 !w-9"
+                      >
+                        <SkipForward className="w-4 h-4 fill-white text-white" />
+                      </LiquidGlassButton>
+                      <LiquidGlassButton
+                        size="icon"
+                        appearance="dark"
+                        aria-label="Close music player"
+                        onClick={dismissMusic}
+                        className="!h-8 !w-8 opacity-80 hover:opacity-100"
+                      >
+                        <X className="w-3.5 h-3.5 text-white" />
+                      </LiquidGlassButton>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              <nav className="w-full max-w-md rounded-full bg-[#151a24] border border-white/15 shadow-2xl">
                 <div className="flex items-center justify-between gap-1 px-2 py-1.5">
                   {[
                     { id: 'home' as WorldTab, label: 'Listen', Icon: Home },
@@ -1704,88 +1758,13 @@ export const MusicWorldApp: React.FC = () => {
                     <span className="text-[11.5px]">Chat</span>
                   </LiquidGlassButton>
                 </div>
-              </LiquidGlass>
-            </nav>
+              </nav>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Persistent Floating Audio Player Card (Only inside Music World; in Chat App use dismissible Dynamic Island) */}
-      <AnimatePresence>
-        {currentTrack && !fullPlayerOpen && worldOpen && (
-          <motion.div
-            key="mini-player-capsule"
-            initial={{ y: 32, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 32, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed left-3 right-3 z-[98] flex justify-center pointer-events-none"
-            style={{
-              bottom: 'calc(76px + env(safe-area-inset-bottom))',
-            }}
-          >
-            <LiquidGlass
-              material="regular"
-              appearance="dark"
-              radius={24}
-              nested={false}
-              dispersion
-              interactive
-              onClick={() => setFullPlayerOpen(true)}
-              className="pointer-events-auto w-full max-w-md cursor-pointer"
-            >
-              <div className="h-[2.5px] w-full bg-white/15">
-                <div
-                  className="h-full transition-all duration-200"
-                  style={{
-                    width: `${progressPct}%`,
-                    background: 'linear-gradient(90deg, rgba(255,255,255,0.92) 0%, rgba(203,213,225,0.85) 100%)',
-                  }}
-                />
-              </div>
-              <div className="flex items-center gap-3 px-3 py-2">
-                <div className={`relative shrink-0 mw-spin-slow ${isPlaying ? '' : 'mw-spin-paused'}`}>
-                  <TrackArtwork src={currentTrack.artwork} alt={currentTrack.title} className="w-10 h-10" radius={999} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-white truncate">{currentTrack.title}</div>
-                  <div className="text-[10.5px] text-white/60 truncate">{currentTrack.artist}</div>
-                </div>
-                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                  <LiquidGlassButton
-                    size="icon"
-                    appearance="dark"
-                    active
-                    aria-label={isPlaying ? 'Pause' : 'Play'}
-                    onClick={togglePlay}
-                    className="!h-9 !w-9"
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4 fill-slate-950 text-slate-950" /> : <Play className="w-4 h-4 fill-slate-950 text-slate-950 ml-0.5" />}
-                  </LiquidGlassButton>
-                  <LiquidGlassButton
-                    size="icon"
-                    appearance="dark"
-                    aria-label="Next"
-                    onClick={playNext}
-                    className="!h-9 !w-9"
-                  >
-                    <SkipForward className="w-4 h-4 fill-white text-white" />
-                  </LiquidGlassButton>
-                  <LiquidGlassButton
-                    size="icon"
-                    appearance="dark"
-                    aria-label="Close music player"
-                    onClick={dismissMusic}
-                    className="!h-8 !w-8 opacity-80 hover:opacity-100"
-                  >
-                    <X className="w-3.5 h-3.5 text-white" />
-                  </LiquidGlassButton>
-                </div>
-              </div>
-            </LiquidGlass>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Mini-player is rendered inside the stacked bottom dock above to guarantee zero overlap */}
 
       {/* Full-Screen Now Playing Sheet */}
       <FullScreenPlayer

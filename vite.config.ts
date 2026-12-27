@@ -1,4 +1,3 @@
-import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
@@ -9,11 +8,12 @@ export default defineConfig(() => {
     plugins: [
       react(), 
       tailwindcss(),
-      legacy({
-        targets: ['defaults', 'not IE 11', 'Android >= 5.1'],
-        additionalLegacyPolyfills: ['regenerator-runtime/runtime']
-      })
     ],
+    build: {
+      target: 'es2020',
+      minify: 'esbuild' as const,
+      chunkSizeWarningLimit: 1500,
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

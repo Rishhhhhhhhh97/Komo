@@ -1027,6 +1027,8 @@ async function startServer() {
     enterpriseName: string;
     isHost: boolean;
     muted: boolean;
+    videoOff: boolean;
+    screenSharing: boolean;
     onHold: boolean;
     speaking: boolean;
     joinedAt: number;
@@ -1178,7 +1180,12 @@ async function startServer() {
       const doc = store.get(`komo_meet_rooms|${roomId}`);
       const hostId = doc && typeof doc.hostId === "string" ? doc.hostId : "";
       const incomingPeerId = String(payload?.peerId || socket.id).trim().slice(0, 64);
-      const isHost = Boolean(payload?.isHost) || (Boolean(hostId) && incomingPeerId === hostId);
+      const hasExistingHost = Array.from(room.values()).some((mp) => mp.isHost);
+      const isHost =
+        Boolean(payload?.isHost) ||
+        (Boolean(hostId) && incomingPeerId === hostId) ||
+        (!hostId && room.size === 0 && !hasExistingHost) ||
+        (!hasExistingHost && room.size === 0);
 
       const participant: MeetParticipant = {
         socketId: socket.id,
@@ -1189,6 +1196,8 @@ async function startServer() {
         enterpriseName: String(payload?.enterpriseName || "").trim().slice(0, 60),
         isHost,
         muted: Boolean(payload?.muted),
+        videoOff: payload?.videoOff !== undefined ? Boolean(payload.videoOff) : true,
+        screenSharing: Boolean(payload?.screenSharing),
         onHold: Boolean(payload?.onHold),
         speaking: false,
         joinedAt: Date.now(),
@@ -1248,15 +1257,118 @@ async function startServer() {
       const p = room?.get(socket.id);
       if (!p) return;
       if (typeof payload?.muted === "boolean") p.muted = payload.muted;
+      if (typeof payload?.videoOff === "boolean") p.videoOff = payload.videoOff;
+      if (typeof payload?.screenSharing === "boolean") p.screenSharing = payload.screenSharing;
       if (typeof payload?.onHold === "boolean") p.onHold = payload.onHold;
       if (typeof payload?.speaking === "boolean") p.speaking = payload.speaking && !p.muted && !p.onHold;
       io.to(`meet:${roomId}`).emit("meet:peer-updated", {
         roomId,
         socketId: socket.id,
+        isHost: p.isHost,
         muted: p.muted,
+        videoOff: p.videoOff,
+        screenSharing: p.screenSharing,
         onHold: p.onHold,
         speaking: p.speaking,
       });
+    });
+
+    socket.on("meet:host-action", (payload: any, ack?: (res: any) => void) => {
+      const roomId = socketToMeetRoom.get(socket.id);
+      if (!roomId) {
+        if (typeof ack === "function") ack({ ok: false, error: "Not in a room" });
+        return;
+      }
+      const room = meetRooms.get(roomId);
+      const requester = room?.get(socket.id);
+      if (!room || !requester || !requester.isHost) {
+        if (typeof ack === "function") ack({ ok: false, error: "Host permission required" });
+        return;
+      }
+      const action = String(payload?.action || "");
+      const targetSocketId = String(payload?.targetSocketId || "");
+
+      if (action === "mute-all") {
+        room.forEach((mp, sid) => {
+          if (sid === socket.id) return;
+          mp.muted = true;
+          mp.speaking = false;
+          io.to(sid).emit("meet:force-muted", { roomId, byHost: requester.name });
+          io.to(`meet:${roomId}`).emit("meet:peer-updated", {
+            roomId,
+            socketId: sid,
+            isHost: mp.isHost,
+            muted: true,
+            videoOff: mp.videoOff,
+            screenSharing: mp.screenSharing,
+            onHold: mp.onHold,
+            speaking: false,
+          });
+        });
+        if (typeof ack === "function") ack({ ok: true });
+      } else if (action === "mute-one" && targetSocketId && targetSocketId !== socket.id) {
+        const target = room.get(targetSocketId);
+        if (!target) {
+          if (typeof ack === "function") ack({ ok: false, error: "Participant not found" });
+          return;
+        }
+        target.muted = true;
+        target.speaking = false;
+        io.to(targetSocketId).emit("meet:force-muted", { roomId, byHost: requester.name });
+        io.to(`meet:${roomId}`).emit("meet:peer-updated", {
+          roomId,
+          socketId: targetSocketId,
+          isHost: target.isHost,
+          muted: true,
+          videoOff: target.videoOff,
+          screenSharing: target.screenSharing,
+          onHold: target.onHold,
+          speaking: false,
+        });
+        if (typeof ack === "function") ack({ ok: true });
+      } else if (action === "stop-video-one" && targetSocketId && targetSocketId !== socket.id) {
+        const target = room.get(targetSocketId);
+        if (!target) {
+          if (typeof ack === "function") ack({ ok: false, error: "Participant not found" });
+          return;
+        }
+        target.videoOff = true;
+        io.to(targetSocketId).emit("meet:force-video-off", { roomId, byHost: requester.name });
+        io.to(`meet:${roomId}`).emit("meet:peer-updated", {
+          roomId,
+          socketId: targetSocketId,
+          isHost: target.isHost,
+          muted: target.muted,
+          videoOff: true,
+          screenSharing: target.screenSharing,
+          onHold: target.onHold,
+          speaking: target.speaking,
+        });
+        if (typeof ack === "function") ack({ ok: true });
+      } else if (action === "kick" && targetSocketId && targetSocketId !== socket.id) {
+        const target = room.get(targetSocketId);
+        if (!target) {
+          if (typeof ack === "function") ack({ ok: false, error: "Participant not found" });
+          return;
+        }
+        io.to(targetSocketId).emit("meet:kicked", { roomId, byHost: requester.name });
+        const targetSock = io.sockets.sockets.get(targetSocketId);
+        if (targetSock) targetSock.leave(`meet:${roomId}`);
+        leaveMeetRoom(targetSocketId);
+        if (typeof ack === "function") ack({ ok: true });
+      } else if (action === "end-room") {
+        io.to(`meet:${roomId}`).emit("meet:room-ended", { roomId, byHost: requester.name });
+        const allIds = Array.from(room.keys());
+        for (const sid of allIds) {
+          const sObj = io.sockets.sockets.get(sid);
+          if (sObj) sObj.leave(`meet:${roomId}`);
+          socketToMeetRoom.delete(sid);
+        }
+        meetRooms.delete(roomId);
+        if (typeof ack === "function") ack({ ok: true });
+      } else {
+        if (typeof ack === "function") ack({ ok: false, error: "Unsupported host action" });
+      }
     });
 
     socket.on("meet:leave", () => {
@@ -1277,11 +1389,177 @@ async function startServer() {
     });
   });
 
-  // ===== Permanent Document & File Vault API =====
+  // ===== Permanent Document & File Vault API (All File Types, Fast Raw Binary + Safe Inline Preview) =====
+  const EXT_MIME_MAP: Record<string, string> = {
+    pdf: "application/pdf",
+    txt: "text/plain; charset=utf-8",
+    md: "text/markdown; charset=utf-8",
+    log: "text/plain; charset=utf-8",
+    csv: "text/csv; charset=utf-8",
+    tsv: "text/tab-separated-values; charset=utf-8",
+    json: "application/json; charset=utf-8",
+    xml: "application/xml; charset=utf-8",
+    yaml: "text/plain; charset=utf-8",
+    yml: "text/plain; charset=utf-8",
+    ini: "text/plain; charset=utf-8",
+    env: "text/plain; charset=utf-8",
+    js: "text/plain; charset=utf-8",
+    mjs: "text/plain; charset=utf-8",
+    ts: "text/plain; charset=utf-8",
+    tsx: "text/plain; charset=utf-8",
+    jsx: "text/plain; charset=utf-8",
+    py: "text/plain; charset=utf-8",
+    java: "text/plain; charset=utf-8",
+    c: "text/plain; charset=utf-8",
+    cpp: "text/plain; charset=utf-8",
+    h: "text/plain; charset=utf-8",
+    go: "text/plain; charset=utf-8",
+    rs: "text/plain; charset=utf-8",
+    sh: "text/plain; charset=utf-8",
+    sql: "text/plain; charset=utf-8",
+    css: "text/plain; charset=utf-8",
+    html: "text/html",
+    htm: "text/html",
+    svg: "image/svg+xml",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    bmp: "image/bmp",
+    avif: "image/avif",
+    ico: "image/x-icon",
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    m4a: "audio/mp4",
+    aac: "audio/aac",
+    ogg: "audio/ogg",
+    opus: "audio/opus",
+    flac: "audio/flac",
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    m4v: "video/x-m4v",
+    mkv: "video/x-matroska",
+    "3gp": "video/3gpp",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    rtf: "application/rtf",
+    odt: "application/vnd.oasis.opendocument.text",
+    ods: "application/vnd.oasis.opendocument.spreadsheet",
+    odp: "application/vnd.oasis.opendocument.presentation",
+    zip: "application/zip",
+    rar: "application/vnd.rar",
+    "7z": "application/x-7z-compressed",
+    tar: "application/x-tar",
+    gz: "application/gzip",
+    apk: "application/vnd.android.package-archive",
+    epub: "application/epub+zip",
+  };
+
+  function inferMimeFromName(fileName: string, rawMime: string): string {
+    const cleanRaw = String(rawMime || "").split(";")[0].trim().toLowerCase();
+    const ext = fileName.includes(".") ? fileName.split(".").pop()?.toLowerCase() || "" : "";
+    const mapped = ext ? EXT_MIME_MAP[ext] : "";
+    if (!cleanRaw || cleanRaw === "application/octet-stream" || cleanRaw === "binary/octet-stream") {
+      return mapped || "application/octet-stream";
+    }
+    return cleanRaw;
+  }
+
+  function isActiveScriptMime(mime: string): boolean {
+    const base = mime.split(";")[0].trim().toLowerCase();
+    return (
+      base === "text/html" ||
+      base === "application/xhtml+xml" ||
+      base === "image/svg+xml" ||
+      base === "application/javascript" ||
+      base === "text/javascript" ||
+      base === "application/x-javascript" ||
+      base === "text/xml" ||
+      base === "application/xml"
+    );
+  }
+
+  function saveUploadedFileRecord(
+    ioInst: any,
+    buf: Buffer,
+    name: string,
+    mime: string,
+    senderId: string,
+    chatId: string
+  ) {
+    const fileId = `f_${Date.now().toString(36)}_${crypto.randomBytes(6).toString("hex")}`;
+    ensureDir(UPLOADS_DIR);
+    fs.writeFileSync(path.join(UPLOADS_DIR, fileId), buf);
+    try {
+      if (ensureDir(MIRROR_UPLOADS_DIR)) {
+        fs.writeFileSync(path.join(MIRROR_UPLOADS_DIR, fileId), buf);
+      }
+    } catch {
+      // best-effort mirror
+    }
+    const meta = {
+      fileId,
+      name,
+      mime,
+      size: buf.length,
+      senderId,
+      chatId,
+      createdAt: Date.now(),
+    };
+    applyPut(ioInst, ["komo_files", fileId], meta);
+    const url = `/api/files/${encodeURIComponent(fileId)}`;
+    return {
+      ok: true,
+      fileId,
+      url,
+      previewUrl: `${url}?inline=1`,
+      name,
+      mime,
+      size: buf.length,
+    };
+  }
+
+  const MAX_DOC_BYTES = 25 * 1024 * 1024;
+
+  // Fast raw binary upload (zero base64 overhead, accepts every file type up to 25MB)
+  app.post(
+    "/api/files/raw",
+    express.raw({ type: () => true, limit: "25mb" }),
+    (req, res) => {
+      try {
+        const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        if (!buf.length || buf.length > MAX_DOC_BYTES) {
+          return res.status(400).json({ ok: false, error: "File must be between 1B and 25MB" });
+        }
+        const rawName = String(req.query.name || req.headers["x-file-name"] || "document");
+        let decodedName = rawName;
+        try {
+          decodedName = decodeURIComponent(rawName);
+        } catch {
+          // keep raw
+        }
+        const name = decodedName.trim().slice(0, 180) || "document";
+        const mime = inferMimeFromName(name, String(req.query.mime || req.headers["x-file-mime"] || req.headers["content-type"] || ""));
+        const senderId = String(req.query.senderId || req.headers["x-sender-id"] || "").trim().slice(0, 64);
+        const chatId = String(req.query.chatId || req.headers["x-chat-id"] || "").trim().slice(0, 96);
+        return res.json(saveUploadedFileRecord(io, buf, name, mime, senderId, chatId));
+      } catch (err: any) {
+        return res.status(500).json({ ok: false, error: err?.message || "Upload failed" });
+      }
+    }
+  );
+
+  // Legacy base64 JSON upload (kept compatible, raised to 25MB)
   app.post("/api/files", (req, res) => {
     try {
-      const name = String(req.body?.name || "document").trim().slice(0, 160) || "document";
-      const mime = String(req.body?.mime || "application/octet-stream").trim().slice(0, 120);
+      const name = String(req.body?.name || "document").trim().slice(0, 180) || "document";
+      const mime = inferMimeFromName(name, String(req.body?.mime || "application/octet-stream"));
       const senderId = String(req.body?.senderId || "").trim().slice(0, 64);
       const chatId = String(req.body?.chatId || "").trim().slice(0, 96);
       const rawB64 = String(req.body?.dataBase64 || "");
@@ -1290,40 +1568,10 @@ async function startServer() {
       }
       const cleanB64 = rawB64.includes(",") ? rawB64.split(",").pop() || "" : rawB64;
       const buf = Buffer.from(cleanB64, "base64");
-      if (!buf.length || buf.length > 6 * 1024 * 1024) {
-        return res.status(400).json({ ok: false, error: "File must be between 1B and 6MB" });
+      if (!buf.length || buf.length > MAX_DOC_BYTES) {
+        return res.status(400).json({ ok: false, error: "File must be between 1B and 25MB" });
       }
-
-      const fileId = `f_${Date.now().toString(36)}_${crypto.randomBytes(6).toString("hex")}`;
-      ensureDir(UPLOADS_DIR);
-      fs.writeFileSync(path.join(UPLOADS_DIR, fileId), buf);
-      try {
-        if (ensureDir(MIRROR_UPLOADS_DIR)) {
-          fs.writeFileSync(path.join(MIRROR_UPLOADS_DIR, fileId), buf);
-        }
-      } catch {
-        // best-effort mirror
-      }
-
-      const meta = {
-        fileId,
-        name,
-        mime,
-        size: buf.length,
-        senderId,
-        chatId,
-        createdAt: Date.now(),
-      };
-      applyPut(io, ["komo_files", fileId], meta);
-
-      return res.json({
-        ok: true,
-        fileId,
-        url: `/api/files/${encodeURIComponent(fileId)}`,
-        name,
-        mime,
-        size: buf.length,
-      });
+      return res.json(saveUploadedFileRecord(io, buf, name, mime, senderId, chatId));
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Upload failed" });
     }
@@ -1351,12 +1599,21 @@ async function startServer() {
 
     const meta = store.get(`komo_files|${fileId}`);
     const fileName = String(meta?.name || fileId).replace(/["\r\n]/g, "_");
-    const mime = String(meta?.mime || "application/octet-stream");
+    const inferredMime = inferMimeFromName(fileName, String(meta?.mime || "application/octet-stream"));
     const inline = req.query.inline === "1";
 
-    res.setHeader("Content-Type", mime);
+    // Prevent stored XSS if an uploaded HTML/SVG/JS/XML file is opened inline
+    const responseMime = inline && isActiveScriptMime(inferredMime)
+      ? "text/plain; charset=utf-8"
+      : inferredMime;
+
+    res.setHeader("Content-Type", responseMime);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Accept-Ranges", "bytes");
-    res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; filename="${fileName}"`);
+    res.setHeader(
+      "Content-Disposition",
+      `${inline ? "inline" : "attachment"}; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
+    );
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     return res.sendFile(targetPath);
   });
@@ -1653,6 +1910,11 @@ async function startServer() {
         const linkDoc = store.get(`komo_admin_links|${sid}`);
         const statusDoc = store.get(`${ns}_status|${sid}`);
         const lastSeenTs = statusDoc ? Number(unwrapDoc(statusDoc) || 0) : 0;
+        const devDoc = store.get(`${ns}_user_device|${sid}`);
+        const devRaw = devDoc ? unwrapDoc(devDoc) : null;
+        const lastDevice = String(
+          doc.lastDevice || (devRaw && typeof devRaw === "object" ? devRaw.device : devRaw) || ""
+        ).toLowerCase();
 
         return {
           ...unwrapDoc(doc),
@@ -1668,6 +1930,7 @@ async function startServer() {
           isPrivate: Boolean(doc.isPrivate),
           isOfficialSystemAccount: Boolean(doc.isOfficialSystemAccount),
           lastSeenTs,
+          lastDevice: lastDevice === "phone" || lastDevice === "tablet" || lastDevice === "pc" ? lastDevice : "",
         };
       });
       users.sort((a, b) => Number(b.createdAt || b._updatedAt || 0) - Number(a.createdAt || a._updatedAt || 0));
@@ -2625,9 +2888,10 @@ async function startServer() {
         }
       }
 
-      // Gather contact profiles + latest presence
+      // Gather contact profiles + latest presence + device type
       const contacts: Record<string, any> = {};
       const presence: Record<string, number> = {};
+      const devices: Record<string, string> = {};
       for (const sid of contactIdSet) {
         if (deletedSet.has(sid)) continue;
         const cReg = store.get(`${ns}_registry|${sid}`);
@@ -2641,6 +2905,13 @@ async function startServer() {
             }
           }
         }
+        const devDoc = store.get(`${ns}_user_device|${sid}`);
+        const devRaw = devDoc ? unwrapDoc(devDoc) : null;
+        const normDev = (v: any) => {
+          const s = String(v || "").toLowerCase();
+          return s === "phone" || s === "tablet" || s === "pc" ? s : "";
+        };
+        const recDev = normDev(devRaw && typeof devRaw === "object" ? devRaw.device : devRaw);
         if (cDoc) {
           const raw = unwrapDoc(cDoc);
           const dpRec = store.get(`${ns}_dp_store|${sid}`);
@@ -2652,6 +2923,8 @@ async function startServer() {
             : (typeof raw.dp === "string" && raw.dp.length > 32 && !raw.dp.startsWith("data:image/svg+xml"))
               ? raw.dp
               : (dpRec && !dpRec.cleared && typeof dpRec.dp === "string" ? dpRec.dp : (raw.dp || ""));
+          const resolvedDev = recDev || normDev(raw.lastDevice);
+          if (resolvedDev) devices[sid] = resolvedDev;
           contacts[sid] = {
             username: raw.username || "komo_" + sid,
             userKey: cKey || raw.userKey || raw.username,
@@ -2665,7 +2938,10 @@ async function startServer() {
             verifiedBlueTick: !!raw.verifiedBlueTick,
             enterpriseName: raw.enterpriseName || "",
             enterpriseCategory: raw.enterpriseCategory || "",
+            lastDevice: resolvedDev,
           };
+        } else if (recDev) {
+          devices[sid] = recDev;
         }
         const stDoc = store.get(`${ns}_status|${sid}`);
         if (stDoc) presence[sid] = Number(unwrapDoc(stDoc) || 0);
@@ -2733,6 +3009,7 @@ async function startServer() {
         pendingRequests,
         sentRequests,
         presence,
+        devices,
         lastMsgs,
         serverTs: Date.now(),
       });
