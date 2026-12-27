@@ -7,6 +7,7 @@ import {
   Check,
   Compass,
   Disc3,
+  Download,
   Heart,
   Home,
   Library,
@@ -17,11 +18,14 @@ import {
   Search,
   SkipForward,
   SlidersHorizontal,
+  Smartphone,
+  Square,
   X,
 } from 'lucide-react';
 import GlassFolder, { type ArtPreset } from '../components/ui/glass-folder-cards';
 import { AmbientCanvas } from './AmbientCanvas';
 import { DEFAULT_PALETTE, extractDominantPalette } from './colorExtract';
+import { IphoneIslandPreview } from './IphoneIslandPreview';
 import { LiquidGlass, LiquidGlassButton, LiquidGlassDefs } from './liquidGlass';
 import {
   deduplicateTracks,
@@ -213,6 +217,14 @@ export const MusicWorldApp: React.FC = () => {
   const [recent, setRecent] = useState<Track[]>(() => deduplicateTracks(safeLoad<Track[]>(RECENT_KEY, [])));
   const [playlists, setPlaylists] = useState<Playlist[]>(() => safeLoad<Playlist[]>(PLAYLISTS_KEY, []));
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(() => new Set());
+  const [bulkDownload, setBulkDownload] = useState<{
+    playlistKey: string;
+    done: number;
+    total: number;
+    failed: number;
+  } | null>(null);
+  const bulkCancelRef = useRef(false);
+  const [iphonePreviewOpen, setIphonePreviewOpen] = useState(false);
 
   // Dominant live palette & Lyrics
   const [palette, setPalette] = useState<DominantPalette>(DEFAULT_PALETTE);
@@ -825,32 +837,81 @@ export const MusicWorldApp: React.FC = () => {
     window.showToast?.(exists ? 'Removed from Liked Songs' : 'Saved to Liked Songs', 'success');
   };
 
-  const downloadTrack = async (track: Track) => {
-    if (downloadingIds.has(track.id)) return;
+  const triggerBrowserDownload = (blob: Blob, track: Track) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const clean = (s: string) => s.replace(/[<>:"/\\|?*]+/g, ' ').trim();
+    a.href = url;
+    a.download = `${clean(track.artist) ? clean(track.artist) + ' - ' : ''}${clean(track.title)}.m4a`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  const downloadTrack = async (track: Track, silent = false): Promise<boolean> => {
+    if (downloadingIds.has(track.id)) return false;
     setDownloadingIds((prev) => new Set(prev).add(track.id));
-    window.showToast?.(`Downloading "${track.title}"...`, 'info');
+    if (!silent) window.showToast?.(`Downloading "${track.title}"...`, 'info');
     try {
       const res = await fetch(`/api/music/download?id=${encodeURIComponent(track.id)}&quality=${encodeURIComponent(quality)}`);
       if (!res.ok) throw new Error('download failed');
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const clean = (s: string) => s.replace(/[<>:"/\\|?*]+/g, ' ').trim();
-      a.href = url;
-      a.download = `${clean(track.artist) ? clean(track.artist) + ' - ' : ''}${clean(track.title)}.m4a`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 8000);
-      window.showToast?.(`Downloaded "${track.title}"`, 'success');
+      triggerBrowserDownload(blob, track);
+      if (!silent) window.showToast?.(`Downloaded "${track.title}"`, 'success');
+      return true;
     } catch {
-      window.showToast?.('Download failed — try again', 'error');
+      if (!silent) window.showToast?.('Download failed — try again', 'error');
+      return false;
     } finally {
       setDownloadingIds((prev) => {
         const next = new Set(prev);
         next.delete(track.id);
         return next;
       });
+    }
+  };
+
+  const cancelBulkDownload = () => {
+    bulkCancelRef.current = true;
+  };
+
+  const downloadPlaylistAll = async (tracks: Track[], playlistKey: string, label: string) => {
+    if (!tracks.length) {
+      window.showToast?.('No songs to download', 'info');
+      return;
+    }
+    if (bulkDownload) {
+      window.showToast?.('Another playlist download is in progress', 'info');
+      return;
+    }
+    bulkCancelRef.current = false;
+    setBulkDownload({ playlistKey, done: 0, total: tracks.length, failed: 0 });
+    window.showToast?.(`Downloading ${tracks.length} songs from "${label}"...`, 'info');
+
+    let done = 0;
+    let failed = 0;
+    for (const track of tracks) {
+      if (bulkCancelRef.current) break;
+      const ok = await downloadTrack(track, true);
+      if (ok) done += 1;
+      else failed += 1;
+      setBulkDownload({ playlistKey, done: done + failed, total: tracks.length, failed });
+      // Gentle pause between browser downloads so Chrome doesn't throttle bulk saves
+      if (!bulkCancelRef.current && done + failed < tracks.length) {
+        await new Promise((r) => window.setTimeout(r, 420));
+      }
+    }
+
+    const cancelled = bulkCancelRef.current;
+    bulkCancelRef.current = false;
+    setBulkDownload(null);
+    if (cancelled) {
+      window.showToast?.(`Stopped (${done} downloaded)`, 'info');
+    } else if (failed === 0) {
+      window.showToast?.(`All ${done} songs downloaded!`, 'success');
+    } else {
+      window.showToast?.(`${done} downloaded, ${failed} failed`, done > 0 ? 'info' : 'error');
     }
   };
 
@@ -1143,7 +1204,7 @@ export const MusicWorldApp: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 14 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-[95] flex flex-col text-white overflow-hidden bg-black"
+            className="fixed inset-0 z-[95] flex flex-col text-white overflow-hidden bg-black overscroll-none"
           >
             {/* Pure Matte AMOLED Black Canvas */}
             <AmbientCanvas palette={palette} isPlaying={isPlaying} dimOpacity={ambientDim} />
@@ -1167,12 +1228,12 @@ export const MusicWorldApp: React.FC = () => {
                 <LiquidGlassButton
                   size="icon"
                   appearance="dark"
-                  active={showDimControl}
-                  title="Soften backdrop"
-                  aria-label="Adjust ambient softness"
-                  onClick={() => setShowDimControl((v) => !v)}
+                  active={iphonePreviewOpen}
+                  title="iPhone Dynamic Island preview"
+                  aria-label="Open iPhone Dynamic Island preview"
+                  onClick={() => setIphonePreviewOpen(true)}
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
+                  <Smartphone className="w-4 h-4 text-white/90" />
                 </LiquidGlassButton>
                 <LiquidGlassButton
                   size="icon"
@@ -1784,21 +1845,48 @@ export const MusicWorldApp: React.FC = () => {
 
                     {activePlaylistId === '__liked__' ? (
                       <>
-                        <div className="flex items-center justify-between gap-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div>
                             <h2 className="text-3xl font-bold tracking-tight text-white">Liked Songs</h2>
                             <p className="text-xs text-white/55 mt-1">{liked.length} saved tracks</p>
                           </div>
-                          <LiquidGlassButton
-                            size="pill"
-                            appearance="dark"
-                            active
-                            onClick={() => liked.length && playTrackNow(liked[0], liked, 0)}
-                          >
-                            <Play className="w-4 h-4 fill-slate-950 text-slate-950" />
-                            <span>Play All</span>
-                          </LiquidGlassButton>
+                          <div className="flex items-center flex-wrap gap-2">
+                            <LiquidGlassButton
+                              size="pill"
+                              appearance="dark"
+                              active
+                              onClick={() => liked.length && playTrackNow(liked[0], liked, 0)}
+                            >
+                              <Play className="w-4 h-4 fill-black text-black" />
+                              <span>Play All</span>
+                            </LiquidGlassButton>
+                            {bulkDownload?.playlistKey === '__liked__' ? (
+                              <LiquidGlassButton size="pill" appearance="dark" onClick={cancelBulkDownload}>
+                                <Square className="w-3.5 h-3.5 fill-red-400 text-red-400" />
+                                <span className="tabular-nums">
+                                  {bulkDownload.done}/{bulkDownload.total} · Stop
+                                </span>
+                              </LiquidGlassButton>
+                            ) : (
+                              <LiquidGlassButton
+                                size="pill"
+                                appearance="dark"
+                                onClick={() => downloadPlaylistAll(liked, '__liked__', 'Liked Songs')}
+                              >
+                                <Download className="w-4 h-4 text-white/85" />
+                                <span>Download All</span>
+                              </LiquidGlassButton>
+                            )}
+                          </div>
                         </div>
+                        {bulkDownload?.playlistKey === '__liked__' && (
+                          <div className="w-full h-1.5 rounded-full bg-[#1a1a1a] overflow-hidden">
+                            <div
+                              className="h-full bg-white transition-all duration-300"
+                              style={{ width: `${Math.round((bulkDownload.done / Math.max(1, bulkDownload.total)) * 100)}%` }}
+                            />
+                          </div>
+                        )}
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                           {liked.map((t, i) => (
                             <TrackRow
@@ -1836,16 +1924,33 @@ export const MusicWorldApp: React.FC = () => {
                               <p className="text-xs text-white/55 mt-1">{activePlaylist.tracks.length} tracks</p>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center flex-wrap gap-2">
                             <LiquidGlassButton
                               size="pill"
                               appearance="dark"
                               active
                               onClick={() => activePlaylist.tracks.length && playTrackNow(activePlaylist.tracks[0], activePlaylist.tracks, 0)}
                             >
-                              <Play className="w-4 h-4 fill-slate-950 text-slate-950" />
+                              <Play className="w-4 h-4 fill-black text-black" />
                               <span>Play</span>
                             </LiquidGlassButton>
+                            {bulkDownload?.playlistKey === activePlaylist.id ? (
+                              <LiquidGlassButton size="pill" appearance="dark" onClick={cancelBulkDownload}>
+                                <Square className="w-3.5 h-3.5 fill-red-400 text-red-400" />
+                                <span className="tabular-nums">
+                                  {bulkDownload.done}/{bulkDownload.total} · Stop
+                                </span>
+                              </LiquidGlassButton>
+                            ) : (
+                              <LiquidGlassButton
+                                size="pill"
+                                appearance="dark"
+                                onClick={() => downloadPlaylistAll(activePlaylist.tracks, activePlaylist.id, activePlaylist.name)}
+                              >
+                                <Download className="w-4 h-4 text-white/85" />
+                                <span>Download All</span>
+                              </LiquidGlassButton>
+                            )}
                             <LiquidGlassButton size="pill" appearance="dark" onClick={() => openRenamePlaylist(activePlaylist)}>
                               Rename
                             </LiquidGlassButton>
@@ -1854,6 +1959,14 @@ export const MusicWorldApp: React.FC = () => {
                             </LiquidGlassButton>
                           </div>
                         </div>
+                        {bulkDownload?.playlistKey === activePlaylist.id && (
+                          <div className="w-full h-1.5 rounded-full bg-[#1a1a1a] overflow-hidden">
+                            <div
+                              className="h-full bg-white transition-all duration-300"
+                              style={{ width: `${Math.round((bulkDownload.done / Math.max(1, bulkDownload.total)) * 100)}%` }}
+                            />
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                           {activePlaylist.tracks.map((t, i) => (
@@ -2047,7 +2160,7 @@ export const MusicWorldApp: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setAddModalTrack(null)}
-            className="fixed inset-0 z-[1075] bg-slate-900/25 flex items-end sm:items-center justify-center p-0 sm:p-5"
+            className="fixed inset-0 z-[1075] bg-black/85 flex items-end sm:items-center justify-center p-0 sm:p-5"
           >
             <motion.div
               initial={{ y: 40, opacity: 0 }}
@@ -2120,7 +2233,7 @@ export const MusicWorldApp: React.FC = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setCreateModalOpen(false)}
-            className="fixed inset-0 z-[1085] bg-black/55 flex items-center justify-center p-5"
+            className="fixed inset-0 z-[1085] bg-black/85 flex items-center justify-center p-5"
           >
             <motion.div
               initial={{ scale: 0.94, opacity: 0 }}
@@ -2178,6 +2291,17 @@ export const MusicWorldApp: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Interactive iPhone Dynamic Island Frame Preview (uses src/components/iphone.ts) */}
+      <IphoneIslandPreview
+        open={iphonePreviewOpen}
+        track={currentTrack}
+        isPlaying={isPlaying}
+        onClose={() => setIphonePreviewOpen(false)}
+        onTogglePlay={togglePlay}
+        onNext={playNext}
+        onPrev={playPrev}
+      />
     </>
   );
 };
