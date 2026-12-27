@@ -7711,14 +7711,29 @@
             });
         }
 
-        // Fullscreen Mode helpers
+        // Fullscreen Mode helpers (Always Fullscreen by default!)
+        window._komoUserExitedFullscreen = false;
+        function enterKomoFullscreenIfNeeded() {
+            if (window._komoUserExitedFullscreen) return;
+            try {
+                // Skip if already fullscreen or running as an installed fullscreen PWA
+                if (document.fullscreenElement || document.webkitFullscreenElement) return;
+                if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return;
+                const el = document.documentElement;
+                if (el && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+                else if (el && el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } catch (_) {}
+        }
+
         function toggleKomoFullscreen() {
             try {
                 if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                    window._komoUserExitedFullscreen = false;
                     const el = document.documentElement;
-                    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
                     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
                 } else {
+                    window._komoUserExitedFullscreen = true;
                     if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
                     else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
                 }
@@ -7733,10 +7748,25 @@
             const desc = document.getElementById('setting-fullscreen-desc');
             if (btn) btn.innerText = isFull ? 'Exit' : 'Fullscreen';
             if (icon) icon.setAttribute('icon', isFull ? 'lucide:minimize' : 'lucide:maximize');
-            if (desc) desc.innerText = isFull ? 'Full screen active · tap to exit' : 'Edge-to-edge view · Zero browser bars or borders';
+            if (desc) desc.innerText = isFull ? 'Full screen active · tap to exit' : 'Always fullscreen · Tap anywhere to expand';
         }
         document.addEventListener('fullscreenchange', syncFullscreenUI);
         document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+        // Attempt immediately on launch + guarantee fullscreen on first tap (browser user-gesture rule)
+        if (!window._komoAutoFsBound) {
+            window._komoAutoFsBound = true;
+            setTimeout(() => enterKomoFullscreenIfNeeded(), 120);
+            const _autoFsHandler = () => {
+                if (!window._komoUserExitedFullscreen && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                    enterKomoFullscreenIfNeeded();
+                }
+            };
+            document.addEventListener('pointerdown', _autoFsHandler, { passive: true, capture: true });
+            document.addEventListener('touchend', _autoFsHandler, { passive: true, capture: true });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') enterKomoFullscreenIfNeeded();
+            });
+        }
 
         // PWA Installation helpers (Chrome, Android, iOS Safari)
         let _komoInstallPrompt = null;
@@ -14416,15 +14446,35 @@
         }
 
         function startRingtonePlayback() {
+            stopRingtonePlayback();
             const playRing = () => {
-                // Synthesize standard modulating ringer frequency overlay
-                playTone(400, 450, 0.65, 'sine', 0.1);
-                setTimeout(() => {
-                    playTone(400, 450, 0.65, 'sine', 0.1);
-                }, 850);
+                try {
+                    const ctx = getAudioContext();
+                    if (ctx && ctx.state === 'suspended') {
+                        ctx.resume().catch(() => {});
+                    }
+                    // Classic dual-tone smartphone ring cadence (crisp, unmistakable)
+                    playTone(440, 480, 0.52, 'sine', 0.2);
+                    setTimeout(() => playTone(523.25, 659.25, 0.32, 'triangle', 0.14), 50);
+                    setTimeout(() => {
+                        playTone(440, 480, 0.52, 'sine', 0.2);
+                        setTimeout(() => playTone(523.25, 659.25, 0.32, 'triangle', 0.14), 50);
+                    }, 720);
+                } catch (_) {}
             };
             playRing();
-            callRingerTimeout = setInterval(playRing, 3000);
+            callRingerTimeout = setInterval(playRing, 2800);
+        }
+
+        // Standard engaged / "on another call" busy tone (3 short beeps)
+        function playBusyTone() {
+            try {
+                const ctx = getAudioContext();
+                if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+                [0, 360, 720].forEach((delay) => {
+                    setTimeout(() => playTone(480, 620, 0.22, 'sine', 0.16), delay);
+                });
+            } catch (_) {}
         }
 
         // Stops playing active telephone ringing sound loops
@@ -14515,10 +14565,54 @@
         }
         ensureFreshRtcConfig(true);
 
-        // ===== Global Call Audio Guard (Stops Music Immediately & Blocks Auto-Resume) =====
+        // ===== Global Call Audio Guard + Server Busy State Sync (Voice + Video + Conference) =====
         window.__KOMO_CALL_ACTIVE__ = false;
+        function reportMyCallBusyState(isActive) {
+            try {
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (!s || !currentUser || !currentUser.shortId) return;
+                const isMeet = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
+                const isVid = Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
+                const mode = isMeet ? 'conference' : isVid ? 'video' : 'audio';
+                const cid = isMeet
+                    ? (typeof meetActiveRoomId !== 'undefined' ? meetActiveRoomId : 'meet')
+                    : isVid
+                        ? _vidActiveCallId
+                        : (typeof activeCallId !== 'undefined' && activeCallId ? activeCallId : 'voice');
+                s.emit('call:state', {
+                    shortId: currentUser.shortId,
+                    active: !!isActive,
+                    mode,
+                    callId: cid || '',
+                });
+            } catch (_) {}
+        }
+
+        function handleRemoteCallBusy(callId, mode) {
+            const label = mode === 'conference'
+                ? 'On a conference call'
+                : mode === 'video'
+                    ? 'On another video call'
+                    : 'On another call';
+            try { playBusyTone(); } catch (_) {}
+            try { stopRingtonePlayback(); } catch (_) {}
+            if (typeof activeCallId !== 'undefined' && activeCallId && (!callId || activeCallId === callId)) {
+                const sub = document.getElementById('call-subtitle');
+                if (sub) sub.innerText = label;
+                if (typeof showToast === 'function') showToast('Busy', `Contact is ${label.toLowerCase()}.`);
+                setTimeout(() => endCall(true), 2200);
+            }
+            if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && (!callId || _vidActiveCallId === callId)) {
+                const vsub = document.getElementById('vid-status-text');
+                if (vsub) vsub.innerText = label;
+                if (typeof showToast === 'function') showToast('Busy', `Contact is ${label.toLowerCase()}.`);
+                setTimeout(() => endVideoCall(true), 2200);
+            }
+        }
+
         function komoSetCallActiveState(isActive) {
             window.__KOMO_CALL_ACTIVE__ = !!isActive;
+            reportMyCallBusyState(!!isActive);
             if (isActive) {
                 try { if (typeof window.komoPauseMusicForCall === 'function') window.komoPauseMusicForCall(); } catch (_) {}
                 try { if (typeof window.kmPauseForExternal === 'function') window.kmPauseForExternal(); } catch (_) {}
@@ -15634,7 +15728,21 @@
             }
 
             if (!data.offer) return;
-            if (activeCallId || _vidActiveCallId) return;
+            const localOnConference = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
+            if (activeCallId || _vidActiveCallId || localOnConference) {
+                // Tell the caller immediately that we are already on another call!
+                try {
+                    const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                    if (s && data.fromId) {
+                        s.emit('call:busy-reply', {
+                            toId: data.fromId,
+                            callId,
+                            mode: localOnConference ? 'conference' : (_vidActiveCallId ? 'video' : 'audio')
+                        });
+                    }
+                } catch (_) {}
+                return;
+            }
 
             seenCallIds.add(callId);
             komoSetCallActiveState(true);
@@ -15687,10 +15795,14 @@
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
                 if (s) {
                     s.emit('user:register', { shortId: currentUser.shortId });
+                    if (window.__KOMO_CALL_ACTIVE__) reportMyCallBusyState(true);
                     if (!window._komoDirectCallBound) {
                         window._komoDirectCallBound = true;
                         s.on('call:incoming', (pkt) => {
                             if (pkt && pkt.callId) processIncomingCallPayload(pkt.callId, pkt, true);
+                        });
+                        s.on('call:busy', (pkt) => {
+                            if (pkt) handleRemoteCallBusy(pkt.callId || '', pkt.mode || 'audio');
                         });
                         s.on('call:cancelled', (pkt) => {
                             if (!pkt || !pkt.callId) return;
@@ -15904,7 +16016,9 @@
                 // 1. Instant direct Socket.IO relay (zero DP bloat, zero clock-skew drops, equal priority!)
                 try {
                     const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                    if (s) s.emit('call:invite', invitePayload);
+                    if (s) s.emit('call:invite', invitePayload, (res) => {
+                        if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
+                    });
                 } catch (_) {}
                 // 2. Persisted inbox backup (catches background/reconnecting users)
                 await gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
@@ -18819,6 +18933,7 @@
             bindMeetSocketEvents();
 
             meetJoined = true;
+            if (typeof reportMyCallBusyState === 'function') reportMyCallBusyState(true);
             _isMeetMinimized = false;
             meetMuted = false;
             meetOnHold = false;
@@ -20248,7 +20363,9 @@
             };
             try {
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                if (s) s.emit('call:invite', vidInvitePayload);
+                if (s) s.emit('call:invite', vidInvitePayload, (res) => {
+                    if (res && res.busy) handleRemoteCallBusy(_vidActiveCallId, res.mode || 'audio');
+                });
             } catch (_) {}
             await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put(vidInvitePayload);
 

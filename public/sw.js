@@ -1,5 +1,65 @@
-// Kōmō Service Worker — instant Apple Emoji pack caching + background call/message notifications
+// Kōmō Service Worker — instant Apple Emoji pack caching + WhatsApp-style stacked notifications & call alerts
 const EMOJI_CACHE = 'komo-apple-emojis-v1';
+const _msgStacks = new Map();
+const MAX_STACK_LINES = 6;
+
+async function showStackedMessageNotification(opts) {
+  const contactId = String(opts.contactId || 'chat');
+  const tag = 'komo-msg-' + contactId;
+  const senderName = String(opts.title || opts.senderName || 'New Message').trim();
+  const nextLine = String(opts.body || 'New message').trim();
+  const icon = opts.icon || '/pwa-192x192.png';
+
+  let entry = _msgStacks.get(tag);
+  if (!entry) {
+    // Recover existing stacked lines if the Service Worker woke up fresh from sleep
+    try {
+      const existing = await self.registration.getNotifications({ tag });
+      if (existing && existing.length > 0) {
+        const prevData = existing[0].data || {};
+        if (Array.isArray(prevData.messages) && prevData.messages.length > 0) {
+          entry = {
+            count: Number(prevData.totalCount || prevData.messages.length),
+            messages: prevData.messages.slice(-MAX_STACK_LINES),
+          };
+        } else if (existing[0].body) {
+          entry = { count: 1, messages: [String(existing[0].body)] };
+        }
+      }
+    } catch (_) {}
+  }
+  if (!entry) entry = { count: 0, messages: [] };
+  entry.count += 1;
+  entry.messages.push(nextLine.length > 90 ? nextLine.slice(0, 90) + '…' : nextLine);
+  if (entry.messages.length > MAX_STACK_LINES) {
+    entry.messages = entry.messages.slice(-MAX_STACK_LINES);
+  }
+  _msgStacks.set(tag, entry);
+
+  const displayTitle = entry.count > 1 ? `${senderName} (${entry.count} messages)` : senderName;
+  const displayBody = entry.messages.join('\n');
+
+  return self.registration.showNotification(displayTitle, {
+    body: displayBody,
+    icon,
+    badge: '/pwa-192x192.png',
+    tag,
+    renotify: true,
+    silent: false,
+    vibrate: [180, 80, 180],
+    timestamp: Date.now(),
+    data: {
+      ...(opts.data || {}),
+      kind: 'message',
+      contactId,
+      senderName,
+      totalCount: entry.count,
+      messages: entry.messages,
+      url: opts.url || (contactId && contactId !== 'chat' ? `/?openChat=${encodeURIComponent(contactId)}&senderName=${encodeURIComponent(senderName)}` : '/'),
+    },
+    actions: [{ action: 'open', title: 'Reply' }],
+  });
+}
 
 self.addEventListener('install', (event) => {
   // Safe background install — do not violently interrupt in-progress calls.
@@ -53,12 +113,14 @@ self.addEventListener('message', (event) => {
       renotify: true,
       requireInteraction: true,
       silent: false,
-      vibrate: [500, 220, 500, 220, 500, 220, 500],
+      vibrate: [500, 220, 500, 220, 500, 220, 500, 220, 500],
+      timestamp: Date.now(),
       data: {
         kind: isVideo ? 'video_call' : 'call',
         isVideo,
         callId: data.callId || '',
-        fromId: data.fromId || ''
+        fromId: data.fromId || '',
+        url: `/?openCall=${encodeURIComponent(data.callId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
       },
       actions: [
         { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
@@ -102,17 +164,12 @@ self.addEventListener('message', (event) => {
     );
   } else if (data.type === 'SHOW_MSG_NOTIFICATION') {
     event.waitUntil(
-      self.registration.showNotification(data.title || 'New Message', {
+      showStackedMessageNotification({
+        title: data.title || 'New Message',
         body: data.body || '',
         icon: data.icon || '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
-        tag: 'komo-msg-' + (data.contactId || 'chat'),
-        renotify: true,
-        data: {
-          kind: 'msg',
-          contactId: data.contactId || '',
-          senderName: data.title || ''
-        }
+        contactId: data.contactId || 'chat',
+        senderName: data.title || 'New Message',
       })
     );
   }
@@ -123,6 +180,9 @@ self.addEventListener('notificationclick', (event) => {
   const action = event.action || 'open';
   if (action !== 'return') {
     event.notification.close();
+  }
+  if (event.notification && event.notification.tag && event.notification.tag.startsWith('komo-msg-')) {
+    _msgStacks.delete(event.notification.tag);
   }
 
   const isCallKind =
@@ -188,32 +248,45 @@ self.addEventListener('push', (event) => {
     ? 'komo-call-' + (payload.callId || payload.roomId || 'active')
     : 'komo-msg-' + (payload.fromId || payload.contactId || 'chat');
 
+  if (!isCall) {
+    event.waitUntil(
+      showStackedMessageNotification({
+        title,
+        body: payload.body || 'New message',
+        icon: payload.icon || '/pwa-192x192.png',
+        contactId: payload.fromId || payload.contactId || 'chat',
+        senderName: payload.fromName || title,
+        url: payload.url || '',
+        data: payload,
+      })
+    );
+    return;
+  }
+
   event.waitUntil(
     self.registration.showNotification(title, {
-      body: payload.body || (isVideo ? 'Incoming video call...' : (isCall ? 'Incoming voice call...' : 'New message')),
+      body: payload.body || (isVideo ? 'Incoming video call...' : 'Incoming voice call...'),
       icon: payload.icon || '/pwa-192x192.png',
       badge: '/pwa-192x192.png',
-      requireInteraction: isCall,
+      requireInteraction: true,
       renotify: true,
       silent: false,
-      vibrate: isCall ? [500, 220, 500, 220, 500, 220, 500] : [180, 80, 180],
+      vibrate: [500, 220, 500, 220, 500, 220, 500, 220, 500],
       tag,
       timestamp: Date.now(),
       data: {
         ...payload,
-        kind: isVideo ? 'video_call' : isGroupCall ? 'group_call' : isCall ? 'call' : 'message',
+        kind: isVideo ? 'video_call' : isGroupCall ? 'group_call' : 'call',
         isVideo,
         isGroupCall,
         contactId: payload.fromId || payload.contactId || '',
         senderName: payload.fromName || payload.title || '',
-        url: payload.url || (isCall ? `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}` : (payload.fromId ? `/?openChat=${encodeURIComponent(payload.fromId)}` : '/'))
+        url: payload.url || `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
       },
-      actions: isCall
-        ? [
-            { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
-            { action: 'decline', title: 'Decline' }
-          ]
-        : [{ action: 'open', title: 'Reply' }]
+      actions: [
+        { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
+        { action: 'decline', title: 'Decline' }
+      ]
     })
   );
 });

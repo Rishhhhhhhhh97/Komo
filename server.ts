@@ -1645,6 +1645,7 @@ async function startServer() {
     }
   }
   const userIdToSockets = new Map<string, Set<string>>();
+  const activeCallUsers = new Map<string, { callId: string; mode: "audio" | "video" | "conference"; socketId: string; ts: number }>();
   const socketToUserId = new Map<string, string>();
 
   function emitToUser(shortId: string, event: string, payload: any) {
@@ -1780,6 +1781,28 @@ async function startServer() {
       const isVideoCall = payload?.callType === "video";
       const callerId = String(payload?.fromId || "").trim().slice(0, 64);
       const callerName = String(payload?.fromName || "Contact").trim().slice(0, 48);
+      // ===== "On Another Call" / Busy Detection (Voice + Video + Conference) =====
+      const calleeBusy = activeCallUsers.get(toId);
+      const isFreshBusy = calleeBusy && Date.now() - calleeBusy.ts < 4 * 60 * 60 * 1000 && calleeBusy.callId !== callId;
+      if (isFreshBusy && calleeBusy) {
+        if (callerId) {
+          emitToUser(callerId, "call:busy", {
+            callId,
+            toId,
+            mode: calleeBusy.mode,
+            ts: Date.now(),
+          });
+        }
+        socket.emit("call:busy", {
+          callId,
+          toId,
+          mode: calleeBusy.mode,
+          ts: Date.now(),
+        });
+        if (typeof ack === "function") ack({ ok: true, delivered: 0, busy: true, mode: calleeBusy.mode });
+        return;
+      }
+
       const delivered = emitToUser(toId, "call:incoming", {
         callId,
         callType: isVideoCall ? "video" : "audio",
@@ -1791,7 +1814,7 @@ async function startServer() {
         offer: String(payload.offer),
         ts: Date.now(),
       });
-      // Fire high-priority FCM HTTP v1 wake-up push (async, never blocks Socket.IO signaling!)
+      // Fire high-priority push wake-up (async, never blocks Socket.IO signaling!)
       void sendFcmV1ToUser(toId, {
         kind: isVideoCall ? "video_call" : "call",
         title: isVideoCall ? `${callerName} · Video Call` : `${callerName} · Voice Call`,
@@ -1801,7 +1824,36 @@ async function startServer() {
         fromName: callerName,
         isVideo: isVideoCall,
       }).catch(() => {});
-      if (typeof ack === "function") ack({ ok: true, delivered });
+      if (typeof ack === "function") ack({ ok: true, delivered, busy: false });
+    });
+
+    socket.on("call:state", (payload: { shortId?: string; active?: boolean; mode?: string; callId?: string }) => {
+      const uid = String(payload?.shortId || socketToUserId.get(socket.id) || "").trim().slice(0, 64);
+      if (!uid) return;
+      if (payload?.active) {
+        const mode: "audio" | "video" | "conference" =
+          payload.mode === "video" ? "video" : payload.mode === "conference" ? "conference" : "audio";
+        activeCallUsers.set(uid, {
+          callId: String(payload.callId || "active").slice(0, 128),
+          mode,
+          socketId: socket.id,
+          ts: Date.now(),
+        });
+      } else {
+        const cur = activeCallUsers.get(uid);
+        if (!cur || cur.socketId === socket.id || !payload?.callId || cur.callId === payload.callId) {
+          activeCallUsers.delete(uid);
+        }
+      }
+    });
+
+    socket.on("call:busy-reply", (payload: { toId?: string; callId?: string; mode?: string }) => {
+      const toId = String(payload?.toId || "").trim().slice(0, 64);
+      const callId = String(payload?.callId || "").trim().slice(0, 128);
+      if (!toId || !callId) return;
+      const mode: "audio" | "video" | "conference" =
+        payload?.mode === "video" ? "video" : payload?.mode === "conference" ? "conference" : "audio";
+      emitToUser(toId, "call:busy", { callId, toId: socketToUserId.get(socket.id) || "", mode, ts: Date.now() });
     });
 
     socket.on("call:cancel", (payload: { toId?: string; callId?: string }) => {
@@ -2180,6 +2232,10 @@ async function startServer() {
       const uid = socketToUserId.get(socket.id);
       if (uid) {
         socketToUserId.delete(socket.id);
+        const busy = activeCallUsers.get(uid);
+        if (busy && busy.socketId === socket.id) {
+          activeCallUsers.delete(uid);
+        }
         const set = userIdToSockets.get(uid);
         if (set) {
           set.delete(socket.id);
@@ -4491,7 +4547,17 @@ async function startServer() {
       } catch {
         return res.status(400).end();
       }
-      if (parsed.protocol !== "https:" || !parsed.hostname.toLowerCase().endsWith("saavncdn.com")) {
+      const host = parsed.hostname.toLowerCase();
+      const allowedArtworkHosts = [
+        "saavncdn.com",
+        "jiosaavn.com",
+        "mzstatic.com",
+        "googleusercontent.com",
+        "ytimg.com",
+        "scdn.co",
+        "dzcdn.net",
+      ];
+      if (parsed.protocol !== "https:" || !allowedArtworkHosts.some((d) => host === d || host.endsWith("." + d))) {
         return res.status(403).end();
       }
       const ctrl = new AbortController();
@@ -4500,14 +4566,16 @@ async function startServer() {
       try {
         imgRes = await fetch(parsed.toString(), {
           signal: ctrl.signal,
-          headers: { "User-Agent": "MusicPlayerModule/1.0" },
+          headers: { "User-Agent": "MusicPlayerModule/1.0", Accept: "image/*" },
         });
       } finally {
         clearTimeout(t);
       }
       if (!imgRes.ok) return res.status(502).end();
+      const ctype = (imgRes.headers.get("content-type") || "image/jpeg").toLowerCase();
+      if (!ctype.startsWith("image/")) return res.status(502).end();
       const buf = Buffer.from(await imgRes.arrayBuffer());
-      res.setHeader("Content-Type", imgRes.headers.get("content-type") || "image/jpeg");
+      res.setHeader("Content-Type", ctype);
       res.setHeader("Cache-Control", "public, max-age=604800, immutable");
       res.setHeader("Access-Control-Allow-Origin", "*");
       return res.send(buf);

@@ -120,22 +120,48 @@ function resolveAbsoluteArtworkUrl(src?: string): string {
   const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
   const fallback = origin ? `${origin}/pwa-512x512.png` : '/pwa-512x512.png';
   if (!src) return fallback;
-  const trimmed = String(src).trim();
-  if (!trimmed) return fallback;
-  if (trimmed.startsWith('data:')) return fallback;
-  if (trimmed.startsWith('https://')) return trimmed;
-  if (trimmed.startsWith('http://')) {
-    return typeof window !== 'undefined' && window.location.protocol === 'https:'
-      ? trimmed.replace(/^http:\/\//i, 'https://')
-      : trimmed;
+  let trimmed = String(src).trim();
+  if (!trimmed || trimmed.startsWith('data:')) return fallback;
+  if (trimmed.startsWith('//')) trimmed = `https:${trimmed}`;
+  if (trimmed.startsWith('http://')) trimmed = trimmed.replace(/^http:\/\//i, 'https://');
+
+  // Always upgrade JioSaavn thumbnail resolution to crisp 500x500 cover art
+  if (/saavncdn\.com/i.test(trimmed)) {
+    trimmed = trimmed.replace(/-(?:50x50|150x150|200x200|250x250)\.(jpg|jpeg|png|webp)/i, '-500x500.$1');
   }
-  if (trimmed.startsWith('//')) return `https:${trimmed}`;
+
+  // Already a relative/same-origin proxy URL
   if (trimmed.startsWith('/')) return origin ? `${origin}${trimmed}` : trimmed;
+
+  // Route external HTTPS artwork through same-origin /api/music/artwork proxy
+  // so Android Chrome / OnePlus MediaSession never blocks hotlinked CDN cover art!
+  if (trimmed.startsWith('https://')) {
+    try {
+      const parsed = new URL(trimmed);
+      if (origin && parsed.origin !== origin) {
+        return `${origin}/api/music/artwork?url=${encodeURIComponent(trimmed)}`;
+      }
+    } catch {
+      // fall through
+    }
+    return trimmed;
+  }
   return origin ? `${origin}/${trimmed}` : trimmed;
 }
 
 function detectArtworkMime(url: string): string {
-  const clean = url.split('?')[0].toLowerCase();
+  // Check the proxied target URL when present
+  let target = url;
+  try {
+    if (url.includes('/api/music/artwork?')) {
+      const u = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'https://komochat.tech');
+      const inner = u.searchParams.get('url');
+      if (inner) target = inner;
+    }
+  } catch {
+    // ignore
+  }
+  const clean = target.split('?')[0].toLowerCase();
   if (clean.endsWith('.png')) return 'image/png';
   if (clean.endsWith('.webp')) return 'image/webp';
   return 'image/jpeg';
@@ -145,13 +171,8 @@ function buildMusicMediaArtwork(rawSrc?: string): MediaImage[] {
   const abs = resolveAbsoluteArtworkUrl(rawSrc);
   const type = detectArtworkMime(abs);
   const sizes = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'];
-  const list: MediaImage[] = sizes.map((sz) => ({ src: abs, sizes: sz, type }));
-  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
-  const fallbackPng = origin ? `${origin}/pwa-512x512.png` : '/pwa-512x512.png';
-  if (abs !== fallbackPng) {
-    list.push({ src: fallbackPng, sizes: '512x512', type: 'image/png' });
-  }
-  return list;
+  // Return ONLY the real song cover art URL when available so Android does not pick Kōmō's fallback icon
+  return sizes.map((sz) => ({ src: abs, sizes: sz, type }));
 }
 
 export const MusicWorldApp: React.FC = () => {
