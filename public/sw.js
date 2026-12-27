@@ -125,24 +125,38 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.close();
   }
 
+  const isCallKind =
+    nData.kind === 'call' ||
+    nData.kind === 'video_call' ||
+    nData.kind === 'group_call' ||
+    nData.kind === 'ongoing_call';
+
+  const baseUrl = String(nData.url || '/');
+  const targetUrl =
+    isCallKind && (action === 'accept' || action === 'decline')
+      ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}callAction=${encodeURIComponent(action)}`
+      : baseUrl;
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const target = clients.find((c) => 'focus' in c);
+      const target = clients.find((c) => c.url && c.url.startsWith(self.location.origin) && 'focus' in c) || clients.find((c) => 'focus' in c);
       if (target) {
         return target.focus().then(() => {
-          const isCallKind = nData.kind === 'call' || nData.kind === 'video_call' || nData.kind === 'ongoing_call';
           target.postMessage({
             type: isCallKind ? 'KOMO_CALL_ACTION' : 'KOMO_OPEN_CHAT',
             action,
             kind: nData.kind || '',
             isVideo: Boolean(nData.isVideo),
+            isGroupCall: Boolean(nData.isGroupCall),
             callId: nData.callId || '',
-            contactId: nData.contactId || '',
-            senderName: nData.senderName || ''
+            roomId: nData.roomId || '',
+            groupId: nData.groupId || '',
+            contactId: nData.contactId || nData.fromId || '',
+            senderName: nData.senderName || nData.fromName || ''
           });
         });
       }
-      return self.clients.openWindow('/');
+      return self.clients.openWindow(targetUrl);
     })
   );
 });
@@ -154,9 +168,26 @@ self.addEventListener('push', (event) => {
   } catch (e) {
     payload = { title: 'Kōmō', body: event.data ? event.data.text() : 'New activity' };
   }
+  const kind = String(payload.kind || 'message').toLowerCase();
+
+  // Dismiss ringing notification automatically if caller hung up
+  if ((kind === 'call_cancelled' || kind === 'call_ended') && payload.callId) {
+    event.waitUntil(
+      self.registration
+        .getNotifications({ tag: 'komo-call-' + payload.callId })
+        .then((list) => list.forEach((n) => n.close()))
+    );
+    return;
+  }
+
   const title = payload.title || 'Kōmō';
-  const isVideo = Boolean(payload.isVideo || payload.kind === 'video_call');
-  const isCall = payload.kind === 'call' || isVideo;
+  const isVideo = Boolean(payload.isVideo || kind === 'video_call');
+  const isGroupCall = kind === 'group_call';
+  const isCall = kind === 'call' || isVideo || isGroupCall;
+  const tag = isCall
+    ? 'komo-call-' + (payload.callId || payload.roomId || 'active')
+    : 'komo-msg-' + (payload.fromId || payload.contactId || 'chat');
+
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || (isVideo ? 'Incoming video call...' : (isCall ? 'Incoming voice call...' : 'New message')),
@@ -164,10 +195,35 @@ self.addEventListener('push', (event) => {
       badge: '/pwa-192x192.png',
       requireInteraction: isCall,
       renotify: true,
-      vibrate: isCall ? [500, 220, 500, 220, 500] : [180, 80, 180],
-      tag: isCall ? 'komo-call-' + (payload.callId || 'active') : 'komo-msg',
-      data: { ...payload, isVideo },
-      actions: isCall ? [{ action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' }, { action: 'decline', title: 'Decline' }] : []
+      silent: false,
+      vibrate: isCall ? [500, 220, 500, 220, 500, 220, 500] : [180, 80, 180],
+      tag,
+      timestamp: Date.now(),
+      data: {
+        ...payload,
+        kind: isVideo ? 'video_call' : isGroupCall ? 'group_call' : isCall ? 'call' : 'message',
+        isVideo,
+        isGroupCall,
+        contactId: payload.fromId || payload.contactId || '',
+        senderName: payload.fromName || payload.title || '',
+        url: payload.url || (isCall ? `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}` : (payload.fromId ? `/?openChat=${encodeURIComponent(payload.fromId)}` : '/'))
+      },
+      actions: isCall
+        ? [
+            { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
+            { action: 'decline', title: 'Decline' }
+          ]
+        : [{ action: 'open', title: 'Reply' }]
+    })
+  );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      clients.forEach((client) => {
+        client.postMessage({ type: 'KOMO_FCM_TOKEN_REFRESH_NEEDED' });
+      });
     })
   );
 });

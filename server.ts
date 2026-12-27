@@ -7,7 +7,10 @@ import crypto from "crypto";
 import os from "os";
 import { Server as SocketIOServer } from "socket.io";
 import { createServer as createViteServer } from "vite";
+import * as webpushNs from "web-push";
 import dotenv from "dotenv";
+
+const webpush: typeof webpushNs = (webpushNs as any).default || webpushNs;
 
 dotenv.config();
 
@@ -41,6 +44,603 @@ let saveTimer: NodeJS.Timeout | null = null;
 let isSaving = false;
 let saveQueued = false;
 let lastWalCompactedCount = 0;
+
+// ===== FCM HTTP v1 Push Notification Engine (Zero Legacy Server Keys) =====
+interface FcmTokenEntry {
+  token: string;
+  platform: string;
+  source: string;
+  userAgent?: string;
+  updatedAt: number;
+}
+
+interface PendingPushItem {
+  id: string;
+  kind: "call" | "video_call" | "group_call" | "message" | "call_cancelled";
+  title: string;
+  body: string;
+  callId?: string;
+  roomId?: string;
+  groupId?: string;
+  fromId?: string;
+  fromName?: string;
+  isVideo?: boolean;
+  ts: number;
+  data?: Record<string, string>;
+}
+
+interface ServiceAccountCreds {
+  project_id?: string;
+  client_email: string;
+  private_key: string;
+}
+
+const pendingPushQueue = new Map<string, PendingPushItem[]>();
+const PENDING_PUSH_TTL_MS = 120_000;
+const MAX_PENDING_PER_USER = 20;
+const MAX_TOKENS_PER_USER = 10;
+
+let cachedFcmAccessToken = "";
+let cachedFcmAccessTokenExpiry = 0;
+let cachedServiceAccount: ServiceAccountCreds | null | undefined = undefined;
+
+function getFcmProjectId(): string {
+  const fromEnv = String(process.env.FCM_PROJECT_ID || "").trim();
+  if (fromEnv) return fromEnv;
+  const sa = loadFcmServiceAccount();
+  if (sa?.project_id) return sa.project_id;
+  try {
+    const cfgPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+      if (cfg?.projectId) return String(cfg.projectId);
+    }
+  } catch {}
+  return "cool-link-p6tp2";
+}
+
+function loadFcmServiceAccount(): ServiceAccountCreds | null {
+  if (cachedServiceAccount !== undefined) return cachedServiceAccount;
+  try {
+    const inlineJson = String(process.env.FCM_SERVICE_ACCOUNT_JSON || "").trim();
+    if (inlineJson) {
+      const parsed = JSON.parse(inlineJson);
+      if (parsed?.client_email && parsed?.private_key) {
+        cachedServiceAccount = {
+          project_id: parsed.project_id ? String(parsed.project_id) : undefined,
+          client_email: String(parsed.client_email),
+          private_key: String(parsed.private_key).replace(/\\n/g, "\n"),
+        };
+        return cachedServiceAccount;
+      }
+    }
+    const credPath = String(process.env.GOOGLE_APPLICATION_CREDENTIALS || "").trim();
+    if (credPath && fs.existsSync(credPath)) {
+      const parsed = JSON.parse(fs.readFileSync(credPath, "utf8"));
+      if (parsed?.client_email && parsed?.private_key) {
+        cachedServiceAccount = {
+          project_id: parsed.project_id ? String(parsed.project_id) : undefined,
+          client_email: String(parsed.client_email),
+          private_key: String(parsed.private_key).replace(/\\n/g, "\n"),
+        };
+        return cachedServiceAccount;
+      }
+    }
+  } catch (err) {
+    console.warn("[FCM] Invalid service account credentials:", err instanceof Error ? err.message : String(err));
+  }
+  cachedServiceAccount = null;
+  return null;
+}
+
+function base64UrlEncode(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
+async function getFcmAccessToken(): Promise<string | null> {
+  const sa = loadFcmServiceAccount();
+  if (!sa) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (cachedFcmAccessToken && cachedFcmAccessTokenExpiry - 120 > nowSec) {
+    return cachedFcmAccessToken;
+  }
+  try {
+    const header = base64UrlEncode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+    const claims = base64UrlEncode(
+      JSON.stringify({
+        iss: sa.client_email,
+        scope: "https://www.googleapis.com/auth/firebase.messaging",
+        aud: "https://oauth2.googleapis.com/token",
+        iat: nowSec,
+        exp: nowSec + 3600,
+      })
+    );
+    const unsigned = `${header}.${claims}`;
+    const signer = crypto.createSign("RSA-SHA256");
+    signer.update(unsigned);
+    signer.end();
+    const signature = base64UrlEncode(signer.sign(sa.private_key));
+    const assertion = `${unsigned}.${signature}`;
+
+    const resp = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion,
+      }).toString(),
+    });
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => "");
+      console.warn("[FCM] OAuth2 token exchange failed:", resp.status, txt.slice(0, 200));
+      return null;
+    }
+    const json = (await resp.json()) as { access_token?: string; expires_in?: number };
+    if (!json.access_token) return null;
+    cachedFcmAccessToken = json.access_token;
+    cachedFcmAccessTokenExpiry = nowSec + Number(json.expires_in || 3600);
+    return cachedFcmAccessToken;
+  } catch (err) {
+    console.warn("[FCM] OAuth2 token error:", err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
+function getUserFcmTokens(userId: string): FcmTokenEntry[] {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) return [];
+  const doc = store.get(`komo_fcm_tokens|${uid}`);
+  const list = Array.isArray(doc?.tokens) ? doc.tokens : [];
+  return list.filter((t: any) => t && typeof t.token === "string" && t.token.length >= 20);
+}
+
+function saveUserFcmTokens(userId: string, tokens: FcmTokenEntry[]) {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) return;
+  const trimmed = tokens
+    .filter((t) => t && typeof t.token === "string" && t.token.length >= 20)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .slice(0, MAX_TOKENS_PER_USER);
+  store.set(`komo_fcm_tokens|${uid}`, {
+    _parent: "komo_fcm_tokens",
+    _key: uid,
+    tokens: trimmed,
+    _updatedAt: Date.now(),
+  });
+  scheduleSave(false);
+}
+
+function enqueuePendingPush(userId: string, item: Omit<PendingPushItem, "id" | "ts">) {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) return;
+  const now = Date.now();
+  const prev = (pendingPushQueue.get(uid) || []).filter((e) => now - e.ts < PENDING_PUSH_TTL_MS);
+  prev.push({
+    ...item,
+    id: `${now}-${crypto.randomBytes(4).toString("hex")}`,
+    ts: now,
+  });
+  pendingPushQueue.set(uid, prev.slice(-MAX_PENDING_PER_USER));
+}
+
+// ===== Zero-Config Auto-VAPID Web Push (RFC 8291/8292) =====
+// Works out of the box on Chrome, Edge, Android PWA, Firefox & iOS 16.4+ with ZERO Firebase Console keys!
+interface WebPushSubscriptionEntry {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  platform: string;
+  updatedAt: number;
+}
+
+const VAPID_KEYS_FILE = path.join(DATA_DIR, "komo_vapid_keys.json");
+const MIRROR_VAPID_KEYS_FILE = path.join(MIRROR_DIR, "komo_vapid_keys.json");
+let cachedVapidKeys: { publicKey: string; privateKey: string } | null = null;
+
+function ensureAutoVapidKeys(): { publicKey: string; privateKey: string } | null {
+  if (cachedVapidKeys) return cachedVapidKeys;
+
+  // 1. Optional env override
+  const envPub = String(process.env.WEBPUSH_PUBLIC_KEY || "").trim();
+  const envPriv = String(process.env.WEBPUSH_PRIVATE_KEY || "").trim();
+  if (envPub && envPriv) {
+    try {
+      webpush.setVapidDetails("mailto:push@komochat.tech", envPub, envPriv);
+      cachedVapidKeys = { publicKey: envPub, privateKey: envPriv };
+      return cachedVapidKeys;
+    } catch {}
+  }
+
+  // 2. Load existing auto-generated key pair (survives restarts & redeploys)
+  for (const filePath of [VAPID_KEYS_FILE, MIRROR_VAPID_KEYS_FILE]) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+        if (parsed?.publicKey && parsed?.privateKey) {
+          webpush.setVapidDetails("mailto:push@komochat.tech", parsed.publicKey, parsed.privateKey);
+          cachedVapidKeys = { publicKey: String(parsed.publicKey), privateKey: String(parsed.privateKey) };
+          return cachedVapidKeys;
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Auto-generate fresh P-256 VAPID key pair and persist securely (gitignored data/)
+  try {
+    const generated = webpush.generateVAPIDKeys();
+    const payload = JSON.stringify(generated, null, 2);
+    ensureDir(DATA_DIR);
+    fs.writeFileSync(VAPID_KEYS_FILE, payload, { encoding: "utf8", mode: 0o600 });
+    if (ensureDir(MIRROR_DIR)) {
+      try {
+        fs.writeFileSync(MIRROR_VAPID_KEYS_FILE, payload, { encoding: "utf8", mode: 0o600 });
+      } catch {}
+    }
+    webpush.setVapidDetails("mailto:push@komochat.tech", generated.publicKey, generated.privateKey);
+    cachedVapidKeys = generated;
+    console.log("[WebPush] Auto-generated persistent VAPID keys (zero manual setup required).");
+    return cachedVapidKeys;
+  } catch (err) {
+    console.warn("[WebPush] Could not initialize VAPID keys:", err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
+function getUserWebPushSubs(userId: string): WebPushSubscriptionEntry[] {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) return [];
+  const doc = store.get(`komo_webpush_subs|${uid}`);
+  const list = Array.isArray(doc?.subs) ? doc.subs : [];
+  return list.filter(
+    (s: any) =>
+      s &&
+      typeof s.endpoint === "string" &&
+      s.endpoint.startsWith("https://") &&
+      s.keys &&
+      typeof s.keys.p256dh === "string" &&
+      typeof s.keys.auth === "string"
+  );
+}
+
+function saveUserWebPushSubs(userId: string, subs: WebPushSubscriptionEntry[]) {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) return;
+  const trimmed = subs
+    .filter((s) => s && typeof s.endpoint === "string" && s.endpoint.startsWith("https://"))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .slice(0, MAX_TOKENS_PER_USER);
+  store.set(`komo_webpush_subs|${uid}`, {
+    _parent: "komo_webpush_subs",
+    _key: uid,
+    subs: trimmed,
+    _updatedAt: Date.now(),
+  });
+  scheduleSave(false);
+}
+
+async function sendWebPushToUser(
+  userId: string,
+  payload: {
+    kind: "call" | "video_call" | "group_call" | "message" | "call_cancelled";
+    title: string;
+    body: string;
+    callId?: string;
+    roomId?: string;
+    groupId?: string;
+    fromId?: string;
+    fromName?: string;
+    isVideo?: boolean;
+    icon?: string;
+    clickUrl: string;
+    explicitSubscription?: WebPushSubscriptionEntry;
+  }
+): Promise<{ sent: number; failed: number; ready: boolean }> {
+  const keys = ensureAutoVapidKeys();
+  if (!keys) return { sent: 0, failed: 0, ready: false };
+
+  const stored = getUserWebPushSubs(userId);
+  const targets = payload.explicitSubscription ? [payload.explicitSubscription] : stored;
+  if (targets.length === 0) return { sent: 0, failed: 0, ready: true };
+
+  const isCall = payload.kind === "call" || payload.kind === "video_call" || payload.kind === "group_call";
+  const bodyJson = JSON.stringify({
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    callId: payload.callId || "",
+    roomId: payload.roomId || "",
+    groupId: payload.groupId || "",
+    fromId: payload.fromId || "",
+    fromName: payload.fromName || payload.title || "Kōmō",
+    isVideo: Boolean(payload.isVideo),
+    icon: payload.icon || "/pwa-192x192.png",
+    url: payload.clickUrl,
+    ts: Date.now(),
+  });
+
+  let sent = 0;
+  let failed = 0;
+  const deadEndpoints = new Set<string>();
+
+  await Promise.all(
+    targets.map(async (sub) => {
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: sub.endpoint,
+            expirationTime: sub.expirationTime ?? null,
+            keys: {
+              p256dh: sub.keys.p256dh,
+              auth: sub.keys.auth,
+            },
+          },
+          bodyJson,
+          {
+            TTL: isCall ? 30 : 3600,
+            urgency: isCall ? "high" : "normal",
+          }
+        );
+        sent += 1;
+      } catch (err: any) {
+        failed += 1;
+        const status = Number(err?.statusCode || 0);
+        if (status === 404 || status === 410) {
+          deadEndpoints.add(sub.endpoint);
+        } else {
+          console.warn("[WebPush] Send error:", status || err?.message || String(err));
+        }
+      }
+    })
+  );
+
+  if (deadEndpoints.size > 0 && !payload.explicitSubscription) {
+    saveUserWebPushSubs(
+      userId,
+      stored.filter((s) => !deadEndpoints.has(s.endpoint))
+    );
+  }
+  return { sent, failed, ready: true };
+}
+
+async function sendFcmV1ToUser(
+  userId: string,
+  payload: {
+    kind: "call" | "video_call" | "group_call" | "message" | "call_cancelled";
+    title: string;
+    body: string;
+    callId?: string;
+    roomId?: string;
+    groupId?: string;
+    fromId?: string;
+    fromName?: string;
+    isVideo?: boolean;
+    icon?: string;
+    explicitToken?: string;
+    explicitSubscription?: WebPushSubscriptionEntry;
+    extraData?: Record<string, string>;
+  }
+): Promise<{
+  ok: boolean;
+  sent: number;
+  failed: number;
+  webPushSent: number;
+  webPushReady: boolean;
+  httpV1Configured: boolean;
+  queued: boolean;
+}> {
+  const uid = String(userId || "").trim().slice(0, 64);
+  if (!uid) {
+    return {
+      ok: false,
+      sent: 0,
+      failed: 0,
+      webPushSent: 0,
+      webPushReady: Boolean(ensureAutoVapidKeys()),
+      httpV1Configured: Boolean(loadFcmServiceAccount()),
+      queued: false,
+    };
+  }
+
+  const isCall = payload.kind === "call" || payload.kind === "video_call" || payload.kind === "group_call";
+  const isVideo = payload.kind === "video_call" || Boolean(payload.isVideo);
+  const isCancel = payload.kind === "call_cancelled";
+  const clickUrl = isCall
+    ? `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || "active")}&isVideo=${isVideo ? "1" : "0"}${payload.roomId ? `&roomId=${encodeURIComponent(payload.roomId)}` : ""}`
+    : payload.fromId
+      ? `/?openChat=${encodeURIComponent(payload.fromId)}&senderName=${encodeURIComponent(payload.fromName || payload.title || "Chat")}`
+      : "/";
+
+  // 1. Always queue for WebView / reconnect polling fallback
+  enqueuePendingPush(uid, {
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    callId: payload.callId,
+    roomId: payload.roomId,
+    groupId: payload.groupId,
+    fromId: payload.fromId,
+    fromName: payload.fromName,
+    isVideo,
+    data: payload.extraData,
+  });
+
+  // 2. Send zero-key encrypted standard Web Push (works out of the box via Google/Mozilla/Apple push servers!)
+  const wpRes = await sendWebPushToUser(uid, {
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    callId: payload.callId,
+    roomId: payload.roomId,
+    groupId: payload.groupId,
+    fromId: payload.fromId,
+    fromName: payload.fromName,
+    isVideo,
+    icon: payload.icon,
+    clickUrl,
+    explicitSubscription: payload.explicitSubscription,
+  });
+
+  // 3. Optional FCM HTTP v1 (only runs if a Firebase Service Account is configured later)
+  const accessToken = await getFcmAccessToken();
+  if (!accessToken) {
+    return {
+      ok: true,
+      sent: wpRes.sent,
+      failed: wpRes.failed,
+      webPushSent: wpRes.sent,
+      webPushReady: wpRes.ready,
+      httpV1Configured: false,
+      queued: true,
+    };
+  }
+
+  const storedEntries = getUserFcmTokens(uid);
+  const targets = payload.explicitToken
+    ? [String(payload.explicitToken).trim()]
+    : storedEntries.map((t) => t.token);
+
+  if (targets.length === 0) {
+    return {
+      ok: true,
+      sent: wpRes.sent,
+      failed: wpRes.failed,
+      webPushSent: wpRes.sent,
+      webPushReady: wpRes.ready,
+      httpV1Configured: true,
+      queued: true,
+    };
+  }
+
+  const projectId = getFcmProjectId();
+  const endpoint = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`;
+
+  const dataMap: Record<string, string> = {
+    kind: payload.kind,
+    title: String(payload.title || "Kōmō").slice(0, 100),
+    body: String(payload.body || "").slice(0, 200),
+    callId: String(payload.callId || ""),
+    roomId: String(payload.roomId || ""),
+    groupId: String(payload.groupId || ""),
+    fromId: String(payload.fromId || ""),
+    fromName: String(payload.fromName || payload.title || "Kōmō").slice(0, 60),
+    isVideo: isVideo ? "true" : "false",
+    icon: String(payload.icon || "/pwa-192x192.png"),
+    clickUrl,
+    ...(payload.extraData || {}),
+  };
+
+  let sent = 0;
+  let failed = 0;
+  const deadTokens = new Set<string>();
+
+  await Promise.all(
+    targets.map(async (deviceToken) => {
+      const messageBody: Record<string, any> = {
+        message: {
+          token: deviceToken,
+          data: dataMap,
+          android: {
+            priority: "HIGH",
+            ttl: isCall ? "30s" : "3600s",
+          },
+          webpush: {
+            headers: {
+              Urgency: isCall ? "high" : "normal",
+              TTL: isCall ? "30" : "3600",
+            },
+            fcm_options: {
+              link: clickUrl,
+            },
+          },
+        },
+      };
+
+      // Attach notification block for non-cancel alerts so killed Android APKs & browsers still display it
+      if (!isCancel) {
+        const tag = isCall
+          ? `komo-call-${payload.callId || payload.roomId || "active"}`
+          : `komo-msg-${payload.fromId || "chat"}`;
+        messageBody.message.notification = {
+          title: payload.title,
+          body: payload.body,
+        };
+        messageBody.message.android.notification = {
+          channel_id: isCall ? "komo_calls" : "komo_messages",
+          sound: "default",
+          default_vibrate_timings: false,
+          vibrate_timings: isCall ? ["0.5s", "0.22s", "0.5s", "0.22s", "0.5s"] : ["0.18s", "0.08s", "0.18s"],
+          notification_priority: isCall ? "PRIORITY_MAX" : "PRIORITY_HIGH",
+          visibility: "PUBLIC",
+          tag,
+        };
+        messageBody.message.webpush.notification = {
+          title: payload.title,
+          body: payload.body,
+          icon: "/pwa-192x192.png",
+          badge: "/pwa-192x192.png",
+          tag,
+          renotify: true,
+          requireInteraction: isCall,
+          vibrate: isCall ? [500, 220, 500, 220, 500, 220, 500] : [180, 80, 180],
+          actions: isCall
+            ? [
+                { action: "accept", title: isVideo ? "Answer Video" : "Answer" },
+                { action: "decline", title: "Decline" },
+              ]
+            : [{ action: "open", title: "Reply" }],
+        };
+      }
+
+      try {
+        const r = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(messageBody),
+        });
+        if (r.ok) {
+          sent += 1;
+        } else {
+          failed += 1;
+          const errText = await r.text().catch(() => "");
+          if (/UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/i.test(errText)) {
+            deadTokens.add(deviceToken);
+          }
+          console.warn("[FCM] Send rejected:", r.status, errText.slice(0, 180));
+        }
+      } catch (err) {
+        failed += 1;
+        console.warn("[FCM] Send network error:", err instanceof Error ? err.message : String(err));
+      }
+    })
+  );
+
+  if (deadTokens.size > 0 && !payload.explicitToken) {
+    saveUserFcmTokens(
+      uid,
+      storedEntries.filter((e) => !deadTokens.has(e.token))
+    );
+  }
+
+  return {
+    ok: true,
+    sent: wpRes.sent + sent,
+    failed: wpRes.failed + failed,
+    webPushSent: wpRes.sent,
+    webPushReady: wpRes.ready,
+    httpV1Configured: true,
+    queued: true,
+  };
+}
 
 function ensureDir(dir: string): boolean {
   try {
@@ -1177,24 +1777,45 @@ async function startServer() {
       }
       // Keep DP lightweight for instant socket signaling; receiver resolves full DP from cache
       const rawDp = typeof payload?.fromDp === "string" && payload.fromDp.length < 4096 ? payload.fromDp : "";
+      const isVideoCall = payload?.callType === "video";
+      const callerId = String(payload?.fromId || "").trim().slice(0, 64);
+      const callerName = String(payload?.fromName || "Contact").trim().slice(0, 48);
       const delivered = emitToUser(toId, "call:incoming", {
         callId,
-        callType: payload?.callType === "video" ? "video" : "audio",
-        fromId: String(payload?.fromId || "").trim().slice(0, 64),
-        fromName: String(payload?.fromName || "Contact").trim().slice(0, 48),
+        callType: isVideoCall ? "video" : "audio",
+        fromId: callerId,
+        fromName: callerName,
         fromDp: rawDp,
         fromVerified: Boolean(payload?.fromVerified),
         fromEnterprise: String(payload?.fromEnterprise || "").trim().slice(0, 60),
         offer: String(payload.offer),
         ts: Date.now(),
       });
+      // Fire high-priority FCM HTTP v1 wake-up push (async, never blocks Socket.IO signaling!)
+      void sendFcmV1ToUser(toId, {
+        kind: isVideoCall ? "video_call" : "call",
+        title: isVideoCall ? `${callerName} · Video Call` : `${callerName} · Voice Call`,
+        body: isVideoCall ? "Incoming HD video call on Kōmō" : "Incoming HD voice call on Kōmō",
+        callId,
+        fromId: callerId,
+        fromName: callerName,
+        isVideo: isVideoCall,
+      }).catch(() => {});
       if (typeof ack === "function") ack({ ok: true, delivered });
     });
 
     socket.on("call:cancel", (payload: { toId?: string; callId?: string }) => {
       const toId = String(payload?.toId || "").trim().slice(0, 64);
       const callId = String(payload?.callId || "").trim().slice(0, 128);
-      if (toId && callId) emitToUser(toId, "call:cancelled", { callId });
+      if (toId && callId) {
+        emitToUser(toId, "call:cancelled", { callId });
+        void sendFcmV1ToUser(toId, {
+          kind: "call_cancelled",
+          title: "Missed Call",
+          body: "Call ended",
+          callId,
+        }).catch(() => {});
+      }
     });
 
     // ===== Direct WhatsApp-Style Group Call Broadcast ("Group Talk") =====
@@ -1245,6 +1866,16 @@ async function startServer() {
         if (!mId || mId === callerId || seen.has(mId)) continue;
         seen.add(mId);
         notified += emitToUser(mId, "group:incoming-call", ringPayload);
+        void sendFcmV1ToUser(mId, {
+          kind: "group_call",
+          title: `${groupName} · ${mode === "video" ? "Group Video Call" : "Group Call"}`,
+          body: `${callerName} started a ${mode} call`,
+          roomId,
+          groupId,
+          fromId: callerId,
+          fromName: callerName,
+          isVideo: mode === "video",
+        }).catch(() => {});
       }
       if (typeof ack === "function") ack({ ok: true, roomId, notified });
     });
@@ -2416,6 +3047,157 @@ async function startServer() {
     }
     list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return res.json({ ok: true, rooms: list.slice(0, 12) });
+  });
+
+  // ===== Push Notification Routes (Zero-Config Auto-VAPID Web Push + Optional FCM HTTP v1) =====
+  app.get("/api/push/config", (_req, res) => {
+    const vapidKeys = ensureAutoVapidKeys();
+    const fcmVapidKey = String(process.env.FCM_VAPID_KEY || process.env.VITE_FIREBASE_VAPID_KEY || "").trim();
+    const httpV1Configured = Boolean(loadFcmServiceAccount());
+    return res.json({
+      ok: true,
+      webPushReady: Boolean(vapidKeys?.publicKey),
+      webPushPublicKey: vapidKeys?.publicKey || "",
+      vapidKey: fcmVapidKey,
+      httpV1Configured,
+      projectId: getFcmProjectId(),
+    });
+  });
+
+  app.post("/api/push/register-webpush", (req, res) => {
+    const userId = String(req.body?.userId || "").trim().slice(0, 64);
+    const sub = req.body?.subscription;
+    const endpoint = String(sub?.endpoint || "").trim();
+    const p256dh = String(sub?.keys?.p256dh || "").trim();
+    const auth = String(sub?.keys?.auth || "").trim();
+    const platform = String(req.body?.platform || "web").trim().slice(0, 32);
+    if (!userId || !endpoint.startsWith("https://") || !p256dh || !auth) {
+      return res.status(400).json({ ok: false, error: "Valid userId and Web Push subscription are required." });
+    }
+    const existing = getUserWebPushSubs(userId).filter((s) => s.endpoint !== endpoint);
+    existing.unshift({
+      endpoint,
+      expirationTime: typeof sub?.expirationTime === "number" ? sub.expirationTime : null,
+      keys: { p256dh, auth },
+      platform,
+      updatedAt: Date.now(),
+    });
+    saveUserWebPushSubs(userId, existing);
+    return res.json({ ok: true, count: Math.min(existing.length, MAX_TOKENS_PER_USER) });
+  });
+
+  app.delete("/api/push/unregister-webpush", (req, res) => {
+    const userId = String(req.body?.userId || req.query?.userId || "").trim().slice(0, 64);
+    const endpoint = String(req.body?.endpoint || req.query?.endpoint || "").trim();
+    if (!userId || !endpoint) {
+      return res.status(400).json({ ok: false, error: "userId and endpoint are required." });
+    }
+    const next = getUserWebPushSubs(userId).filter((s) => s.endpoint !== endpoint);
+    saveUserWebPushSubs(userId, next);
+    return res.json({ ok: true, count: next.length });
+  });
+
+  app.post("/api/push/register-token", (req, res) => {
+    const userId = String(req.body?.userId || "").trim().slice(0, 64);
+    const token = String(req.body?.token || "").trim().slice(0, 512);
+    const platform = String(req.body?.platform || "web").trim().slice(0, 32);
+    const source = String(req.body?.source || "fcm-web").trim().slice(0, 32);
+    const userAgent = String(req.body?.userAgent || "").trim().slice(0, 180);
+    if (!userId || token.length < 20) {
+      return res.status(400).json({ ok: false, error: "Valid userId and FCM token are required." });
+    }
+    const existing = getUserFcmTokens(userId).filter((e) => e.token !== token);
+    existing.unshift({ token, platform, source, userAgent, updatedAt: Date.now() });
+    saveUserFcmTokens(userId, existing);
+    return res.json({ ok: true, count: Math.min(existing.length, MAX_TOKENS_PER_USER) });
+  });
+
+  app.delete("/api/push/unregister-token", (req, res) => {
+    const userId = String(req.body?.userId || req.query?.userId || "").trim().slice(0, 64);
+    const token = String(req.body?.token || req.query?.token || "").trim().slice(0, 512);
+    if (!userId || !token) {
+      return res.status(400).json({ ok: false, error: "userId and token are required." });
+    }
+    const next = getUserFcmTokens(userId).filter((e) => e.token !== token);
+    saveUserFcmTokens(userId, next);
+    return res.json({ ok: true, count: next.length });
+  });
+
+  app.get("/api/push/pending", (req, res) => {
+    const userId = String(req.query?.userId || "").trim().slice(0, 64);
+    const since = Number(req.query?.since || 0) || 0;
+    if (!userId) return res.status(400).json({ ok: false, events: [] });
+    const now = Date.now();
+    const fresh = (pendingPushQueue.get(userId) || []).filter((e) => now - e.ts < PENDING_PUSH_TTL_MS);
+    pendingPushQueue.set(userId, fresh);
+    const events = fresh.filter((e) => e.ts > since);
+    return res.json({ ok: true, events, serverTime: now });
+  });
+
+  app.post("/api/push/send", async (req, res) => {
+    const toId = String(req.body?.toId || "").trim().slice(0, 64);
+    const kindRaw = String(req.body?.kind || "message").toLowerCase();
+    const kind: "call" | "video_call" | "group_call" | "message" | "call_cancelled" =
+      kindRaw === "video_call"
+        ? "video_call"
+        : kindRaw === "group_call"
+          ? "group_call"
+          : kindRaw === "call"
+            ? "call"
+            : kindRaw === "call_cancelled"
+              ? "call_cancelled"
+              : "message";
+    const title = String(req.body?.title || "Kōmō").trim().slice(0, 100);
+    const body = String(req.body?.body || "New activity").trim().slice(0, 200);
+    if (!toId) return res.status(400).json({ ok: false, error: "toId is required." });
+    const result = await sendFcmV1ToUser(toId, {
+      kind,
+      title,
+      body,
+      callId: req.body?.callId ? String(req.body.callId).slice(0, 128) : undefined,
+      roomId: req.body?.roomId ? String(req.body.roomId).slice(0, 128) : undefined,
+      groupId: req.body?.groupId ? String(req.body.groupId).slice(0, 64) : undefined,
+      fromId: req.body?.fromId ? String(req.body.fromId).slice(0, 64) : undefined,
+      fromName: req.body?.fromName ? String(req.body.fromName).slice(0, 60) : undefined,
+      isVideo: Boolean(req.body?.isVideo || kind === "video_call"),
+    });
+    return res.json(result);
+  });
+
+  app.post("/api/push/test", async (req, res) => {
+    const userId = String(req.body?.userId || "").trim().slice(0, 64);
+    const isCall = req.body?.kind === "call";
+    const explicitToken = req.body?.token ? String(req.body.token).trim().slice(0, 512) : undefined;
+    const rawSub = req.body?.subscription;
+    const explicitSubscription: WebPushSubscriptionEntry | undefined =
+      rawSub &&
+      typeof rawSub.endpoint === "string" &&
+      rawSub.endpoint.startsWith("https://") &&
+      rawSub.keys?.p256dh &&
+      rawSub.keys?.auth
+        ? {
+            endpoint: String(rawSub.endpoint),
+            expirationTime: typeof rawSub.expirationTime === "number" ? rawSub.expirationTime : null,
+            keys: { p256dh: String(rawSub.keys.p256dh), auth: String(rawSub.keys.auth) },
+            platform: "web",
+            updatedAt: Date.now(),
+          }
+        : undefined;
+    if (!userId) return res.status(400).json({ ok: false, error: "userId is required." });
+    const result = await sendFcmV1ToUser(userId, {
+      kind: isCall ? "video_call" : "message",
+      title: isCall ? "Kōmō Test Video Call" : "Kōmō Test Notification",
+      body: isCall
+        ? "Tap Answer or Decline to test live call alerts."
+        : "Live background push notification is working!",
+      callId: isCall ? `test-${Date.now()}` : undefined,
+      fromId: userId,
+      fromName: "Kōmō Test",
+      isVideo: isCall,
+      explicitToken,
+      explicitSubscription,
+    });
+    return res.json(result);
   });
 
   app.get("/api/rtc-config", (req, res) => {
@@ -3736,7 +4518,15 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== "production") {
     app.use((req, res, next) => {
-      if (req.method === "GET" && (req.path === "/" || req.path.endsWith(".html") || req.path === "/sw.js" || req.path === "/manifest.json")) {
+      if (
+        req.method === "GET" &&
+        (req.path === "/" ||
+          req.path.endsWith(".html") ||
+          req.path === "/sw.js" ||
+          req.path === "/firebase-messaging-sw.js" ||
+          req.path === "/OneSignalSDKWorker.js" ||
+          req.path === "/manifest.json")
+      ) {
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         res.setHeader("Pragma", "no-cache");
         res.setHeader("Expires", "0");
