@@ -493,14 +493,27 @@ export async function requestPermissionAndRegister(explicitUserId?: string): Pro
   if (perm === 'denied') {
     notifyNativeWrapper('permission_blocked', { userId });
     lastError = isAndroidWebView()
-      ? 'Blocked in Android WebView — allow notifications in Android App Settings.'
-      : 'Notifications blocked — allow Notifications from the browser address bar lock icon.';
+      ? 'Blocked by Android — open Phone Settings → Apps → Kōmō → Notifications → Allow.'
+      : 'Auto-blocked by browser — tap the tune/lock icon in the address bar → Permissions → Notifications → Allow, then reload.';
     notifyDiagnosticsChanged();
     return { ok: false, permission: 'denied', reason: lastError };
   }
 
   localStorage.setItem('komo_bg_alerts', '1');
   try {
+    // Only opt in to OneSignal inside this explicit Settings tap gesture (never on page load!)
+    const w = window as any;
+    if (w.OneSignalDeferred && Array.isArray(w.OneSignalDeferred)) {
+      w.OneSignalDeferred.push(async (OneSignal: any) => {
+        try {
+          if (OneSignal?.User?.PushSubscription?.optIn) {
+            await OneSignal.User.PushSubscription.optIn();
+          }
+        } catch {
+          // ignore if skipped on preview domain
+        }
+      });
+    }
     const sub = await subscribeBrowserWebPush(userId);
     notifyDiagnosticsChanged();
     if (sub) {

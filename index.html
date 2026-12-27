@@ -4121,8 +4121,13 @@
           await OneSignal.init({
             appId: "699c1640-1fe5-4912-b74f-5f7117bb3cf9",
             notifyButton: {
-              enable: true,
+              enable: false,
             },
+            autoResubscribe: false,
+            serviceWorkerParam: {
+              scope: "/push/onesignal/",
+            },
+            serviceWorkerPath: "OneSignalSDKWorker.js",
           });
         } catch (err) {
           console.warn("[OneSignal] Init skipped:", (err && err.message) || err);
