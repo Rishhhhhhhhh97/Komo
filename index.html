@@ -1895,6 +1895,26 @@
             transition: transform 0.28s var(--spring), opacity 0.2s ease;
         }
         #video-mini-pip.hidden { display: none !important; }
+        #meet-mini-pip {
+            position: fixed;
+            right: 14px;
+            bottom: calc(92px + env(safe-area-inset-bottom));
+            width: 136px;
+            height: 184px;
+            border-radius: 22px;
+            overflow: hidden;
+            z-index: 1150;
+            background: #07120c;
+            border: 1.5px solid rgba(74, 222, 128, 0.5);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 0 22px rgba(34, 197, 94, 0.24);
+            touch-action: none;
+            cursor: grab;
+            transition: transform 0.28s var(--spring), opacity 0.2s ease;
+        }
+        @media (min-width: 640px) {
+            #meet-mini-pip { width: 176px; height: 132px; border-radius: 20px; }
+        }
+        #meet-mini-pip.hidden { display: none !important; }
 
         /* Spotlight Overlay */
         #modal-spotlight {
@@ -5925,6 +5945,33 @@
         </div>
     </div>
 
+    <!-- Draggable Floating Minimized Conference Call PiP -->
+    <div id="meet-mini-pip" class="hidden" role="region" aria-label="Minimized conference call">
+        <video id="meet-mini-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover bg-[#06110b]" onclick="expandMeetRoom()"></video>
+        <div id="meet-mini-fallback" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#0b2317] to-[#050d09] pointer-events-none">
+            <div id="meet-mini-avatar" class="w-12 h-12 rounded-full bg-emerald-600/90 border border-emerald-300/40 flex items-center justify-center text-white text-lg font-extrabold shadow-lg">K</div>
+            <span id="meet-mini-count" class="mt-1.5 text-[10px] font-bold text-emerald-300/90 tabular-nums">1 live</span>
+        </div>
+        <div class="absolute inset-x-0 top-0 p-2 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between gap-1.5 pointer-events-none">
+            <div class="flex items-center gap-1 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                <span id="meet-mini-name" class="text-[11px] font-bold text-white truncate">Meeting</span>
+            </div>
+            <span id="meet-mini-timer" class="text-[10px] font-semibold text-emerald-300 tabular-nums shrink-0">0:00</span>
+        </div>
+        <div class="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/85 to-transparent flex items-center justify-between gap-1">
+            <button type="button" id="meet-mini-mute-btn" onclick="event.stopPropagation(); toggleMeetMute(); syncMeetMiniPip();" class="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center" aria-label="Toggle microphone">
+                <iconify-icon id="meet-mini-mute-icon" icon="lucide:mic" class="text-sm"></iconify-icon>
+            </button>
+            <button type="button" onclick="event.stopPropagation(); expandMeetRoom();" class="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center" aria-label="Expand conference call">
+                <iconify-icon icon="lucide:maximize-2" class="text-sm"></iconify-icon>
+            </button>
+            <button type="button" onclick="event.stopPropagation(); leaveMeetRoom(false);" class="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center" aria-label="Leave conference call">
+                <iconify-icon icon="lucide:phone-off" class="text-sm"></iconify-icon>
+            </button>
+        </div>
+    </div>
+
     <!-- Create Call Link Modal -->
     <div id="modal-create-call-link" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[300] hidden items-center justify-center p-4" onclick="if(event.target===this) closeCreateCallLinkModal()">
         <div class="glass-card-static bg-white/95 w-full max-w-md rounded-[30px] p-6 shadow-2xl space-y-4 fade-in-up max-h-[88vh] overflow-y-auto hide-scroll">
@@ -5983,22 +6030,31 @@
         <div id="meet-remote-audios" class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></div>
 
         <!-- Top Meeting Bar -->
-        <header class="meet-glass px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20" style="padding-top: max(10px, env(safe-area-inset-top));">
-            <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 min-w-0">
-                    <h2 id="meet-room-title" class="text-[15px] sm:text-base font-bold text-white truncate">Meeting Room</h2>
-                    <span id="meet-live-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                    <span id="meet-host-self-badge" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold shrink-0">HOST</span>
-                    <span id="meet-rec-indicator" class="komo-rec-pill hidden shrink-0"><span class="komo-rec-dot"></span><span id="meet-rec-timer">0:00</span></span>
-                </div>
-                <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5 min-w-0">
-                    <span id="meet-host-line" class="truncate">Hosted by ...</span>
-                    <span id="meet-host-bluetick" class="hidden inline-flex items-center shrink-0"></span>
-                    <span id="meet-timer-sep" class="hidden opacity-50">·</span>
-                    <span id="meet-call-timer" class="hidden font-semibold tabular-nums text-emerald-300 shrink-0">0:00</span>
+        <header class="meet-glass px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20" style="padding-top: max(10px, env(safe-area-inset-top));">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+                <button type="button" id="meet-back-btn" onclick="handleMeetHeaderBack()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" title="Back (keeps call live)" aria-label="Back">
+                    <iconify-icon icon="lucide:chevron-left" class="text-lg"></iconify-icon>
+                </button>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h2 id="meet-room-title" class="text-[15px] sm:text-base font-bold text-white truncate">Meeting Room</h2>
+                        <span id="meet-live-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span id="meet-host-self-badge" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold shrink-0">HOST</span>
+                        <span id="meet-rec-indicator" class="komo-rec-pill hidden shrink-0"><span class="komo-rec-dot"></span><span id="meet-rec-timer">0:00</span></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5 min-w-0">
+                        <span id="meet-host-line" class="truncate">Hosted by ...</span>
+                        <span id="meet-host-bluetick" class="hidden inline-flex items-center shrink-0"></span>
+                        <span id="meet-timer-sep" class="hidden opacity-50">·</span>
+                        <span id="meet-call-timer" class="hidden font-semibold tabular-nums text-emerald-300 shrink-0">0:00</span>
+                    </div>
                 </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="meet-pip-btn" onclick="enterMeetPip()" class="hidden px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white flex items-center gap-1 bouncy-tap" title="Picture-in-Picture" aria-label="Picture-in-Picture">
+                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-sm text-emerald-300"></iconify-icon>
+                    <span class="hidden sm:inline">PiP</span>
+                </button>
                 <button type="button" id="meet-count-badge" onclick="toggleMeetParticipantsPanel()" class="hidden px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 tabular-nums bouncy-tap" title="Participants & Host Controls">
                     <iconify-icon icon="lucide:users" class="text-sm text-emerald-400"></iconify-icon>
                     <span id="meet-count-num">1</span>
@@ -9109,7 +9165,8 @@
         function _hasMinimizedBackgroundCall() {
             const audioLive = !!((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && (typeof isCallMinimized !== 'undefined' && isCallMinimized);
             const videoLive = !!(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) && (typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized);
-            return audioLive || videoLive;
+            const meetLive = !!(typeof meetJoined !== 'undefined' && meetJoined) && (typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized);
+            return audioLive || videoLive || meetLive;
         }
 
         let _diMusicCollapseTimer = null;
@@ -9236,10 +9293,11 @@
 
             bindDynamicIslandSwipe();
 
-            const isVideoMode = !!(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized);
-            const isAudioMode = !!(((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && typeof isCallMinimized !== 'undefined' && isCallMinimized);
+            const isMeetMode = !!(typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized);
+            const isVideoMode = !isMeetMode && !!(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized);
+            const isAudioMode = !isMeetMode && !isVideoMode && !!(((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && typeof isCallMinimized !== 'undefined' && isCallMinimized);
 
-            if (!isVideoMode && !isAudioMode) {
+            if (!isMeetMode && !isVideoMode && !isAudioMode) {
                 callWrap.classList.add('hidden');
                 callWrap.classList.remove('flex');
                 if (!_diActiveToast) {
@@ -9277,7 +9335,28 @@
             const secBtn = document.getElementById('di-sec-btn');
             const secIcon = document.getElementById('di-sec-icon');
 
-            if (isVideoMode) {
+            if (isMeetMode) {
+                const roomTitle = (typeof meetRoomMeta !== 'undefined' && meetRoomMeta && meetRoomMeta.title) ? meetRoomMeta.title : 'Conference';
+                const pCount = (typeof meetParticipants !== 'undefined' && meetParticipants.size) ? meetParticipants.size : 1;
+                const tTxt = (document.getElementById('meet-call-timer') && document.getElementById('meet-call-timer').innerText) || '0:00';
+                if (dpEl) dpEl.src = defaultDP;
+                if (nameEl) nameEl.innerText = roomTitle;
+                if (btEl) { btEl.innerHTML = ''; btEl.classList.add('hidden'); }
+                if (subEl) subEl.innerText = `Meet · ${pCount} · ${tTxt}`;
+                if (modeIcon) modeIcon.setAttribute('icon', 'lucide:users');
+                if (waveEl) waveEl.classList.toggle('paused', !!(typeof meetMuted !== 'undefined' && meetMuted));
+                if (muteBtn && muteIcon) {
+                    const m = !!(typeof meetMuted !== 'undefined' && meetMuted);
+                    muteIcon.setAttribute('icon', m ? 'lucide:mic-off' : 'lucide:mic');
+                    muteBtn.classList.toggle('is-muted', m);
+                }
+                if (secBtn && secIcon) {
+                    const vOff = !(typeof meetVideoOn !== 'undefined' && meetVideoOn);
+                    secIcon.setAttribute('icon', vOff ? 'lucide:video-off' : 'lucide:video');
+                    secBtn.classList.toggle('is-muted', vOff);
+                    secBtn.classList.remove('is-active');
+                }
+            } else if (isVideoMode) {
                 const cached = (_vidPeerId && windowContactCache[_vidPeerId]) || {};
                 const peerName = (document.getElementById('vid-top-name') && document.getElementById('vid-top-name').innerText) || customNames[_vidPeerId] || cached.username || 'Video Call';
                 if (dpEl) dpEl.src = cached.dp || (document.getElementById('vid-peer-avatar') && document.getElementById('vid-peer-avatar').src) || defaultDP;
@@ -9326,6 +9405,10 @@
         }
 
         function expandActiveIslandCall() {
+            if (typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized) {
+                if (typeof expandMeetRoom === 'function') expandMeetRoom();
+                return;
+            }
             if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
                 if (typeof expandVideoCall === 'function') expandVideoCall();
                 return;
@@ -9333,7 +9416,9 @@
             if (typeof expandCallUI === 'function') expandCallUI();
         }
         function toggleActiveIslandMute() {
-            if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
+            if (typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized) {
+                if (typeof toggleMeetMute === 'function') toggleMeetMute();
+            } else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
                 if (typeof toggleVideoMute === 'function') toggleVideoMute();
             } else if (typeof toggleCallMute === 'function') {
                 toggleCallMute();
@@ -9341,7 +9426,9 @@
             syncDynamicIslandCall();
         }
         function toggleActiveIslandSecondary() {
-            if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
+            if (typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized) {
+                if (typeof toggleMeetVideo === 'function') toggleMeetVideo();
+            } else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
                 if (typeof toggleVideoCamera === 'function') toggleVideoCamera();
             } else if (typeof toggleCallSpeaker === 'function') {
                 toggleCallSpeaker();
@@ -9349,7 +9436,9 @@
             syncDynamicIslandCall();
         }
         function endActiveIslandCall() {
-            if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
+            if (typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized) {
+                if (typeof leaveMeetRoom === 'function') leaveMeetRoom(false);
+            } else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
                 if (typeof endVideoCall === 'function') endVideoCall(false);
             } else if (typeof endCall === 'function') {
                 endCall(false);
@@ -14332,7 +14421,8 @@
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC || !rawAudioTrack) return null;
             teardownVoiceFocusGraph();
-            const ctx = new AC();
+            let ctx;
+            try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
             if (ctx.state === 'suspended') ctx.resume().catch(() => {});
             const src = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
             // High-pass removes AC hum, fan noise, table rumble (<150 Hz)
@@ -14712,8 +14802,8 @@
             });
         }
 
-        // ===== Safe Spec-Compliant Opus SDP Tuning (Crystal-Clear Even on Terrible Networks!) =====
-        // Adds inband FEC (recovers lost packets), DTX (saves bandwidth), and caps voice bitrate at 28 kbps.
+        // ===== Ultra-Low-Latency Spec-Compliant Opus SDP Tuning =====
+        // 10ms frames (half default 20ms latency), mono wideband speech, inband FEC (recovers lost packets), DTX & lean 24 kbps cap.
         function enhanceOpusSdp(sdp) {
             if (!sdp || typeof sdp !== 'string') return sdp;
             try {
@@ -14738,8 +14828,12 @@
                         map['useinbandfec'] = '1';
                         map['usedtx'] = '1';
                         map['cbr'] = '0';
-                        map['maxaveragebitrate'] = '28000';
+                        map['stereo'] = '0';
+                        map['sprop-stereo'] = '0';
+                        map['maxplaybackrate'] = '48000';
+                        map['maxaveragebitrate'] = '24000';
                         map['minptime'] = '10';
+                        map['ptime'] = '10';
                         lines[i] = fmtpPrefix + Object.keys(map).map(k => `${k}=${map[k]}`).join(';');
                         break;
                     }
@@ -14747,7 +14841,7 @@
                 if (!found) {
                     const rtpIdx = lines.findIndex(l => l.startsWith(`a=rtpmap:${opusPt} `));
                     if (rtpIdx >= 0) {
-                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;useinbandfec=1;usedtx=1;cbr=0;maxaveragebitrate=28000`);
+                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;ptime=10;stereo=0;sprop-stereo=0;maxplaybackrate=48000;useinbandfec=1;usedtx=1;cbr=0;maxaveragebitrate=24000`);
                     }
                 }
                 return lines.join('\r\n');
@@ -14763,10 +14857,10 @@
                     const track = receiver.track;
                     if (!track) return;
                     if ('playoutDelayHint' in receiver) {
-                        receiver.playoutDelayHint = track.kind === 'video' ? 0.12 : 0.10;
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.02 : 0;
                     }
                     if ('jitterBufferTarget' in receiver) {
-                        receiver.jitterBufferTarget = track.kind === 'video' ? 120 : 90;
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 40 : 20;
                     }
                 });
             } catch (_) {}
@@ -14783,7 +14877,7 @@
                             if (params && params.encodings && params.encodings[0]) {
                                 params.encodings[0].networkPriority = 'high';
                                 params.encodings[0].priority = 'high';
-                                params.encodings[0].maxBitrate = 28000;
+                                params.encodings[0].maxBitrate = 24000;
                                 sender.setParameters(params).catch(() => {});
                             }
                         } catch (_) {}
@@ -14814,6 +14908,7 @@
                 tuneAudioAndVideoReceivers(pc);
                 const remoteAudio = document.getElementById('call-remote-audio');
                 if (remoteAudio && event.streams && event.streams[0]) {
+                    remoteAudio.disableRemotePlayback = true;
                     remoteAudio.srcObject = event.streams[0];
                     remoteAudio.muted = false;
                     remoteAudio.onpause = () => {
@@ -17678,7 +17773,12 @@
             if (!cleanId) return;
             meetActiveRoomId = cleanId;
             meetJoined = false;
+            _isMeetMinimized = false;
             _meetPreferredStartVideo = Boolean(opts && opts.startVideo);
+            const _mMiniReset = document.getElementById('meet-mini-pip');
+            if (_mMiniReset) _mMiniReset.classList.add('hidden');
+            const _mPipBtnReset = document.getElementById('meet-pip-btn');
+            if (_mPipBtnReset) _mPipBtnReset.classList.add('hidden');
             document.documentElement.classList.add('komo-in-call-link');
 
             const roomView = document.getElementById('view-call-room');
@@ -17971,9 +18071,11 @@
         function attachMeetRemoteStreamToTile(socketId, stream) {
             const vid = document.getElementById('meet-video-' + socketId);
             if (!vid) return;
+            vid.disableRemotePlayback = true;
             if (vid.srcObject !== stream) vid.srcObject = stream;
             vid.muted = (socketId === meetSelfSocketId);
             vid.play().catch(() => {});
+            if (typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized && typeof syncMeetMiniPip === 'function') syncMeetMiniPip();
         }
 
         async function renegotiateMeetPeer(remoteSocketId) {
@@ -17981,9 +18083,10 @@
             const s = window.getKomoSocket && window.getKomoSocket();
             if (!pc || !s || !meetActiveRoomId) return;
             try {
-                const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                const rawOffer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
                 await pc.setLocalDescription(offer);
-                s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: remoteSocketId, signal: { type: 'offer', sdp: pc.localDescription } });
+                s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: remoteSocketId, signal: { type: 'offer', sdp: offer } });
             } catch (_) {}
         }
 
@@ -17995,6 +18098,7 @@
                 const maxFps = peerCount >= 4 ? 16 : (peerCount >= 2 ? 20 : 24);
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
+                        try { if ('contentHint' in sender.track) sender.track.contentHint = 'motion'; } catch (_) {}
                         const params = sender.getParameters();
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
                         params.encodings[0].maxBitrate = targetBitrate;
@@ -18003,9 +18107,10 @@
                         params.degradationPreference = 'maintain-framerate';
                         sender.setParameters(params).catch(() => {});
                     } else if (sender.track && sender.track.kind === 'audio' && typeof sender.getParameters === 'function') {
+                        try { if ('contentHint' in sender.track) sender.track.contentHint = 'speech'; } catch (_) {}
                         const params = sender.getParameters();
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
-                        params.encodings[0].maxBitrate = 28000;
+                        params.encodings[0].maxBitrate = 24000;
                         params.encodings[0].priority = 'high';
                         params.encodings[0].networkPriority = 'high';
                         sender.setParameters(params).catch(() => {});
@@ -18058,6 +18163,7 @@
                             audioEl.id = 'meet-audio-' + remoteSocketId;
                             audioEl.autoplay = true;
                             audioEl.playsInline = true;
+                            audioEl.disableRemotePlayback = true;
                             pool.appendChild(audioEl);
                         }
                         audioEl.srcObject = new MediaStream([ev.track]);
@@ -18085,12 +18191,13 @@
 
             if (isInitiator && s) {
                 try {
-                    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                    const rawOffer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                    const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
                     await pc.setLocalDescription(offer);
                     s.emit('meet:signal', {
                         roomId: meetActiveRoomId,
                         toSocketId: remoteSocketId,
-                        signal: { type: 'offer', sdp: pc.localDescription }
+                        signal: { type: 'offer', sdp: offer }
                     });
                 } catch (e) {
                     console.warn('Meet offer error:', e);
@@ -18115,7 +18222,9 @@
             try {
                 const AC = window.AudioContext || window.webkitAudioContext;
                 if (!AC) return;
-                if (!meetAudioCtx) meetAudioCtx = new AC();
+                if (!meetAudioCtx) {
+                    try { meetAudioCtx = new AC({ latencyHint: 'interactive' }); } catch (_) { meetAudioCtx = new AC(); }
+                }
                 if (meetAudioCtx.state === 'suspended') meetAudioCtx.resume().catch(() => {});
                 const source = meetAudioCtx.createMediaStreamSource(stream);
                 const analyser = meetAudioCtx.createAnalyser();
@@ -18340,12 +18449,14 @@
             bindMeetSocketEvents();
 
             meetJoined = true;
+            _isMeetMinimized = false;
             meetMuted = false;
             meetOnHold = false;
             meetSpeakerOn = true;
             meetScreenSharing = false;
             meetPinnedSocketId = null;
             updateMeetControlsUI();
+            pushNavLayer('meet-room-screen', () => minimizeMeetRoom(true));
 
             startCallKeepalive((meetRoomMeta && meetRoomMeta.title) || 'Meeting', '', { enterpriseName: (meetRoomMeta && meetRoomMeta.hostName) ? 'Hosted by ' + meetRoomMeta.hostName : 'Kōmō Conference' });
             acquireCallWakeLock();
@@ -18358,6 +18469,8 @@
             if (ws) ws.classList.remove('hidden');
             const dock = document.getElementById('meet-dock');
             dock.classList.remove('hidden'); dock.classList.add('flex');
+            const pipBtnEl = document.getElementById('meet-pip-btn');
+            if (pipBtnEl) pipBtnEl.classList.remove('hidden');
             document.getElementById('meet-count-badge').classList.remove('hidden');
             document.getElementById('meet-live-dot').classList.remove('hidden');
             document.getElementById('meet-call-timer').classList.remove('hidden');
@@ -18370,8 +18483,14 @@
                 meetSecs++;
                 const m = Math.floor(meetSecs / 60);
                 const sec = meetSecs % 60;
+                const formatted = `${m}:${sec.toString().padStart(2, '0')}`;
                 const el = document.getElementById('meet-call-timer');
-                if (el) el.innerText = `${m}:${sec.toString().padStart(2, '0')}`;
+                if (el) el.innerText = formatted;
+                if (_isMeetMinimized) {
+                    const mt = document.getElementById('meet-mini-timer');
+                    if (mt) mt.innerText = formatted;
+                    if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+                }
             }, 1000);
 
             resetMeetEndBtnFade();
@@ -18443,6 +18562,10 @@
             if (me) { me.muted = meetMuted; updateMeetTileDOM(meetSelfSocketId, me); }
             const s = window.getKomoSocket && window.getKomoSocket();
             if (s && meetJoined) s.emit('meet:update', { muted: meetMuted });
+            if (_isMeetMinimized) {
+                syncMeetMiniPip();
+                if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+            }
         }
 
         async function toggleMeetVideo(forceOff = false) {
@@ -18622,11 +18745,23 @@
             const s = window.getKomoSocket && window.getKomoSocket();
             if (s && meetJoined) s.emit('meet:leave');
             meetJoined = false;
+            _isMeetMinimized = false;
             meetSelfIsHost = false;
             _meetSelfSpeaking = false;
             meetVideoOn = false;
             meetScreenSharing = false;
             meetPinnedSocketId = null;
+            const _mMiniHide = document.getElementById('meet-mini-pip');
+            if (_mMiniHide) _mMiniHide.classList.add('hidden');
+            const _mPipBtnHide = document.getElementById('meet-pip-btn');
+            if (_mPipBtnHide) _mPipBtnHide.classList.add('hidden');
+            try {
+                if (document.pictureInPictureElement && document.pictureInPictureElement.id && document.pictureInPictureElement.id.startsWith('meet-video-')) {
+                    document.exitPictureInPicture().catch(() => {});
+                }
+            } catch (_) {}
+            if (typeof popNavLayer === 'function') popNavLayer('meet-room-screen', false);
+            if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
 
             if (meetScreenStream) {
                 meetScreenStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
@@ -18697,6 +18832,188 @@
                 document.getElementById('view-auth').classList.remove('hidden');
             }
         }
+
+        // ===== Conference Call Back / Minimize + Draggable & Native PiP =====
+        let _isMeetMinimized = false;
+        let _meetMiniPipDragInit = false;
+
+        function handleMeetHeaderBack() {
+            if (meetJoined) {
+                minimizeMeetRoom(false);
+            } else {
+                leaveMeetRoom(true);
+            }
+        }
+
+        function initMeetMiniPipDrag() {
+            if (_meetMiniPipDragInit) return;
+            const pip = document.getElementById('meet-mini-pip');
+            if (!pip) return;
+            _meetMiniPipDragInit = true;
+            let drag = false, moved = false, sx = 0, sy = 0, sl = 0, st = 0;
+            pip.addEventListener('pointerdown', (e) => {
+                if (e.target && e.target.closest && e.target.closest('button')) return;
+                drag = true; moved = false;
+                const r = pip.getBoundingClientRect();
+                sx = e.clientX; sy = e.clientY; sl = r.left; st = r.top;
+                try { pip.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+            pip.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
+                const r = pip.getBoundingClientRect();
+                const nl = Math.max(8, Math.min(window.innerWidth - r.width - 8, sl + (e.clientX - sx)));
+                const nt = Math.max(54, Math.min(window.innerHeight - r.height - 16, st + (e.clientY - sy)));
+                pip.style.left = nl + 'px'; pip.style.top = nt + 'px'; pip.style.right = 'auto'; pip.style.bottom = 'auto';
+            });
+            const endD = (e) => {
+                if (!drag) return;
+                drag = false;
+                try { pip.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (!moved && e.type === 'pointerup') expandMeetRoom();
+            };
+            pip.addEventListener('pointerup', endD);
+            pip.addEventListener('pointercancel', endD);
+        }
+
+        function _pickBestMeetPipVideoSource() {
+            // Priority: pinned live remote > any live remote > local camera
+            const candidates = [];
+            if (meetPinnedSocketId && meetPinnedSocketId !== meetSelfSocketId) candidates.push(meetPinnedSocketId);
+            for (const sid of meetRemoteStreams.keys()) {
+                if (!candidates.includes(sid)) candidates.push(sid);
+            }
+            for (const sid of candidates) {
+                const st = meetRemoteStreams.get(sid);
+                const p = meetParticipants.get(sid);
+                if (st && st.getVideoTracks().some(t => t.readyState === 'live' && t.enabled) && (!p || !p.videoOff || p.screenSharing)) {
+                    const el = document.getElementById('meet-video-' + sid);
+                    return { socketId: sid, stream: st, el, name: (p && p.name) || 'Participant', isSelf: false };
+                }
+            }
+            if (meetLocalStream && meetVideoOn && meetLocalStream.getVideoTracks().some(t => t.readyState === 'live')) {
+                const el = document.getElementById('meet-video-' + meetSelfSocketId);
+                return { socketId: meetSelfSocketId, stream: meetLocalStream, el, name: (meetRoomMeta && meetRoomMeta.title) || 'You', isSelf: true };
+            }
+            return null;
+        }
+
+        function syncMeetMiniPip() {
+            const mini = document.getElementById('meet-mini-pip');
+            if (!mini) return;
+            const showMini = !!(meetJoined && _isMeetMinimized);
+            mini.classList.toggle('hidden', !showMini);
+            if (!showMini) return;
+            initMeetMiniPipDrag();
+
+            const mv = document.getElementById('meet-mini-video');
+            const fb = document.getElementById('meet-mini-fallback');
+            const av = document.getElementById('meet-mini-avatar');
+            const cnt = document.getElementById('meet-mini-count');
+            const nameEl = document.getElementById('meet-mini-name');
+            const timerEl = document.getElementById('meet-mini-timer');
+            const muteIcon = document.getElementById('meet-mini-mute-icon');
+            const muteBtn = document.getElementById('meet-mini-mute-btn');
+
+            const src = _pickBestMeetPipVideoSource();
+            if (mv && src && src.stream) {
+                mv.disableRemotePlayback = true;
+                if (mv.srcObject !== src.stream) mv.srcObject = src.stream;
+                mv.style.transform = src.isSelf && !meetScreenSharing ? 'scaleX(-1)' : 'none';
+                mv.style.display = 'block';
+                mv.play().catch(() => {});
+                if (fb) fb.classList.add('hidden');
+            } else {
+                if (mv) { mv.srcObject = null; mv.style.display = 'none'; }
+                if (fb) fb.classList.remove('hidden');
+            }
+
+            const title = (meetRoomMeta && meetRoomMeta.title) || (src && src.name) || 'Meeting';
+            if (nameEl) nameEl.innerText = title;
+            if (av) av.innerText = getMeetInitial(title);
+            const pCount = Math.max(1, meetParticipants.size || 1);
+            if (cnt) cnt.innerText = `${pCount} live`;
+            const topTimer = document.getElementById('meet-call-timer');
+            if (timerEl && topTimer) timerEl.innerText = topTimer.innerText || '0:00';
+            if (muteIcon) muteIcon.setAttribute('icon', meetMuted ? 'lucide:mic-off' : 'lucide:mic');
+            if (muteBtn) muteBtn.className = meetMuted
+                ? 'w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center'
+                : 'w-8 h-8 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center';
+        }
+
+        function minimizeMeetRoom(fromPop = false) {
+            if (!meetJoined) {
+                leaveMeetRoom(true);
+                return;
+            }
+            _isMeetMinimized = true;
+            document.documentElement.classList.remove('komo-in-call-link');
+            const roomView = document.getElementById('view-call-room');
+            if (roomView) roomView.classList.add('hidden');
+            if (currentUser && currentUser.username) {
+                const vm = document.getElementById('view-main');
+                if (vm && vm.classList.contains('hidden')) bootApp();
+            }
+            syncMeetMiniPip();
+            if (typeof popNavLayer === 'function') popNavLayer('meet-room-screen', fromPop);
+            if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+            if (typeof notifyNativePipRatio === 'function') notifyNativePipRatio('conference');
+        }
+
+        function expandMeetRoom() {
+            if (!meetJoined) {
+                const mini = document.getElementById('meet-mini-pip');
+                if (mini) mini.classList.add('hidden');
+                _isMeetMinimized = false;
+                if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+                return;
+            }
+            _isMeetMinimized = false;
+            const mini = document.getElementById('meet-mini-pip');
+            if (mini) mini.classList.add('hidden');
+            document.documentElement.classList.add('komo-in-call-link');
+            const roomView = document.getElementById('view-call-room');
+            if (roomView) roomView.classList.remove('hidden');
+            document.querySelectorAll('#meet-remote-audios audio').forEach(a => {
+                if (a.srcObject && !meetOnHold) a.play().catch(() => {});
+            });
+            document.querySelectorAll('#meet-grid video').forEach(v => {
+                if (v.srcObject) v.play().catch(() => {});
+            });
+            if (typeof pushNavLayer === 'function') pushNavLayer('meet-room-screen', () => minimizeMeetRoom(true));
+            if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+            resetMeetEndBtnFade();
+        }
+
+        async function enterMeetPip() {
+            if (!meetJoined) return;
+            // Try native OS Picture-in-Picture first when a live video element is ready;
+            // always fall back seamlessly to Kōmō's draggable floating PiP card (#meet-mini-pip).
+            const src = _pickBestMeetPipVideoSource();
+            if (src && src.el && document.pictureInPictureEnabled && typeof src.el.requestPictureInPicture === 'function') {
+                try {
+                    if (src.el.readyState >= 2) {
+                        if (document.pictureInPictureElement === src.el) {
+                            await document.exitPictureInPicture();
+                            return;
+                        }
+                        if (!src.el._komoPipBound) {
+                            src.el._komoPipBound = true;
+                            src.el.addEventListener('leavepictureinpicture', () => {
+                                if (meetJoined && _isMeetMinimized) syncMeetMiniPip();
+                            });
+                        }
+                        await src.el.requestPictureInPicture();
+                    }
+                } catch (_) {}
+            }
+            minimizeMeetRoom(false);
+        }
+
+        window.handleMeetHeaderBack = handleMeetHeaderBack;
+        window.minimizeMeetRoom = minimizeMeetRoom;
+        window.expandMeetRoom = expandMeetRoom;
+        window.enterMeetPip = enterMeetPip;
 
         document.addEventListener('visibilitychange', () => {
             if (meetJoined && !meetOnHold) {
@@ -18986,7 +19303,7 @@
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
                         params.encodings[0].maxBitrate = targetBitrate;
                         params.encodings[0].maxFramerate = maxFps;
-                        params.degradationPreference = 'balanced';
+                        params.degradationPreference = 'maintain-framerate';
                         sender.setParameters(params).catch(() => {});
                     }
                 });
