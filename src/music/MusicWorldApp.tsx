@@ -1214,17 +1214,17 @@ export const MusicWorldApp: React.FC = () => {
               className="relative z-30 shrink-0 px-4 sm:px-6 lg:px-10 pb-3 flex items-center justify-between gap-3 bg-black border-b border-white/[0.08]"
               style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 min-h-[40px]">
                 <LiquidGlassButton size="pill" appearance="dark" onClick={() => exitWorld()}>
                   <ArrowLeft className="w-4 h-4 text-white/85" />
                   <span>Chat</span>
                 </LiquidGlassButton>
-                <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
+                <h1 className="text-[19px] sm:text-xl font-bold tracking-tight text-white truncate leading-none m-0">
                   {activeTab === 'home' ? 'Listen Now' : activeTab === 'search' ? 'Discover' : 'Library'}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0 min-h-[40px]">
                 <LiquidGlassButton
                   size="icon"
                   appearance="dark"
@@ -2081,8 +2081,8 @@ export const MusicWorldApp: React.FC = () => {
                         onClick={() => setActiveTab(id)}
                         className="flex-1 !px-2 !h-10"
                       >
-                        <Icon className="w-4 h-4" />
-                        <span className="text-[11.5px]">{label}</span>
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="text-[11.5px] leading-none">{label}</span>
                       </LiquidGlassButton>
                     );
                   })}
@@ -2092,8 +2092,8 @@ export const MusicWorldApp: React.FC = () => {
                     onClick={() => exitWorld()}
                     className="!h-10 !px-3"
                   >
-                    <MessageCircle className="w-4 h-4 text-white/85" />
-                    <span className="text-[11.5px]">Chat</span>
+                    <MessageCircle className="w-4 h-4 text-white/85 shrink-0" />
+                    <span className="text-[11.5px] leading-none">Chat</span>
                   </LiquidGlassButton>
                 </div>
               </nav>

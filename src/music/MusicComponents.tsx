@@ -685,21 +685,21 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
             style={{ paddingTop: 'max(14px, env(safe-area-inset-top))' }}
           >
             <div className="w-10 h-1 rounded-full bg-white/25 mb-3" />
-            <div className="w-full max-w-md flex items-center justify-between gap-3">
+            <div className="w-full max-w-md flex items-center justify-between gap-3 min-h-[40px]">
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Minimize player"
-                className="w-9 h-9 rounded-full bg-[#141414] hover:bg-[#1f1f1f] text-white/90 flex items-center justify-center active:scale-90 transition-transform shrink-0"
+                className="w-9 h-9 rounded-full bg-[#141414] hover:bg-[#1f1f1f] text-white/90 inline-flex items-center justify-center leading-none active:scale-90 transition-transform shrink-0"
               >
                 <ChevronDown className="w-5 h-5" />
               </button>
 
-              <div className="min-w-0 flex-1 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
+              <div className="min-w-0 flex-1 text-center flex flex-col items-center justify-center">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45 leading-none m-0">
                   {panelMode === 'lyrics' ? 'Lyrics' : panelMode === 'queue' ? 'Up Next' : 'Now Playing'}
                 </p>
-                <p className="text-xs font-semibold text-white/80 truncate mt-0.5">
+                <p className="text-xs font-semibold text-white/80 truncate leading-tight mt-1 m-0 max-w-full">
                   {track.album || track.artist || 'Kōmō Music'}
                 </p>
               </div>
@@ -708,7 +708,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
                 type="button"
                 onClick={onAddPlaylist}
                 aria-label="Add to playlist"
-                className="w-9 h-9 rounded-full bg-[#141414] hover:bg-[#1f1f1f] text-white/90 flex items-center justify-center active:scale-90 transition-transform shrink-0"
+                className="w-9 h-9 rounded-full bg-[#141414] hover:bg-[#1f1f1f] text-white/90 inline-flex items-center justify-center leading-none active:scale-90 transition-transform shrink-0"
               >
                 <ListPlus className="w-4 h-4" />
               </button>
@@ -775,7 +775,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
                             ref={isActive ? activeLyricRef : undefined}
                             type="button"
                             onClick={() => onSeek(line.timeMs / 1000)}
-                            className={`block w-full text-left leading-[1.28] tracking-tight transition-all duration-200 origin-left ${
+                            className={`mw-lyric-btn block w-full text-left leading-[1.28] tracking-tight transition-all duration-200 origin-left ${
                               isActive
                                 ? 'text-[24px] sm:text-[26px] font-bold text-white'
                                 : isNear

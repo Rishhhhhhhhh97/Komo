@@ -197,7 +197,7 @@ export const LiquidGlassButton: React.FC<LiquidGlassButtonProps> = ({
       type={type}
       whileTap={interactive ? { scale: 0.9 } : undefined}
       transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.6 }}
-      className={`relative inline-flex items-center justify-center overflow-hidden select-none whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-45 disabled:pointer-events-none ${sizeClasses} ${textCls} ${className}`}
+      className={`mw-btn-core relative inline-flex items-center justify-center leading-none overflow-hidden select-none whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-45 disabled:pointer-events-none ${sizeClasses} ${textCls} ${className}`}
       style={{
         background: bgCss,
         border: borderCss,
@@ -205,7 +205,7 @@ export const LiquidGlassButton: React.FC<LiquidGlassButtonProps> = ({
       }}
       {...rest}
     >
-      <span className="relative z-10 inline-flex items-center justify-center gap-1.5">{children}</span>
+      <span className="relative z-10 inline-flex items-center justify-center gap-1.5 leading-none">{children}</span>
     </motion.button>
   );
 };

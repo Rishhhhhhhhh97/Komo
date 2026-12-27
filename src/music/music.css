@@ -7,6 +7,39 @@
   color: #f8fafc;
 }
 
+/* Lock icon, button & logo vertical centering (prevents Tailwind v3 CDN vs v4 cascade shift) */
+#music-world-root svg {
+  display: block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+#music-world-root header {
+  min-height: 58px;
+}
+#music-world-root header h1,
+#music-world-root header h2,
+#music-world-root header p {
+  margin: 0;
+  line-height: 1.15;
+}
+#music-world-root .mw-btn-core {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+#music-world-root .mw-btn-core > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+#music-world-root nav button span {
+  line-height: 1;
+}
+
 .mw-hide-scroll {
   -ms-overflow-style: none;
   scrollbar-width: none;

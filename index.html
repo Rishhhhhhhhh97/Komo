@@ -401,6 +401,12 @@
         }
         #main-header-title.komo-wordmark {
             font-size: 31px !important;
+            line-height: 1.15 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            margin: 0 !important;
+            padding: 2px 4px 2px 0 !important;
+            vertical-align: middle !important;
             background: linear-gradient(135deg, #10b981 0%, #059669 55%, #0ea5e9 100%);
             -webkit-background-clip: text;
             background-clip: text;
@@ -2779,15 +2785,15 @@
         }
         .meet-ctrl-btn:active { transform: scale(0.91); }
 
-        /* ===== Fixed Punch-Hole Camera iPhone Dynamic Island (Pure #000, Zero Text, Bouncy In/Out) ===== */
+        /* ===== Floating Draggable & Pinnable Dynamic Island (Pure #000, Zero Text, 120 FPS) ===== */
         #komo-dynamic-island {
             position: fixed;
-            top: max(6px, env(safe-area-inset-top));
-            left: 50%;
+            top: var(--komo-di-top, max(8px, calc(env(safe-area-inset-top, 0px) * 0.18)));
+            left: var(--komo-di-left, 50%);
             transform: translate3d(-50%, 0, 0) scale(1);
             z-index: 1080;
             width: max-content;
-            max-width: calc(100vw - 24px);
+            max-width: calc(100vw - 16px);
             border-radius: 9999px;
             background: #000000;
             border: 1px solid rgba(255, 255, 255, 0.09);
@@ -2797,13 +2803,21 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
+            cursor: grab;
             transition: transform 0.34s cubic-bezier(0.22, 1.56, 0.36, 1), opacity 0.2s ease, min-width 0.32s cubic-bezier(0.22, 1.46, 0.36, 1), height 0.28s cubic-bezier(0.22, 1.46, 0.36, 1), padding 0.24s ease;
-            will-change: transform, opacity;
+            will-change: transform, opacity, left, top;
             user-select: none;
             -webkit-user-select: none;
-            touch-action: manipulation;
+            touch-action: none;
             overflow: hidden;
+        }
+        #komo-dynamic-island.di-dragging {
+            transition: none !important;
+            animation: none !important;
+            cursor: grabbing;
+            transform: translate3d(-50%, 0, 0) scale(1.05);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
+            border-color: rgba(255, 255, 255, 0.24);
         }
         #komo-dynamic-island > * { position: relative; z-index: 1; }
         #komo-dynamic-island.island-idle {
@@ -2901,8 +2915,11 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            line-height: 1;
+            padding: 0;
             transition: transform 0.24s cubic-bezier(0.22, 1.56, 0.36, 1), background-color 0.16s ease;
         }
+        .di-ctrl-btn iconify-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
         .di-ctrl-btn:active { transform: scale(0.82); }
         .di-ctrl-btn.is-active { background: #ffffff; color: #000000; }
         .di-ctrl-btn.is-muted { background: #ef4444; color: #ffffff; }
@@ -4970,6 +4987,51 @@
                         <button type="button" id="setting-fullscreen-btn" onclick="toggleKomoFullscreen()" class="px-4 py-2 rounded-xl komo-emerald-glass-btn text-xs font-bold shrink-0 bouncy-tap">
                             Fullscreen
                         </button>
+                    </div>
+                    <div class="p-5 flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-slate-200 text-xl shrink-0">
+                                    <iconify-icon icon="lucide:move"></iconify-icon>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-bold text-[15px] text-slate-900">Dynamic Island</h3>
+                                    <p class="text-[11.5px] text-slate-500 mt-0.5">Drag it anywhere to pin — stays right where you leave it</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="_showDiAlignPreview(6000)" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 text-white flex items-center justify-center gap-1.5 bouncy-tap">
+                                <iconify-icon icon="lucide:hand" class="text-sm"></iconify-icon>
+                                <span>Show &amp; Drag</span>
+                            </button>
+                            <button type="button" onclick="resetDynamicIslandCameraAlign()" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 bouncy-tap">
+                                <iconify-icon icon="lucide:rotate-ccw" class="text-sm"></iconify-icon>
+                                <span>Reset Top</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-5 flex flex-col gap-3">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-400/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 text-xl shrink-0">
+                                <iconify-icon icon="lucide:music-2"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15px] text-slate-900">Call Sounds</h3>
+                                <p class="text-[11.5px] text-slate-500 mt-0.5">Preview normal phone ringing &amp; incoming ringtone</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="btn-preview-outgoing" onclick="previewKomoCallSound('outgoing')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 bouncy-tap">
+                                <iconify-icon icon="lucide:phone-outgoing" class="text-sm"></iconify-icon>
+                                <span>Test Ringing</span>
+                            </button>
+                            <button type="button" id="btn-preview-incoming" onclick="previewKomoCallSound('incoming')" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 bouncy-tap">
+                                <iconify-icon icon="lucide:phone-incoming" class="text-sm"></iconify-icon>
+                                <span>Test Ringtone</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="setting-install-card" class="p-5 flex justify-between items-center gap-4">
@@ -7736,6 +7798,38 @@
             syncFullscreenUI();
         }
 
+        // Dynamic Island Drag-to-Pin Preview & Reset Helpers
+        let _diAlignPreviewTimer = null;
+        function _showDiAlignPreview(durationMs = 6000) {
+            const island = document.getElementById('komo-dynamic-island');
+            if (!island) return;
+            if (typeof bindDynamicIslandSwipe === 'function') bindDynamicIslandSwipe();
+            const callWrap = document.getElementById('di-call-wrap');
+            const toastWrap = document.getElementById('di-toast-wrap');
+            const musicWrap = document.getElementById('di-music-wrap');
+            if (island.classList.contains('island-idle')) {
+                if (toastWrap) { toastWrap.classList.add('hidden'); toastWrap.classList.remove('flex'); }
+                if (musicWrap) { musicWrap.classList.add('hidden'); musicWrap.classList.remove('flex'); }
+                if (callWrap) { callWrap.classList.remove('hidden'); callWrap.classList.add('flex'); }
+                island.classList.remove('island-idle', 'di-expanded');
+                island.classList.add('island-call');
+                island.dataset.alignPreview = '1';
+                if (typeof _restoreDynamicIslandPos === 'function') _restoreDynamicIslandPos();
+            }
+            if (_diAlignPreviewTimer) clearTimeout(_diAlignPreviewTimer);
+            _diAlignPreviewTimer = setTimeout(() => hideDynamicIslandAlignPreview(), durationMs);
+        }
+        function hideDynamicIslandAlignPreview() {
+            const island = document.getElementById('komo-dynamic-island');
+            if (!island || island.dataset.alignPreview !== '1') return;
+            delete island.dataset.alignPreview;
+            if (typeof syncDynamicIslandCall === 'function') syncDynamicIslandCall();
+        }
+        function resetDynamicIslandCameraAlign() {
+            if (typeof _resetDynamicIslandPos === 'function') _resetDynamicIslandPos();
+            _showDiAlignPreview(2600);
+        }
+
         function syncFullscreenUI() {
             const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
             const btn = document.getElementById('setting-fullscreen-btn');
@@ -9217,35 +9311,143 @@
         window._diJustDragged = false;
         const KOMO_DI_POS_KEY = 'komo_di_pos_v1';
 
-        // Always keep the Dynamic Island fixed right over the punch-hole camera (no floating drag)
-        function _applyDynamicIslandPos() {}
-        function _resetDynamicIslandPos() {
+        // Freely floating & draggable Dynamic Island — stays permanently pinned where the user drops it
+        function _loadDynamicIslandPos() {
+            try {
+                const raw = localStorage.getItem(KOMO_DI_POS_KEY);
+                if (!raw) return null;
+                const p = JSON.parse(raw);
+                if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return { x: p.x, y: p.y };
+            } catch (_) {}
+            return null;
+        }
+        function _clampDynamicIslandPos(x, y, island) {
+            const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 720;
+            const rect = island ? island.getBoundingClientRect() : null;
+            const w = Math.max(96, Math.min(vw - 12, (rect && rect.width) ? rect.width : 120));
+            const h = Math.max(30, (rect && rect.height) ? rect.height : 36);
+            const halfW = w / 2;
+            const minX = halfW + 6;
+            const maxX = Math.max(minX, vw - halfW - 6);
+            const minY = 6;
+            const maxY = Math.max(minY, vh - h - 6);
+            return {
+                x: Math.max(minX, Math.min(maxX, x)),
+                y: Math.max(minY, Math.min(maxY, y))
+            };
+        }
+        function _applyDynamicIslandPos(pos) {
             const island = document.getElementById('komo-dynamic-island');
             if (!island) return;
-            delete island.dataset.customPos;
-            island.style.left = '';
-            island.style.top = '';
-            island.style.transform = '';
-            try { localStorage.removeItem(KOMO_DI_POS_KEY); } catch (e) {}
+            if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) {
+                delete island.dataset.customPos;
+                island.style.removeProperty('--komo-di-left');
+                island.style.removeProperty('--komo-di-top');
+                return;
+            }
+            const clamped = _clampDynamicIslandPos(pos.x, pos.y, island);
+            island.dataset.customPos = '1';
+            island.style.setProperty('--komo-di-left', `${Math.round(clamped.x)}px`);
+            island.style.setProperty('--komo-di-top', `${Math.round(clamped.y)}px`);
         }
-        function _restoreDynamicIslandPos() { _resetDynamicIslandPos(); }
+        function _saveDynamicIslandPos(pos) {
+            try {
+                localStorage.setItem(KOMO_DI_POS_KEY, JSON.stringify({ x: Math.round(pos.x), y: Math.round(pos.y) }));
+            } catch (_) {}
+        }
+        function _resetDynamicIslandPos() {
+            try { localStorage.removeItem(KOMO_DI_POS_KEY); } catch (_) {}
+            _applyDynamicIslandPos(null);
+        }
+        function _restoreDynamicIslandPos() {
+            const saved = _loadDynamicIslandPos();
+            _applyDynamicIslandPos(saved);
+        }
 
         function bindDynamicIslandSwipe() {
             if (_diSwipeBound) return;
             const island = document.getElementById('komo-dynamic-island');
             if (!island) return;
             _diSwipeBound = true;
-            _resetDynamicIslandPos();
+            _restoreDynamicIslandPos();
+
+            let activeId = null;
+            let startX = 0;
             let startY = 0;
-            island.addEventListener('pointerdown', (e) => {
-                startY = e.clientY || 0;
-            }, { passive: true });
-            island.addEventListener('pointerup', (e) => {
-                if (_diActiveToast && (startY - (e.clientY || 0)) > 20) {
-                    closeToast(false);
+            let baseCenterX = 0;
+            let baseTopY = 0;
+            let isDragging = false;
+            let lastPos = null;
+            let dragClearTimer = null;
+
+            const onDown = (e) => {
+                if (island.classList.contains('island-idle')) return;
+                if (e.button !== undefined && e.button !== 0) return;
+                activeId = e.pointerId;
+                startX = e.clientX;
+                startY = e.clientY;
+                const rect = island.getBoundingClientRect();
+                baseCenterX = rect.left + rect.width / 2;
+                baseTopY = rect.top;
+                isDragging = false;
+                lastPos = null;
+            };
+
+            const onMove = (e) => {
+                if (activeId === null || e.pointerId !== activeId) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                if (!isDragging) {
+                    if (Math.hypot(dx, dy) < 6) return;
+                    isDragging = true;
+                    window._diJustDragged = true;
+                    if (dragClearTimer) { clearTimeout(dragClearTimer); dragClearTimer = null; }
+                    // Pause auto-collapse while user is dragging/repositioning
+                    if (_diAlignPreviewTimer) { clearTimeout(_diAlignPreviewTimer); _diAlignPreviewTimer = null; }
+                    island.classList.add('di-dragging');
+                    try { island.setPointerCapture(activeId); } catch (_) {}
                 }
+                const next = _clampDynamicIslandPos(baseCenterX + dx, baseTopY + dy, island);
+                lastPos = next;
+                island.dataset.customPos = '1';
+                island.style.setProperty('--komo-di-left', `${Math.round(next.x)}px`);
+                island.style.setProperty('--komo-di-top', `${Math.round(next.y)}px`);
+            };
+
+            const onUp = (e) => {
+                if (activeId === null || e.pointerId !== activeId) return;
+                const pid = activeId;
+                activeId = null;
+                if (isDragging) {
+                    isDragging = false;
+                    island.classList.remove('di-dragging');
+                    try { island.releasePointerCapture(pid); } catch (_) {}
+                    if (lastPos) {
+                        _saveDynamicIslandPos(lastPos);
+                        island.classList.remove('di-settle');
+                        void island.offsetWidth;
+                        island.classList.add('di-settle');
+                    }
+                    if (island.dataset.alignPreview === '1') {
+                        _diAlignPreviewTimer = setTimeout(() => hideDynamicIslandAlignPreview(), 2200);
+                    }
+                    if (dragClearTimer) clearTimeout(dragClearTimer);
+                    dragClearTimer = setTimeout(() => { window._diJustDragged = false; dragClearTimer = null; }, 220);
+                }
+            };
+
+            island.addEventListener('pointerdown', onDown, { passive: true });
+            island.addEventListener('pointermove', onMove, { passive: true });
+            island.addEventListener('pointerup', onUp, { passive: true });
+            island.addEventListener('pointercancel', onUp, { passive: true });
+
+            window.addEventListener('resize', () => {
+                const saved = _loadDynamicIslandPos();
+                if (saved && !island.classList.contains('island-idle')) _applyDynamicIslandPos(saved);
             }, { passive: true });
         }
+        try { bindDynamicIslandSwipe(); } catch (_) {}
 
         function _hasMinimizedBackgroundCall() {
             const audioLive = !!((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && (typeof isCallMinimized !== 'undefined' && isCallMinimized);
@@ -9290,6 +9492,7 @@
         }
 
         window.handleDynamicIslandCallTap = function () {
+            if (window._diJustDragged) return;
             const island = document.getElementById('komo-dynamic-island');
             if (!island || !island.classList.contains('island-call')) return;
             komoHaptic('light');
@@ -9303,6 +9506,7 @@
         };
 
         window.handleDynamicIslandMusicTap = function () {
+            if (window._diJustDragged) return;
             const island = document.getElementById('komo-dynamic-island');
             if (!island || !island.classList.contains('island-music')) return;
             const now = Date.now();
@@ -9331,6 +9535,7 @@
         };
 
         window.handleDynamicIslandMusicArtTap = function () {
+            if (window._diJustDragged) return;
             const island = document.getElementById('komo-dynamic-island');
             if (_diMusicExpanded && island && island.classList.contains('island-music')) {
                 if (typeof window.kmOpenPlayerFromIsland === 'function') window.kmOpenPlayerFromIsland();
@@ -14302,101 +14507,394 @@
             return callAudioCtx;
         }
 
-        function playTone(freq1, freq2, duration, type = 'sine', volume = 0.15) {
+        let callToneBus = null;
+        let callToneCycleGain = null;
+        let callToneActiveMode = null;
+        let _callPreviewStopTimer = null;
+
+        function getCallToneBus() {
+            const ctx = getAudioContext();
+            if (!ctx) return null;
+            if (ctx.state === 'suspended') {
+                ctx.resume().catch(() => {});
+            }
+            if (!callToneBus || callToneBus.ctx !== ctx) {
+                const input = ctx.createGain();
+                input.gain.value = 0.92;
+
+                // Master warm low-pass filter so every chime stays silky with zero harshness
+                const warmth = ctx.createBiquadFilter();
+                warmth.type = 'lowpass';
+                warmth.frequency.value = 3200;
+                warmth.Q.value = 0.5;
+
+                // Subtle airy Apple-like echo tail (ultra light CPU)
+                const delay = ctx.createDelay(1.0);
+                delay.delayTime.value = 0.24;
+                const delayFilter = ctx.createBiquadFilter();
+                delayFilter.type = 'lowpass';
+                delayFilter.frequency.value = 1850;
+                const feedback = ctx.createGain();
+                feedback.gain.value = 0.22;
+                const wet = ctx.createGain();
+                wet.gain.value = 0.24;
+
+                const dry = ctx.createGain();
+                dry.gain.value = 0.88;
+
+                // Soft compressor prevents clipping when chords bloom
+                const comp = ctx.createDynamicsCompressor();
+                comp.threshold.value = -16;
+                comp.knee.value = 18;
+                comp.ratio.value = 3;
+                comp.attack.value = 0.008;
+                comp.release.value = 0.16;
+
+                input.connect(warmth);
+                warmth.connect(dry);
+                dry.connect(comp);
+
+                warmth.connect(delay);
+                delay.connect(delayFilter);
+                delayFilter.connect(feedback);
+                feedback.connect(delay);
+                delayFilter.connect(wet);
+                wet.connect(comp);
+
+                comp.connect(ctx.destination);
+                callToneBus = { ctx, input };
+            }
+            return callToneBus;
+        }
+
+        function _newCallCycleGain() {
+            const bus = getCallToneBus();
+            if (!bus) return null;
+            const ctx = bus.ctx;
+            if (callToneCycleGain) {
+                try {
+                    const old = callToneCycleGain;
+                    const now = ctx.currentTime;
+                    old.gain.cancelScheduledValues(now);
+                    old.gain.setValueAtTime(Math.max(0.0001, old.gain.value), now);
+                    old.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                    setTimeout(() => { try { old.disconnect(); } catch (_) {} }, 90);
+                } catch (_) {}
+            }
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(1.0, ctx.currentTime);
+            g.connect(bus.input);
+            callToneCycleGain = g;
+            return g;
+        }
+
+        function playTone(freq1, freq2, duration, type = 'sine', volume = 0.14) {
             try {
-                const ctx = getAudioContext();
+                const bus = getCallToneBus();
+                if (!bus) return;
+                const ctx = bus.ctx;
+                const now = ctx.currentTime;
+                const dur = Math.max(0.08, duration);
                 const osc1 = ctx.createOscillator();
                 const gain = ctx.createGain();
-                
+
                 osc1.type = type;
-                osc1.frequency.setValueAtTime(freq1, ctx.currentTime);
-                
+                osc1.frequency.setValueAtTime(freq1, now);
+
                 let osc2 = null;
-                if(freq2) {
+                if (freq2) {
                     osc2 = ctx.createOscillator();
                     osc2.type = type;
-                    osc2.frequency.setValueAtTime(freq2, ctx.currentTime);
+                    osc2.frequency.setValueAtTime(freq2, now);
                     osc2.connect(gain);
                 }
-                
+
                 osc1.connect(gain);
-                gain.connect(ctx.destination);
-                
-                gain.gain.setValueAtTime(volume, ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + duration - 0.05);
-                
-                osc1.start();
-                if(osc2) osc2.start();
-                
-                setTimeout(() => {
-                    try { osc1.stop(); } catch(e) {}
-                    if(osc2) { try { osc2.stop(); } catch(e) {} }
-                }, duration * 1000);
-            } catch(e) {
+                gain.connect(bus.input);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+                osc1.start(now);
+                if (osc2) osc2.start(now);
+                osc1.stop(now + dur + 0.02);
+                if (osc2) osc2.stop(now + dur + 0.02);
+            } catch (e) {
                 console.error("Audio Context playback error:", e);
             }
         }
 
-        function startRingtonePlayback() {
-            stopRingtonePlayback();
-            const playRing = () => {
-                try {
-                    const ctx = getAudioContext();
-                    if (ctx && ctx.state === 'suspended') {
-                        ctx.resume().catch(() => {});
-                    }
-                    // Classic dual-tone smartphone ring cadence (crisp, unmistakable)
-                    playTone(440, 480, 0.52, 'sine', 0.2);
-                    setTimeout(() => playTone(523.25, 659.25, 0.32, 'triangle', 0.14), 50);
-                    setTimeout(() => {
-                        playTone(440, 480, 0.52, 'sine', 0.2);
-                        setTimeout(() => playTone(523.25, 659.25, 0.32, 'triangle', 0.14), 50);
-                    }, 720);
-                } catch (_) {}
-            };
-            playRing();
-            callRingerTimeout = setInterval(playRing, 2800);
+        // Silky Apple-inspired felt harp / glass marimba note
+        function _playSilkNote(freq, startOffsetSec, durationSec, volume = 0.11, brightness = 0.22, destNode = null) {
+            try {
+                const bus = getCallToneBus();
+                if (!bus) return;
+                const ctx = bus.ctx;
+                const out = destNode || bus.input;
+                const t0 = ctx.currentTime + Math.max(0, startOffsetSec);
+                const dur = Math.max(0.18, durationSec);
+
+                // Warm sine fundamental
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, t0);
+
+                // Delicate harmonic bell overtone for glassy clarity
+                const over = ctx.createOscillator();
+                over.type = 'sine';
+                over.frequency.setValueAtTime(freq * 2, t0);
+
+                const overGain = ctx.createGain();
+                overGain.gain.setValueAtTime(0.0001, t0);
+                overGain.gain.linearRampToValueAtTime(volume * brightness, t0 + 0.014);
+                overGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.48);
+
+                // Soft mallet attack whisper (very gentle, never harsh)
+                const env = ctx.createGain();
+                env.gain.setValueAtTime(0.0001, t0);
+                env.gain.linearRampToValueAtTime(volume, t0 + 0.018);
+                env.gain.exponentialRampToValueAtTime(volume * 0.42, t0 + Math.min(0.24, dur * 0.32));
+                env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+                osc.connect(env);
+                over.connect(overGain);
+                overGain.connect(out);
+                env.connect(out);
+
+                osc.start(t0);
+                over.start(t0);
+                osc.stop(t0 + dur + 0.04);
+                over.stop(t0 + dur + 0.04);
+            } catch (_) {}
         }
 
-        // Standard engaged / "on another call" busy tone (3 short beeps)
-        function playBusyTone() {
+        // Ultra-calm glassy pad swell for outgoing ringback (FaceTime-inspired)
+        function _playSoftPadPulse(freqs, startOffsetSec, durationSec, volume = 0.06, destNode = null) {
             try {
-                const ctx = getAudioContext();
-                if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
-                [0, 360, 720].forEach((delay) => {
-                    setTimeout(() => playTone(480, 620, 0.22, 'sine', 0.16), delay);
+                const bus = getCallToneBus();
+                if (!bus) return;
+                const ctx = bus.ctx;
+                const out = destNode || bus.input;
+                const t0 = ctx.currentTime + Math.max(0, startOffsetSec);
+                const dur = Math.max(0.3, durationSec);
+
+                const lp = ctx.createBiquadFilter();
+                lp.type = 'lowpass';
+                lp.frequency.setValueAtTime(1180, t0);
+                lp.frequency.exponentialRampToValueAtTime(680, t0 + dur);
+
+                const env = ctx.createGain();
+                env.gain.setValueAtTime(0.0001, t0);
+                env.gain.linearRampToValueAtTime(volume, t0 + 0.075);
+                env.gain.setValueAtTime(volume * 0.88, t0 + dur * 0.38);
+                env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+                lp.connect(env);
+                env.connect(out);
+
+                freqs.forEach((f, idx) => {
+                    const osc = ctx.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, t0);
+                    // Subtle micro-detune creates lush stereo-like warmth
+                    osc.detune.setValueAtTime(idx % 2 === 0 ? -2.2 : 2.2, t0);
+                    const g = ctx.createGain();
+                    g.gain.value = idx === 0 ? 1.0 : idx === 1 ? 0.62 : 0.36;
+                    osc.connect(g);
+                    g.connect(lp);
+                    osc.start(t0);
+                    osc.stop(t0 + dur + 0.05);
                 });
             } catch (_) {}
         }
 
-        // Stops playing active telephone ringing sound loops
-        function stopRingtonePlayback() {
-            if(callRingerTimeout) {
-                clearInterval(callRingerTimeout);
-                callRingerTimeout = null;
+        function _syncCallSoundPreviewButtons() {
+            const outBtn = document.getElementById('btn-preview-outgoing');
+            const inBtn = document.getElementById('btn-preview-incoming');
+            const activeCls = 'flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 text-white flex items-center justify-center gap-1.5 bouncy-tap';
+            const idleCls = 'flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 bouncy-tap';
+            const isOutPreview = Boolean(_callPreviewStopTimer && callToneActiveMode === 'outgoing');
+            const isInPreview = Boolean(_callPreviewStopTimer && callToneActiveMode === 'incoming');
+            if (outBtn) {
+                outBtn.className = isOutPreview ? activeCls : idleCls;
+                const sp = outBtn.querySelector('span');
+                if (sp) sp.innerText = isOutPreview ? 'Stop' : 'Test Ringing';
+            }
+            if (inBtn) {
+                inBtn.className = isInPreview ? activeCls : idleCls;
+                const sp = inBtn.querySelector('span');
+                if (sp) sp.innerText = isInPreview ? 'Stop' : 'Test Ringtone';
             }
         }
 
-        function playConnectedChime() {
-            setTimeout(() => playTone(330, 0, 0.15, 'sine', 0.15), 0);
-            setTimeout(() => playTone(440, 0, 0.15, 'sine', 0.15), 140);
-            setTimeout(() => playTone(554, 0, 0.32, 'sine', 0.18), 280);
-        }
-
-        function playCallEndedBeep() {
+        // Classic clean dry dual-tone sine directly to destination (real phone / WhatsApp standard)
+        function _playDryPhoneTone(freqs, durationSec, volume = 0.065, destNode = null) {
             try {
                 const ctx = getAudioContext();
-                const osc = ctx.createOscillator();
+                if (!ctx) return;
+                if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+                const out = destNode || ctx.destination;
+                const now = ctx.currentTime;
+                const dur = Math.max(0.08, durationSec);
+
                 const gain = ctx.createGain();
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.frequency.setValueAtTime(380, ctx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.38);
-                gain.gain.setValueAtTime(0.15, ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.001, ctx.currentTime + 0.38);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.39);
-            } catch(e) {}
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(volume, now + 0.024);
+                gain.gain.setValueAtTime(volume, now + Math.max(0.03, dur - 0.045));
+                gain.gain.linearRampToValueAtTime(0.0001, now + dur);
+                gain.connect(out);
+
+                freqs.forEach((f) => {
+                    const osc = ctx.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now);
+                    osc.connect(gain);
+                    osc.start(now);
+                    osc.stop(now + dur + 0.02);
+                });
+            } catch (_) {}
+        }
+
+        function _newDryCycleGain() {
+            const ctx = getAudioContext();
+            if (!ctx) return null;
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            if (callToneCycleGain) {
+                try {
+                    const old = callToneCycleGain;
+                    const now = ctx.currentTime;
+                    old.gain.cancelScheduledValues(now);
+                    old.gain.setValueAtTime(Math.max(0.0001, old.gain.value), now);
+                    old.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
+                    setTimeout(() => { try { old.disconnect(); } catch (_) {} }, 80);
+                } catch (_) {}
+            }
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(1.0, ctx.currentTime);
+            g.connect(ctx.destination);
+            callToneCycleGain = g;
+            return g;
+        }
+
+        // Standard phone calling tones:
+        // - 'outgoing': Clean, authentic normal-phone ringback (pure 440+480Hz sine, 1.8s on / 3.2s off, zero echo/synth!)
+        // - 'incoming': Clean, classic soft incoming chime (warm marimba/harp cascade)
+        function startRingtonePlayback(mode = 'incoming') {
+            stopRingtonePlayback();
+            const isOutgoing = mode === 'outgoing';
+            callToneActiveMode = isOutgoing ? 'outgoing' : 'incoming';
+
+            const playOutgoingCycle = () => {
+                if (callToneActiveMode !== 'outgoing') return;
+                try {
+                    const out = _newDryCycleGain();
+                    if (!out) return;
+                    // Exact standard carrier/WhatsApp normal phone ringback (pure dry 440Hz + 480Hz)
+                    _playDryPhoneTone([440, 480], 1.75, 0.068, out);
+                } catch (_) {}
+            };
+
+            const playIncomingCycle = () => {
+                if (callToneActiveMode !== 'incoming') return;
+                try {
+                    const out = _newCallCycleGain();
+                    if (!out) return;
+                    // Warm, clean incoming chime (not harsh buzzer)
+                    _playSilkNote(174.61, 0.00, 1.25, 0.052, 0.06, out);
+                    _playSilkNote(698.46, 0.00, 0.72, 0.105, 0.22, out);
+                    _playSilkNote(880.00, 0.18, 0.68, 0.095, 0.20, out);
+                    _playSilkNote(1046.50, 0.36, 0.82, 0.110, 0.24, out);
+                    _playSilkNote(261.63, 0.58, 1.05, 0.044, 0.06, out);
+                    _playSilkNote(783.99, 0.58, 0.65, 0.092, 0.20, out);
+                    _playSilkNote(880.00, 0.78, 0.62, 0.088, 0.18, out);
+                    _playSilkNote(293.66, 1.00, 0.95, 0.042, 0.06, out);
+                    _playSilkNote(659.25, 1.00, 0.92, 0.094, 0.18, out);
+
+                    _playSilkNote(233.08, 1.54, 1.15, 0.048, 0.06, out);
+                    _playSilkNote(783.99, 1.54, 0.68, 0.098, 0.22, out);
+                    _playSilkNote(1046.50, 1.72, 0.72, 0.105, 0.24, out);
+                    _playSilkNote(440.00, 1.92, 1.10, 0.052, 0.08, out);
+                    _playSilkNote(698.46, 1.92, 0.95, 0.100, 0.20, out);
+                    _playSilkNote(783.99, 2.12, 1.28, 0.080, 0.16, out);
+                } catch (_) {}
+            };
+
+            if (isOutgoing) {
+                playOutgoingCycle();
+                callRingerTimeout = setInterval(playOutgoingCycle, 4800);
+            } else {
+                playIncomingCycle();
+                callRingerTimeout = setInterval(playIncomingCycle, 3900);
+            }
+        }
+
+        function previewKomoCallSound(mode) {
+            const target = mode === 'outgoing' ? 'outgoing' : 'incoming';
+            if (_callPreviewStopTimer && callToneActiveMode === target) {
+                stopRingtonePlayback();
+                return;
+            }
+            startRingtonePlayback(target);
+            if (_callPreviewStopTimer) clearTimeout(_callPreviewStopTimer);
+            _callPreviewStopTimer = setTimeout(() => {
+                _callPreviewStopTimer = null;
+                stopRingtonePlayback();
+            }, target === 'outgoing' ? 6600 : 7900);
+            _syncCallSoundPreviewButtons();
+        }
+        window.previewKomoCallSound = previewKomoCallSound;
+
+        // Standard clean normal-phone busy / engaged tone (480Hz + 620Hz, 3 crisp beeps)
+        function playBusyTone() {
+            try {
+                [0, 560, 1120].forEach((ms) => {
+                    setTimeout(() => _playDryPhoneTone([480, 620], 0.34, 0.06), ms);
+                });
+            } catch (_) {}
+        }
+
+        // Stops playing active ringing sound loops instantly & click-free
+        function stopRingtonePlayback() {
+            callToneActiveMode = null;
+            if (callRingerTimeout) {
+                clearInterval(callRingerTimeout);
+                callRingerTimeout = null;
+            }
+            if (_callPreviewStopTimer) {
+                clearTimeout(_callPreviewStopTimer);
+                _callPreviewStopTimer = null;
+            }
+            if (callToneCycleGain && callToneBus && callToneBus.ctx) {
+                try {
+                    const old = callToneCycleGain;
+                    callToneCycleGain = null;
+                    const now = callToneBus.ctx.currentTime;
+                    old.gain.cancelScheduledValues(now);
+                    old.gain.setValueAtTime(Math.max(0.0001, old.gain.value), now);
+                    old.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                    setTimeout(() => { try { old.disconnect(); } catch (_) {} }, 90);
+                } catch (_) {}
+            }
+            _syncCallSoundPreviewButtons();
+        }
+
+        // Crisp, warm Apple-like rising chime when call connects
+        function playConnectedChime() {
+            try {
+                _playSilkNote(523.25, 0.00, 0.55, 0.095, 0.22); // C5
+                _playSilkNote(659.25, 0.09, 0.68, 0.105, 0.24); // E5
+                _playSilkNote(783.99, 0.18, 0.90, 0.115, 0.26); // G5
+            } catch (_) {}
+        }
+
+        // Soft velvety descending chord when call ends (no harsh drop beep)
+        function playCallEndedBeep() {
+            try {
+                _playSilkNote(523.25, 0.00, 0.32, 0.075, 0.12); // C5
+                _playSilkNote(392.00, 0.10, 0.42, 0.068, 0.10); // G4
+                _playSilkNote(329.63, 0.21, 0.62, 0.055, 0.08); // E4
+            } catch (_) {}
         }
         
         // ============================================================
@@ -14757,7 +15255,7 @@
             if (pillEl) pillEl.innerText = isVid ? 'Group Video Call' : 'Group Voice Call';
             if (accIcon) accIcon.setAttribute('icon', isVid ? 'lucide:video' : 'lucide:phone');
             if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
-            if (typeof startRingtonePlayback === 'function') startRingtonePlayback();
+            if (typeof startRingtonePlayback === 'function') startRingtonePlayback('incoming');
             if (typeof komoHaptic === 'function') komoHaptic('ring');
             if (typeof sendSwMessage === 'function' && document.visibilityState !== 'visible') {
                 sendSwMessage({
@@ -15661,7 +16159,7 @@
                 komoSetCallActiveState(true);
                 const inviter = customNames[data.fromId] || data.fromName || 'Someone';
                 showToast('Conference Call Invite', `${inviter} invited you to join a live call`, data.fromDp || defaultDP, data.fromId);
-                if (typeof startRingtonePlayback === 'function') startRingtonePlayback();
+                if (typeof startRingtonePlayback === 'function') startRingtonePlayback('incoming');
                 setTimeout(() => { if (typeof stopRingtonePlayback === 'function') stopRingtonePlayback(); }, 4000);
                 openMeetRoom(data.roomId);
                 return;
@@ -15701,7 +16199,7 @@
 
             currentIncomingCall = { callId, ...data, fromDp: resolvedDp };
             showCallScreen(displayName, resolvedDp, 'Incoming voice call...', true, meta);
-            startRingtonePlayback();
+            startRingtonePlayback('incoming');
             komoHaptic('ring');
             if (document.visibilityState !== 'visible' || ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0')) {
                 sendSwMessage({
@@ -15933,7 +16431,7 @@
             }
 
             document.getElementById('call-subtitle').innerText = isUserOnline(peerId) ? 'Ringing...' : 'Calling (background alert sent)...';
-            startRingtonePlayback();
+            startRingtonePlayback('outgoing');
 
             // Safety auto-end after 45s if unanswered
             if (callRingSafetyTimeout) clearTimeout(callRingSafetyTimeout);
@@ -20257,7 +20755,7 @@
             }
 
             document.getElementById('vid-status-text').innerText = 'Ringing...';
-            startRingtonePlayback();
+            startRingtonePlayback('outgoing');
 
             _vidPc = createVideoPC(_vidActiveCallId, 'caller');
             await attachLocalStreamToVideoPC(_vidPc, _vidLocalStream);
@@ -20336,7 +20834,7 @@
             komoSetCallActiveState(true);
             notifyNativePipRatio('portrait');
             showVideoOverlay(displayName, data.fromDp || defaultDP, 'Incoming Video Call...', true, meta);
-            startRingtonePlayback();
+            startRingtonePlayback('incoming');
             komoHaptic('ring');
             // Fire real incoming VIDEO call notification so it alerts even in background / minimized PWA!
             sendSwMessage({
