@@ -423,6 +423,12 @@ function getOneSignalConfig() {
   return { apiKey, appId, authHeader, configured: Boolean(apiKey && appId) };
 }
 
+function toOpaqueOneSignalExternalId(userId: string): string {
+  const uid = String(userId || "").trim();
+  if (!uid) return "";
+  return "k_" + crypto.createHash("sha256").update(`komo_os_v1:${uid}`).digest("hex").slice(0, 32);
+}
+
 function pruneOneSignalCallTracking() {
   const now = Date.now();
   for (const [k, list] of oneSignalCallNotifications.entries()) {
@@ -489,27 +495,23 @@ async function sendMissedCallOneSignalNotification(
 
   // 2. Send a separate standard Missed Call notification WITHOUT either call channel ID or priority 10.
   const cfg = getOneSignalConfig();
-  if (!cfg.configured) return;
+  const externalId = toOpaqueOneSignalExternalId(uid);
+  if (!cfg.configured || !externalId) return;
   const isVideo = Boolean(info.isVideo);
-  const callerLabel = String(info.fromName || "Someone").trim().slice(0, 60) || "Someone";
   const missedPayload: Record<string, any> = {
     app_id: cfg.appId,
     target_channel: "push",
-    include_aliases: { external_id: [uid] },
+    include_aliases: { external_id: [externalId] },
     collapse_id: `missed_${callId}`,
     headings: { en: isVideo ? "Missed Video Call" : "Missed Voice Call" },
     contents: {
-      en: isVideo ? `Missed video call from ${callerLabel}` : `Missed voice call from ${callerLabel}`,
+      en: isVideo ? "You missed a video call on Kōmō" : "You missed a voice call on Kōmō",
     },
-    url: info.fromId
-      ? `/?openChat=${encodeURIComponent(info.fromId)}&senderName=${encodeURIComponent(callerLabel)}`
-      : "/",
+    url: "/",
     data: {
       kind: "missed_call",
       call_id: callId,
       callId,
-      fromId: String(info.fromId || ""),
-      fromName: callerLabel,
       isVideo,
     },
   };
@@ -564,21 +566,32 @@ async function sendOneSignalToUser(
     return { sent: 0, configured: true };
   }
 
+  const externalId = toOpaqueOneSignalExternalId(userId);
+  if (!externalId) {
+    return { sent: 0, configured: cfg.configured };
+  }
+
+  const safeHeading = isCall
+    ? (isVideo ? "Incoming Video Call" : "Incoming Voice Call")
+    : "New Message";
+  const safeContent = isCall
+    ? (isVideo ? "Tap to answer video call on Kōmō" : "Tap to answer voice call on Kōmō")
+    : "You have a new message on Kōmō";
+
   const oneSignalPayload: Record<string, any> = {
     app_id: cfg.appId,
     target_channel: "push",
-    include_aliases: { external_id: [userId] },
-    headings: { en: String(payload.title || "Kōmō").slice(0, 100) },
-    contents: { en: String(payload.body || "").slice(0, 200) },
-    url: payload.clickUrl,
+    include_aliases: { external_id: [externalId] },
+    headings: { en: safeHeading },
+    contents: { en: safeContent },
+    url: isCall
+      ? `/?openCall=${encodeURIComponent(callKey || "active")}&isVideo=${isVideo ? "1" : "0"}`
+      : "/",
     data: {
       kind: payload.kind,
       call_id: callKey,
       callId: String(payload.callId || ""),
       roomId: String(payload.roomId || ""),
-      groupId: String(payload.groupId || ""),
-      fromId: String(payload.fromId || ""),
-      fromName: String(payload.fromName || payload.title || "Kōmō").slice(0, 60),
       isVideo,
     },
   };

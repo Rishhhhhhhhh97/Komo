@@ -285,7 +285,7 @@
                 var hasValidSession = false;
                 if (rawU) {
                     var ttlRaw = localStorage.getItem('komo_session_ttl');
-                    var ttl = ttlRaw === null ? 1800000 : Number(ttlRaw); // Default: 30 min
+                    var ttl = (ttlRaw === null || ttlRaw === '') ? 0 : Number(ttlRaw); // Default: Always (until logout)
                     var exp = Number(localStorage.getItem('komo_session_exp') || '0');
                     hasValidSession = ttl === 0 || exp === 0 || Date.now() < exp;
                     if (hasValidSession) {
@@ -4104,6 +4104,35 @@
                 transform: translate3d(22px, 0, 0);
             }
         }
+        /* Chat Text Size Comfort Control (zero layout breakage) */
+        html[data-komo-textsize="compact"] .bubble { font-size: 13.5px !important; line-height: 1.38 !important; }
+        html[data-komo-textsize="large"] .bubble { font-size: 16.5px !important; line-height: 1.48 !important; }
+        .komo-vibe-chip {
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(255, 255, 255, 0.72);
+            color: #334155;
+            white-space: nowrap;
+            transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+        }
+        .komo-vibe-chip:active { transform: scale(0.95); }
+        .komo-vibe-chip.active {
+            background: var(--komo-accent, #16a34a);
+            border-color: transparent;
+            color: #ffffff;
+        }
+        html.dark .komo-vibe-chip {
+            background: rgba(30, 41, 59, 0.75);
+            border-color: rgba(148, 163, 184, 0.25);
+            color: #e2e8f0;
+        }
+        html.dark .komo-vibe-chip.active {
+            background: var(--komo-accent, #16a34a);
+            color: #ffffff;
+        }
     </style>
     <style id="komo-dynamic-theme-css"></style>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -4182,6 +4211,43 @@
                 });
               }).catch(function () {});
             }
+          } catch (_) {}
+        };
+        function isLocalPreviewHost() {
+          var h = (window.location && window.location.hostname) || "";
+          return h.endsWith(".run.app") || h === "localhost" || h === "127.0.0.1";
+        }
+        async function hashOpaqueId(rawId) {
+          var clean = String(rawId || "").trim();
+          if (!clean || !window.crypto || !window.crypto.subtle || typeof TextEncoder === "undefined") return "";
+          try {
+            var buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode("komo_os_v1:" + clean));
+            var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+            return "k_" + hex.slice(0, 32);
+          } catch (_) {
+            return "";
+          }
+        }
+        window._komoOneSignalLogin = async function (rawUserId) {
+          try {
+            if (!rawUserId || isLocalPreviewHost()) return;
+            var extId = await hashOpaqueId(rawUserId);
+            if (!extId || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
+            window.OneSignalDeferred.push(async function (OneSignal) {
+              try {
+                if (OneSignal && typeof OneSignal.login === "function") await OneSignal.login(extId);
+              } catch (_) {}
+            });
+          } catch (_) {}
+        };
+        window._komoOneSignalLogout = function () {
+          try {
+            if (isLocalPreviewHost() || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
+            window.OneSignalDeferred.push(async function (OneSignal) {
+              try {
+                if (OneSignal && typeof OneSignal.logout === "function") await OneSignal.logout();
+              } catch (_) {}
+            });
           } catch (_) {}
         };
       })();
@@ -5156,10 +5222,30 @@
                             </button>
                         </div>
 
-                        <div id="theme-preset-grid" class="grid grid-cols-7 gap-1 pt-0.5">
+                        <div id="theme-preset-grid" class="grid grid-cols-6 gap-x-1 gap-y-2 pt-0.5">
                             <button type="button" class="theme-swatch-btn active" data-preset="emerald" onclick="applyThemePreset('emerald')" aria-label="Emerald theme">
                                 <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #22c55e 0%, #065f46 100%);"></span>
                                 <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Emerald</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-preset="matcha" onclick="applyThemePreset('matcha')" aria-label="Matcha theme">
+                                <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #a3e635 0%, #3f6212 100%);"></span>
+                                <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Matcha</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-preset="cherry" onclick="applyThemePreset('cherry')" aria-label="Cherry theme">
+                                <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #f472b6 0%, #9d174d 100%);"></span>
+                                <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Cherry</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-preset="lavender" onclick="applyThemePreset('lavender')" aria-label="Aura Lavender theme">
+                                <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #a5b4fc 0%, #4338ca 100%);"></span>
+                                <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Aura</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-preset="sunset" onclick="applyThemePreset('sunset')" aria-label="Sunset Peach theme">
+                                <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #fb923c 0%, #c2410c 100%);"></span>
+                                <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Sunset</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-preset="cyber" onclick="applyThemePreset('cyber')" aria-label="Mint Sky theme">
+                                <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #22d3ee 0%, #0e7490 100%);"></span>
+                                <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Mint Sky</span>
                             </button>
                             <button type="button" class="theme-swatch-btn" data-preset="crimson" onclick="applyThemePreset('crimson')" aria-label="Crimson Grain theme">
                                 <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #e11d48 0%, #5c0a12 100%);"></span>
@@ -5218,6 +5304,44 @@
                                     <iconify-icon icon="lucide:sparkles" class="text-sm"></iconify-icon>
                                     <span>Tap to feel style</span>
                                 </button>
+                            </div>
+                        </div>
+
+                        <!-- Chat Text Size & Quick Vibe Mood (Gen-Z Comfort Controls) -->
+                        <div class="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-slate-800/70 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="text-[12.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                    <iconify-icon icon="lucide:type" class="text-sm komo-accent-text"></iconify-icon>
+                                    <span>Chat Text Size</span>
+                                </label>
+                                <span id="setting-textsize-label" class="text-[11px] font-semibold text-slate-500">Default</span>
+                            </div>
+                            <div id="text-size-seg" class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                <button type="button" data-tsize="compact" onclick="setKomoTextSize('compact')" class="theme-style-btn text-[11px] py-1.5">Compact</button>
+                                <button type="button" data-tsize="normal" onclick="setKomoTextSize('normal')" class="theme-style-btn text-[11px] py-1.5 active">Default</button>
+                                <button type="button" data-tsize="large" onclick="setKomoTextSize('large')" class="theme-style-btn text-[11px] py-1.5">Large</button>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-slate-800/70 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <label class="text-[12.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                        <iconify-icon icon="lucide:smile" class="text-sm komo-accent-text"></iconify-icon>
+                                        <span>Quick Vibe Status</span>
+                                    </label>
+                                    <p id="setting-vibe-desc" class="text-[11px] text-slate-500 mt-0.5 truncate">Pick a mood &amp; copy it anywhere</p>
+                                </div>
+                                <button type="button" onclick="copyKomoVibeStatus()" class="px-3 py-1.5 rounded-xl glass-btn text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0 active:scale-95 transition-transform">Copy</button>
+                            </div>
+                            <div id="komo-vibe-chips" class="flex flex-wrap gap-1.5">
+                                <button type="button" data-vibe="✨ Vibing" onclick="setKomoVibe('✨ Vibing')" class="komo-vibe-chip">✨ Vibing</button>
+                                <button type="button" data-vibe="🎧 Music" onclick="setKomoVibe('🎧 Music')" class="komo-vibe-chip">🎧 Music</button>
+                                <button type="button" data-vibe="📚 Locked In" onclick="setKomoVibe('📚 Locked In')" class="komo-vibe-chip">📚 Locked In</button>
+                                <button type="button" data-vibe="☕ Chill" onclick="setKomoVibe('☕ Chill')" class="komo-vibe-chip">☕ Chill</button>
+                                <button type="button" data-vibe="🎮 Gaming" onclick="setKomoVibe('🎮 Gaming')" class="komo-vibe-chip">🎮 Gaming</button>
+                                <button type="button" data-vibe="🌙 Late Night" onclick="setKomoVibe('🌙 Late Night')" class="komo-vibe-chip">🌙 Late Night</button>
+                                <button type="button" data-vibe="" onclick="setKomoVibe('')" class="komo-vibe-chip">Clear</button>
                             </div>
                         </div>
                     </div>
@@ -5316,7 +5440,7 @@
                             </div>
                             <div class="min-w-0">
                                 <h3 class="font-bold text-[15.5px] text-slate-900">Session Duration</h3>
-                                <p id="setting-session-desc" class="text-xs text-slate-500 mt-0.5 truncate tabular-nums">Stay logged in · 30 min default</p>
+                                <p id="setting-session-desc" class="text-xs text-slate-500 mt-0.5 truncate tabular-nums">Stay logged in · Always (until logout)</p>
                             </div>
                         </div>
                         <div id="session-ttl-seg" class="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/70">
@@ -5324,7 +5448,7 @@
                             <button type="button" data-ttl="3600000" onclick="setSessionTtlMs(3600000)" class="session-ttl-btn">1h</button>
                             <button type="button" data-ttl="86400000" onclick="setSessionTtlMs(86400000)" class="session-ttl-btn">24h</button>
                             <button type="button" data-ttl="604800000" onclick="setSessionTtlMs(604800000)" class="session-ttl-btn">7d</button>
-                            <button type="button" data-ttl="0" onclick="setSessionTtlMs(0)" class="session-ttl-btn">Always</button>
+                            <button type="button" data-ttl="0" onclick="setSessionTtlMs(0)" class="session-ttl-btn active">Always</button>
                         </div>
                     </div>
 
@@ -8202,7 +8326,12 @@
         async function acquireCallWakeLock() {
             try {
                 if ('wakeLock' in navigator && document.visibilityState === 'visible') {
-                    callWakeLock = await navigator.wakeLock.request('screen');
+                    if (callWakeLock && !callWakeLock.released) return;
+                    const sentinel = await navigator.wakeLock.request('screen');
+                    callWakeLock = sentinel;
+                    sentinel.addEventListener('release', () => {
+                        if (callWakeLock === sentinel) callWakeLock = null;
+                    });
                 }
             } catch (e) {}
         }
@@ -8291,7 +8420,7 @@
         }
 
         // ===== Session Duration Manager (Zero-Flash Cached Login) =====
-        const DEFAULT_SESSION_TTL_MS = 1800000; // 30 min default
+        const DEFAULT_SESSION_TTL_MS = 0; // Always default (until manual logout)
         let _lastSessionTouchTs = 0;
 
         function getSessionTtlMs() {
@@ -10371,6 +10500,9 @@
             if (window.KomoPush && typeof window.KomoPush.syncExistingTokenIfGranted === 'function' && currentUser && currentUser.shortId) {
                 window.KomoPush.syncExistingTokenIfGranted(currentUser.shortId).catch(() => {});
             }
+            if (currentUser && currentUser.shortId && typeof window._komoOneSignalLogin === 'function') {
+                window._komoOneSignalLogin(currentUser.shortId);
+            }
             if (!window._komoPresenceBound) {
                 window._komoPresenceBound = true;
                 document.addEventListener('visibilitychange', () => {
@@ -10421,6 +10553,7 @@
             if (prevUserId && window.KomoPush && typeof window.KomoPush.unregisterPushToken === 'function') {
                 window.KomoPush.unregisterPushToken(prevUserId).catch(() => {});
             }
+            if (typeof window._komoOneSignalLogout === 'function') window._komoOneSignalLogout();
             currentUser = null;
             pendingRequests = {};
             sentRequests = {};
@@ -12847,6 +12980,11 @@
             const activePreset = (typeof _activeThemeState !== 'undefined' && _activeThemeState.presetId) || 'emerald';
             const presets = [
                 { id: 'emerald', name: 'Emerald Gboard', grad: 'linear-gradient(135deg,#22c55e,#0d7a3e)' },
+                { id: 'matcha', name: 'Matcha Cream', grad: 'linear-gradient(135deg,#a3e635,#3f6212)' },
+                { id: 'cherry', name: 'Cherry Pop', grad: 'linear-gradient(135deg,#f472b6,#9d174d)' },
+                { id: 'lavender', name: 'Aura Lavender', grad: 'linear-gradient(135deg,#a5b4fc,#4338ca)' },
+                { id: 'sunset', name: 'Sunset Peach', grad: 'linear-gradient(135deg,#fb923c,#c2410c)' },
+                { id: 'cyber', name: 'Mint Sky', grad: 'linear-gradient(135deg,#22d3ee,#0e7490)' },
                 { id: 'cobalt', name: 'Cobalt Blue', grad: 'linear-gradient(135deg,#3b82f6,#1d4ed8)' },
                 { id: 'crimson', name: 'Crimson Red', grad: 'linear-gradient(135deg,#f43f5e,#9f1239)' },
                 { id: 'plum', name: 'Plum Violet', grad: 'linear-gradient(135deg,#a855f7,#6b21a8)' },
@@ -12854,7 +12992,7 @@
                 { id: 'obsidian', name: 'Obsidian Ink', grad: 'linear-gradient(135deg,#52525b,#18181b)' }
             ];
             grid.innerHTML = presets.map(p => `
-                <button type="button" onclick="selectThemePreset('${p.id}'); renderChatThemePresetsInDrawer();" class="chat-preset-tile ${activePreset === p.id ? 'active' : ''}">
+                <button type="button" onclick="applyThemePreset('${p.id}'); renderChatThemePresetsInDrawer();" class="chat-preset-tile ${activePreset === p.id ? 'active' : ''}">
                     <span class="w-7 h-7 rounded-full shrink-0 shadow-sm border border-white/70" style="background:${p.grad};"></span>
                     <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${p.name}</span>
                 </button>
@@ -15714,6 +15852,44 @@
 
             let _voiceRestartCount = 0;
             let _voiceRestartTimer = null;
+            const scheduleVoiceIceRecovery = (immediateRelay = false) => {
+                if (activeCallId !== callId) return;
+                if (_voiceRestartCount < 4) {
+                    const sub = document.getElementById('call-subtitle');
+                    if (sub) sub.innerText = _voiceRestartCount === 0 ? 'Reconnecting...' : 'Routing via relay...';
+                    if (!_voiceRestartTimer) {
+                        const attempt = _voiceRestartCount;
+                        _voiceRestartCount++;
+                        const delay = attempt === 0 ? 1000 : (attempt === 1 ? 3000 : 5500);
+                        _voiceRestartTimer = setTimeout(() => {
+                            _voiceRestartTimer = null;
+                            if (activeCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                                // On 2nd+ retry, force TURN relay to punch through strict 200+ km mobile CGNAT!
+                                triggerRtcIceRestart(callId, pc, 'audio', attempt >= 1 || immediateRelay);
+                            }
+                        }, delay);
+                    }
+                } else if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
+                    const sub = document.getElementById('call-subtitle');
+                    if (sub) sub.innerText = 'Connection lost';
+                    setTimeout(() => { if (activeCallId === callId) endCall(true); }, 1800);
+                }
+            };
+            pc.oniceconnectionstatechange = () => {
+                const s = pc.iceConnectionState;
+                if (s === 'connected' || s === 'completed') {
+                    _voiceRestartCount = 0;
+                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    onCallConnected();
+                    startCallQualityMonitor(pc);
+                } else if (s === 'disconnected') {
+                    scheduleVoiceIceRecovery(false);
+                } else if (s === 'failed') {
+                    scheduleVoiceIceRecovery(true);
+                }
+            };
             pc.onconnectionstatechange = () => {
                 const state = pc.connectionState;
                 if (state === 'connected') {
@@ -15723,28 +15899,10 @@
                     tuneAudioAndVideoReceivers(pc);
                     onCallConnected();
                     startCallQualityMonitor(pc);
-                } else if (state === 'disconnected' || state === 'failed') {
-                    if (activeCallId !== callId) return;
-                    if (_voiceRestartCount < 3) {
-                        const sub = document.getElementById('call-subtitle');
-                        if (sub) sub.innerText = _voiceRestartCount === 0 ? 'Reconnecting...' : 'Routing via relay...';
-                        if (!_voiceRestartTimer) {
-                            const attempt = _voiceRestartCount;
-                            _voiceRestartCount++;
-                            const delay = attempt === 0 ? 1200 : (attempt === 1 ? 3500 : 6000);
-                            _voiceRestartTimer = setTimeout(() => {
-                                _voiceRestartTimer = null;
-                                if (activeCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
-                                    // On 2nd+ retry, force TURN relay to punch through strict 200+ km mobile CGNAT!
-                                    triggerRtcIceRestart(callId, pc, 'audio', attempt >= 1);
-                                }
-                            }, delay);
-                        }
-                    } else if (state === 'failed') {
-                        const sub = document.getElementById('call-subtitle');
-                        if (sub) sub.innerText = 'Connection lost';
-                        setTimeout(() => { if (activeCallId === callId) endCall(true); }, 1800);
-                    }
+                } else if (state === 'disconnected') {
+                    scheduleVoiceIceRecovery(false);
+                } else if (state === 'failed') {
+                    scheduleVoiceIceRecovery(true);
                 }
             };
 
@@ -15890,7 +16048,15 @@
                 }
             } catch (e) {}
 
-            // 4. Persistent silent ongoing call notification
+            // 4. Native Android WebView / Capacitor Foreground Service hook (no-op on web/PWA)
+            try {
+                const bridge = window.AndroidBridge || window.Android;
+                if (bridge && typeof bridge.startCallForegroundService === 'function') {
+                    bridge.startCallForegroundService(String(peerName || 'Contact'), modeLabel);
+                }
+            } catch (e) {}
+
+            // 5. Persistent silent ongoing call notification
             try {
                 const origin = (window.location && window.location.origin) ? window.location.origin : '';
                 sendSwMessage({
@@ -15920,6 +16086,12 @@
                 clearInterval(window._komoCallBgInterval);
                 window._komoCallBgInterval = null;
             }
+            try {
+                const bridge = window.AndroidBridge || window.Android;
+                if (bridge && typeof bridge.stopCallForegroundService === 'function') {
+                    bridge.stopCallForegroundService();
+                }
+            } catch (e) {}
             try { sendSwMessage({ type: 'CLOSE_ONGOING_CALL_NOTIFICATION' }); } catch (e) {}
             try {
                 if (_komoBgCallAudioEl) {
@@ -15985,14 +16157,17 @@
                 if ('mediaSession' in navigator) {
                     navigator.mediaSession.playbackState = 'playing';
                 }
-                if (peerConnection && (peerConnection.connectionState === 'disconnected' || peerConnection.iceConnectionState === 'disconnected' || peerConnection.connectionState === 'failed')) {
-                    if (typeof peerConnection.restartIce === 'function') {
-                        try { peerConnection.restartIce(); } catch (e) {}
+                const nowTs = Date.now();
+                if (activeCallId && peerConnection && (peerConnection.connectionState === 'disconnected' || peerConnection.iceConnectionState === 'disconnected' || peerConnection.connectionState === 'failed' || peerConnection.iceConnectionState === 'failed')) {
+                    if (!window._lastVoiceIceRestartAt || nowTs - window._lastVoiceIceRestartAt > 4000) {
+                        window._lastVoiceIceRestartAt = nowTs;
+                        triggerRtcIceRestart(activeCallId, peerConnection, 'audio', peerConnection.connectionState === 'failed' || peerConnection.iceConnectionState === 'failed');
                     }
                 }
-                if (hasVid && typeof _vidPc !== 'undefined' && _vidPc && (_vidPc.connectionState === 'disconnected' || _vidPc.connectionState === 'failed')) {
-                    if (typeof _vidPc.restartIce === 'function') {
-                        try { _vidPc.restartIce(); } catch (e) {}
+                if (hasVid && typeof _vidPc !== 'undefined' && _vidPc && (_vidPc.connectionState === 'disconnected' || _vidPc.iceConnectionState === 'disconnected' || _vidPc.connectionState === 'failed' || _vidPc.iceConnectionState === 'failed')) {
+                    if (!window._lastVidIceRestartAt || nowTs - window._lastVidIceRestartAt > 4000) {
+                        window._lastVidIceRestartAt = nowTs;
+                        triggerRtcIceRestart(_vidActiveCallId, _vidPc, 'video', _vidPc.connectionState === 'failed' || _vidPc.iceConnectionState === 'failed');
                     }
                 }
             } catch (e) {}
@@ -16003,12 +16178,14 @@
             document.addEventListener('visibilitychange', () => {
                 if (_hasAnyLiveCall()) {
                     resumeCallAudioIfNeeded();
+                    if (document.visibilityState === 'visible') acquireCallWakeLock();
                 }
             });
             ['pageshow', 'focus', 'online'].forEach(evt => {
                 window.addEventListener(evt, () => {
                     if (_hasAnyLiveCall()) {
                         resumeCallAudioIfNeeded();
+                        if (document.visibilityState === 'visible') acquireCallWakeLock();
                     }
                 });
             });
@@ -22981,6 +23158,76 @@
                 darkPool: [0.15, 0.05, 0.25],
                 darkRim: [0.74, 0.42, 0.98],
                 darkCrest: [0.95, 0.88, 1.0]
+            },
+            matcha: {
+                name: 'Matcha',
+                accent: '#4d7c0f',
+                bright: '#84cc16',
+                deep: '#365314',
+                lightBg: '#f7f9f2',
+                lightCream: [0.96, 0.975, 0.94],
+                lightMid: [0.62, 0.82, 0.38],
+                lightDeep: [0.22, 0.35, 0.10],
+                darkBase: [0.014, 0.018, 0.010],
+                darkPool: [0.10, 0.15, 0.05],
+                darkRim: [0.58, 0.86, 0.28],
+                darkCrest: [0.92, 0.98, 0.82]
+            },
+            cherry: {
+                name: 'Cherry',
+                accent: '#db2777',
+                bright: '#f472b6',
+                deep: '#831843',
+                lightBg: '#fdf4f8',
+                lightCream: [0.99, 0.94, 0.96],
+                lightMid: [0.94, 0.50, 0.72],
+                lightDeep: [0.52, 0.10, 0.28],
+                darkBase: [0.025, 0.008, 0.016],
+                darkPool: [0.22, 0.04, 0.12],
+                darkRim: [0.96, 0.48, 0.72],
+                darkCrest: [1.0, 0.88, 0.94]
+            },
+            lavender: {
+                name: 'Aura',
+                accent: '#4f46e5',
+                bright: '#818cf8',
+                deep: '#312e81',
+                lightBg: '#f4f5ff',
+                lightCream: [0.95, 0.96, 1.0],
+                lightMid: [0.56, 0.60, 0.96],
+                lightDeep: [0.18, 0.18, 0.50],
+                darkBase: [0.012, 0.012, 0.028],
+                darkPool: [0.08, 0.08, 0.24],
+                darkRim: [0.56, 0.62, 1.0],
+                darkCrest: [0.90, 0.92, 1.0]
+            },
+            sunset: {
+                name: 'Sunset',
+                accent: '#ea580c',
+                bright: '#fb923c',
+                deep: '#9a3412',
+                lightBg: '#fff7f2',
+                lightCream: [1.0, 0.95, 0.92],
+                lightMid: [0.96, 0.58, 0.34],
+                lightDeep: [0.54, 0.19, 0.07],
+                darkBase: [0.025, 0.012, 0.008],
+                darkPool: [0.22, 0.08, 0.03],
+                darkRim: [0.98, 0.56, 0.28],
+                darkCrest: [1.0, 0.90, 0.82]
+            },
+            cyber: {
+                name: 'Mint Sky',
+                accent: '#0891b2',
+                bright: '#22d3ee',
+                deep: '#155e75',
+                lightBg: '#f2fbfd',
+                lightCream: [0.93, 0.98, 0.99],
+                lightMid: [0.24, 0.78, 0.88],
+                lightDeep: [0.06, 0.34, 0.44],
+                darkBase: [0.008, 0.020, 0.025],
+                darkPool: [0.03, 0.14, 0.20],
+                darkRim: [0.20, 0.84, 0.94],
+                darkCrest: [0.86, 0.98, 1.0]
             }
         };
 
@@ -23357,7 +23604,71 @@
                 try { return localStorage.getItem('komo_btn_style') || 'liquid'; } catch (_) { return 'liquid'; }
             })();
             setButtonStyle(curBtnStyle);
+            if (typeof syncKomoComfortControls === 'function') syncKomoComfortControls();
         }
+
+        // ===== Chat Text Size Comfort & Quick Vibe Status (Zero-Glitch Local Controls) =====
+        function setKomoTextSize(size, notify = true) {
+            const safe = ['compact', 'normal', 'large'].includes(size) ? size : 'normal';
+            document.documentElement.setAttribute('data-komo-textsize', safe);
+            try { localStorage.setItem('komo_text_size_v1', safe); } catch (_) {}
+            syncKomoComfortControls();
+            if (notify && typeof showToast === 'function') {
+                const label = safe === 'compact' ? 'Compact' : safe === 'large' ? 'Large' : 'Default';
+                showToast('Text Size Updated', `Chat messages set to ${label}.`);
+            }
+        }
+        function setKomoVibe(vibe) {
+            const clean = String(vibe || '').trim().slice(0, 40);
+            try {
+                if (clean) localStorage.setItem('komo_vibe_v1', clean);
+                else localStorage.removeItem('komo_vibe_v1');
+            } catch (_) {}
+            syncKomoComfortControls();
+            if (typeof komoHaptic === 'function') komoHaptic('soft');
+            if (typeof showToast === 'function') {
+                showToast(clean ? 'Vibe Set' : 'Vibe Cleared', clean ? `Current vibe: ${clean}` : 'Mood status cleared.');
+            }
+        }
+        function copyKomoVibeStatus() {
+            let vibe = '';
+            try { vibe = localStorage.getItem('komo_vibe_v1') || ''; } catch (_) {}
+            const text = vibe ? `${vibe} · on Kōmō` : 'Chatting on Kōmō';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    if (typeof showToast === 'function') showToast('Copied!', text);
+                }).catch(() => {
+                    if (typeof showToast === 'function') showToast('Copy Ready', text);
+                });
+            } else if (typeof showToast === 'function') {
+                showToast('Copy Ready', text);
+            }
+        }
+        function syncKomoComfortControls() {
+            let tsize = 'normal';
+            let vibe = '';
+            try {
+                tsize = localStorage.getItem('komo_text_size_v1') || 'normal';
+                vibe = localStorage.getItem('komo_vibe_v1') || '';
+            } catch (_) {}
+            if (!['compact', 'normal', 'large'].includes(tsize)) tsize = 'normal';
+            document.documentElement.setAttribute('data-komo-textsize', tsize);
+            document.querySelectorAll('#text-size-seg [data-tsize]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-tsize') === tsize);
+            });
+            const tsLabel = document.getElementById('setting-textsize-label');
+            if (tsLabel) tsLabel.innerText = tsize === 'compact' ? 'Compact' : tsize === 'large' ? 'Large' : 'Default';
+            document.querySelectorAll('#komo-vibe-chips [data-vibe]').forEach(btn => {
+                btn.classList.toggle('active', (btn.getAttribute('data-vibe') || '') === vibe && vibe !== '');
+            });
+            const vDesc = document.getElementById('setting-vibe-desc');
+            if (vDesc) vDesc.innerText = vibe ? `Current vibe: ${vibe}` : 'Pick a mood & copy it anywhere';
+        }
+        window.setKomoTextSize = setKomoTextSize;
+        window.setKomoVibe = setKomoVibe;
+        window.copyKomoVibeStatus = copyKomoVibeStatus;
+        window.syncKomoComfortControls = syncKomoComfortControls;
+        try { syncKomoComfortControls(); } catch (_) {}
         function setDarkMode(enable) {
             document.documentElement.classList.toggle('dark', !!enable);
             try { localStorage.setItem('komo_theme', enable ? 'dark' : 'light'); } catch (e) {}
