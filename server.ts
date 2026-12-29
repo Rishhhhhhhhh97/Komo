@@ -409,6 +409,78 @@ async function sendWebPushToUser(
   return { sent, failed, ready: true };
 }
 
+const ONESIGNAL_VOICE_CALL_CHANNEL_ID = "d2e2c264-4e4c-4084-8fca-e19b5969de52";
+const ONESIGNAL_VIDEO_CALL_CHANNEL_ID = "78ab956f-a390-4f5c-a917-d89754a3048c";
+
+async function sendOneSignalToUser(
+  userId: string,
+  payload: {
+    kind: "call" | "video_call" | "group_call" | "message" | "call_cancelled";
+    title: string;
+    body: string;
+    callId?: string;
+    roomId?: string;
+    groupId?: string;
+    fromId?: string;
+    fromName?: string;
+    isVideo?: boolean;
+    clickUrl: string;
+  }
+): Promise<{ sent: number; configured: boolean }> {
+  const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || "").trim();
+  const appId = String(process.env.ONESIGNAL_APP_ID || "699c1640-1fe5-4912-b74f-5f7117bb3cf9").trim();
+  if (!apiKey || !appId || payload.kind === "call_cancelled") {
+    return { sent: 0, configured: Boolean(apiKey && appId) };
+  }
+
+  const isCall = payload.kind === "call" || payload.kind === "video_call" || payload.kind === "group_call";
+  const isVideo = payload.kind === "video_call" || Boolean(payload.isVideo);
+
+  const oneSignalPayload: Record<string, any> = {
+    app_id: appId,
+    target_channel: "push",
+    include_aliases: { external_id: [userId] },
+    headings: { en: String(payload.title || "Kōmō").slice(0, 100) },
+    contents: { en: String(payload.body || "").slice(0, 200) },
+    url: payload.clickUrl,
+    data: {
+      kind: payload.kind,
+      callId: String(payload.callId || ""),
+      roomId: String(payload.roomId || ""),
+      groupId: String(payload.groupId || ""),
+      fromId: String(payload.fromId || ""),
+      fromName: String(payload.fromName || payload.title || "Kōmō").slice(0, 60),
+      isVideo,
+    },
+  };
+
+  if (isCall) {
+    oneSignalPayload.android_channel_id = isVideo
+      ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID
+      : ONESIGNAL_VOICE_CALL_CHANNEL_ID;
+    oneSignalPayload.priority = 10;
+  }
+
+  try {
+    const authHeader = apiKey.startsWith("os_v2_") ? `Key ${apiKey}` : `Basic ${apiKey}`;
+    const r = await fetch("https://api.onesignal.com/notifications", {
+      method: "POST",
+      headers: {
+        Authorization: authHeader,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(oneSignalPayload),
+    });
+    if (r.ok) return { sent: 1, configured: true };
+    const errText = await r.text().catch(() => "");
+    console.warn("[OneSignal] Send rejected:", r.status, errText.slice(0, 180));
+    return { sent: 0, configured: true };
+  } catch (err) {
+    console.warn("[OneSignal] Send network error:", err instanceof Error ? err.message : String(err));
+    return { sent: 0, configured: true };
+  }
+}
+
 async function sendFcmV1ToUser(
   userId: string,
   payload: {
@@ -471,21 +543,35 @@ async function sendFcmV1ToUser(
     data: payload.extraData,
   });
 
-  // 2. Send zero-key encrypted standard Web Push (works out of the box via Google/Mozilla/Apple push servers!)
-  const wpRes = await sendWebPushToUser(uid, {
-    kind: payload.kind,
-    title: payload.title,
-    body: payload.body,
-    callId: payload.callId,
-    roomId: payload.roomId,
-    groupId: payload.groupId,
-    fromId: payload.fromId,
-    fromName: payload.fromName,
-    isVideo,
-    icon: payload.icon,
-    clickUrl,
-    explicitSubscription: payload.explicitSubscription,
-  });
+  // 2. Send zero-key encrypted standard Web Push + optional OneSignal push (if ONESIGNAL_REST_API_KEY is set)
+  const [wpRes] = await Promise.all([
+    sendWebPushToUser(uid, {
+      kind: payload.kind,
+      title: payload.title,
+      body: payload.body,
+      callId: payload.callId,
+      roomId: payload.roomId,
+      groupId: payload.groupId,
+      fromId: payload.fromId,
+      fromName: payload.fromName,
+      isVideo,
+      icon: payload.icon,
+      clickUrl,
+      explicitSubscription: payload.explicitSubscription,
+    }),
+    sendOneSignalToUser(uid, {
+      kind: payload.kind,
+      title: payload.title,
+      body: payload.body,
+      callId: payload.callId,
+      roomId: payload.roomId,
+      groupId: payload.groupId,
+      fromId: payload.fromId,
+      fromName: payload.fromName,
+      isVideo,
+      clickUrl,
+    }),
+  ]);
 
   // 3. Optional FCM HTTP v1 (only runs if a Firebase Service Account is configured later)
   const accessToken = await getFcmAccessToken();
