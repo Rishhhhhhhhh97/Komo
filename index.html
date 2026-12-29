@@ -2758,31 +2758,6 @@
         .meet-ctrl-btn {
             transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
         }
-        .komo-rec-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 9px;
-            border-radius: 999px;
-            background: rgba(239, 68, 68, 0.22);
-            border: 1px solid rgba(248, 113, 113, 0.55);
-            color: #fecaca;
-            font-size: 11px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-        }
-        .komo-rec-pill.hidden { display: none !important; }
-        .komo-rec-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 999px;
-            background: #ef4444;
-            animation: komoRecPulse 1s ease-in-out infinite;
-        }
-        @keyframes komoRecPulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
-        }
         .meet-ctrl-btn:active { transform: scale(0.91); }
 
         /* ===== Floating Draggable & Pinnable Dynamic Island (Pure #000, Zero Text, 120 FPS) ===== */
@@ -5953,7 +5928,6 @@
                 <span>Kōmō Voice</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <span id="call-rec-indicator" class="komo-rec-pill hidden"><span class="komo-rec-dot"></span><span id="call-rec-timer">0:00</span></span>
                 <div id="call-quality-badge" class="hidden px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200 items-center gap-1">
                     <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
                     <span id="call-quality-text">HD</span>
@@ -6059,10 +6033,6 @@
                 <button type="button" id="call-voice-focus-btn" onclick="toggleVoiceFocusMode()" class="h-12 px-3.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
                     <iconify-icon icon="lucide:audio-lines" class="text-base"></iconify-icon>
                     <span>Focus</span>
-                </button>
-                <button type="button" id="call-rec-btn" onclick="toggleCallRecording('voice')" class="h-12 px-3.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Record call locally" title="Save recording to this device">
-                    <iconify-icon id="call-rec-icon" icon="lucide:disc" class="text-lg text-red-400"></iconify-icon>
-                    <span id="call-rec-label">Record</span>
                 </button>
                 <button type="button" onclick="endCall()" class="op-call-end-btn" aria-label="End call">
                     <iconify-icon icon="lucide:phone-off"></iconify-icon>
@@ -6183,7 +6153,6 @@
                         <h2 id="meet-room-title" class="text-[15px] sm:text-base font-bold text-white truncate">Meeting Room</h2>
                         <span id="meet-live-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                         <span id="meet-host-self-badge" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold shrink-0">HOST</span>
-                        <span id="meet-rec-indicator" class="komo-rec-pill hidden shrink-0"><span class="komo-rec-dot"></span><span id="meet-rec-timer">0:00</span></span>
                     </div>
                     <div class="flex items-center gap-1.5 text-[11px] text-slate-300 mt-0.5 min-w-0">
                         <span id="meet-host-line" class="truncate">Hosted by ...</span>
@@ -6333,13 +6302,6 @@
                         <iconify-icon icon="lucide:audio-lines" class="text-xl"></iconify-icon>
                     </div>
                     <span class="text-[10px] font-semibold text-white/80">Focus</span>
-                </button>
-
-                <button type="button" id="meet-rec-btn" onclick="event.stopPropagation(); toggleCallRecording('meet');" class="meet-ctrl-btn flex flex-col items-center gap-0.5 text-white min-w-[44px]" aria-label="Record locally">
-                    <div id="meet-rec-circle" class="w-11 h-11 rounded-full bg-white/12 border border-white/20 flex items-center justify-center">
-                        <iconify-icon id="meet-rec-icon" icon="lucide:disc" class="text-xl text-red-400"></iconify-icon>
-                    </div>
-                    <span id="meet-rec-label" class="text-[10px] font-semibold text-white/80">Record</span>
                 </button>
 
                 <button type="button" onclick="event.stopPropagation(); toggleMeetParticipantsPanel();" class="meet-ctrl-btn flex flex-col items-center gap-0.5 text-white min-w-[46px]" aria-label="Participants & Host">
@@ -6842,7 +6804,6 @@
                 <div class="flex items-center justify-center gap-1.5 max-w-full">
                     <span id="vid-top-name" class="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-[260px]">HD Call</span>
                     <button type="button" id="vid-quality-tag" onclick="cycleVideoQualityQuick()" title="Tap to switch video quality" class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold shrink-0">Connecting</button>
-                    <span id="vid-rec-indicator" class="komo-rec-pill hidden shrink-0"><span class="komo-rec-dot"></span><span id="vid-rec-timer">0:00</span></span>
                 </div>
                 <p id="vid-top-timer" class="text-[11px] text-white/80 tabular-nums mt-0.5">0:00</p>
             </div>
@@ -6875,9 +6836,6 @@
                 </button>
                 <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
                     <iconify-icon icon="lucide:audio-lines" class="text-base sm:text-lg"></iconify-icon>
-                </button>
-                <button type="button" id="vid-rec-btn" onclick="toggleCallRecording('video')" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-red-300 flex items-center justify-center bouncy-tap" aria-label="Record call locally" title="Save recording to this device">
-                    <iconify-icon id="vid-rec-icon" icon="lucide:disc" class="text-lg sm:text-xl"></iconify-icon>
                 </button>
                 <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn rounded-full bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 flex items-center justify-center bouncy-tap" aria-label="Add to conference">
                     <iconify-icon icon="lucide:user-plus" class="text-base sm:text-lg"></iconify-icon>
@@ -16620,7 +16578,6 @@
         }
 
         function endCall(fromRemote = false) {
-            if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'voice') { try { stopKomoCallRecording(true); } catch (_) {} }
             isCallMinimized = false;
             _voiceFocusEnabled = false;
             teardownVoiceFocusGraph();
@@ -19669,7 +19626,6 @@
         }
 
         function leaveMeetRoom(fromLobby = false, endedTitle = '', endedDesc = '') {
-            if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'meet') { try { stopKomoCallRecording(true); } catch (_) {} }
             _voiceFocusEnabled = false;
             teardownVoiceFocusGraph();
             updateVoiceFocusButtonsUI();
@@ -19967,159 +19923,6 @@
             }
         });
 
-        // ===== Local Device Call Recording Engine (100% On-Device, Zero Upload!) =====
-        let _komoMediaRecorder = null;
-        let _komoRecChunks = [];
-        let _komoRecMode = null; // 'voice' | 'video' | 'meet'
-        let _komoRecCtx = null;
-        let _komoRecTimerInt = null;
-        let _komoRecSecs = 0;
-
-        function updateRecUI(active, mode) {
-            const mm = Math.floor(_komoRecSecs / 60);
-            const ss = (_komoRecSecs % 60).toString().padStart(2, '0');
-            const timeText = `${mm}:${ss}`;
-
-            const vPill = document.getElementById('call-rec-indicator');
-            const vTime = document.getElementById('call-rec-timer');
-            const vLbl = document.getElementById('call-rec-label');
-            const vBtn = document.getElementById('call-rec-btn');
-            if (vPill) vPill.classList.toggle('hidden', !(active && mode === 'voice'));
-            if (vTime) vTime.innerText = timeText;
-            if (vLbl) vLbl.innerText = (active && mode === 'voice') ? 'Stop' : 'Record';
-            if (vBtn) vBtn.classList.toggle('!bg-red-600/80', active && mode === 'voice');
-
-            const vidPill = document.getElementById('vid-rec-indicator');
-            const vidTime = document.getElementById('vid-rec-timer');
-            const vidBtn = document.getElementById('vid-rec-btn');
-            if (vidPill) vidPill.classList.toggle('hidden', !(active && mode === 'video'));
-            if (vidTime) vidTime.innerText = timeText;
-            if (vidBtn) vidBtn.classList.toggle('!bg-red-600', active && mode === 'video');
-
-            const mPill = document.getElementById('meet-rec-indicator');
-            const mTime = document.getElementById('meet-rec-timer');
-            const mCircle = document.getElementById('meet-rec-circle');
-            const mLbl = document.getElementById('meet-rec-label');
-            if (mPill) mPill.classList.toggle('hidden', !(active && mode === 'meet'));
-            if (mTime) mTime.innerText = timeText;
-            if (mCircle) mCircle.classList.toggle('!bg-red-600', active && mode === 'meet');
-            if (mLbl) mLbl.innerText = (active && mode === 'meet') ? 'Stop' : 'Record';
-        }
-
-        function startKomoCallRecording(mode) {
-            if (_komoMediaRecorder) return;
-            if (typeof MediaRecorder === 'undefined') {
-                showToast('Not Supported', 'Your browser does not support call recording.');
-                return;
-            }
-            try {
-                const AC = window.AudioContext || window.webkitAudioContext;
-                const ctx = new AC();
-                const dest = ctx.createMediaStreamDestination();
-                const mixStream = (s) => {
-                    if (!s) return;
-                    const tracks = s.getAudioTracks();
-                    if (!tracks.length) return;
-                    try { ctx.createMediaStreamSource(new MediaStream(tracks)).connect(dest); } catch (_) {}
-                };
-                if (mode === 'voice') {
-                    mixStream(localAudioStream);
-                    const ra = document.getElementById('call-remote-audio');
-                    if (ra && ra.srcObject) mixStream(ra.srcObject);
-                } else if (mode === 'video') {
-                    mixStream(_vidLocalStream);
-                    mixStream(_vidRemoteStream);
-                } else if (mode === 'meet') {
-                    mixStream(meetLocalStream);
-                    document.querySelectorAll('#meet-remote-audios audio').forEach(a => {
-                        if (a.srcObject) mixStream(a.srcObject);
-                    });
-                }
-
-                const outTracks = [...dest.stream.getAudioTracks()];
-                let hasVideo = false;
-                if (mode === 'video' && _vidRemoteStream && _vidRemoteStream.getVideoTracks().length > 0) {
-                    outTracks.push(_vidRemoteStream.getVideoTracks()[0]);
-                    hasVideo = true;
-                } else if (mode === 'video' && _vidLocalStream && _vidLocalStream.getVideoTracks().length > 0) {
-                    outTracks.push(_vidLocalStream.getVideoTracks()[0]);
-                    hasVideo = true;
-                } else if (mode === 'meet') {
-                    const anyRemoteVid = Array.from(meetRemoteStreams.values()).find(rs => rs.getVideoTracks().length > 0);
-                    if (anyRemoteVid) {
-                        outTracks.push(anyRemoteVid.getVideoTracks()[0]);
-                        hasVideo = true;
-                    } else if (meetLocalStream && meetLocalStream.getVideoTracks().length > 0) {
-                        outTracks.push(meetLocalStream.getVideoTracks()[0]);
-                        hasVideo = true;
-                    }
-                }
-
-                const mimeCandidates = hasVideo
-                    ? ['video/webm;codecs=vp8,opus', 'video/webm']
-                    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
-                const chosenMime = mimeCandidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (_) { return false; } }) || '';
-                const recStream = new MediaStream(outTracks);
-                _komoRecChunks = [];
-                _komoRecCtx = ctx;
-                _komoRecMode = mode;
-                _komoRecSecs = 0;
-
-                const rec = chosenMime ? new MediaRecorder(recStream, { mimeType: chosenMime }) : new MediaRecorder(recStream);
-                rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) _komoRecChunks.push(ev.data); };
-                rec.onstop = () => {
-                    const mime = rec.mimeType || (hasVideo ? 'video/webm' : 'audio/webm');
-                    const ext = mime.includes('mp4') ? 'm4a' : 'webm';
-                    const blob = new Blob(_komoRecChunks, { type: mime });
-                    _komoRecChunks = [];
-                    if (blob.size > 512) {
-                        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `Komo_${mode}_${stamp}.${ext}`;
-                        document.body.appendChild(a);
-                        a.click();
-                        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
-                        showToast('Recording Saved', 'Saved directly to your device Downloads!');
-                    }
-                    if (_komoRecCtx) { try { _komoRecCtx.close().catch(() => {}); } catch (_) {} _komoRecCtx = null; }
-                    _komoMediaRecorder = null;
-                    _komoRecMode = null;
-                    if (_komoRecTimerInt) { clearInterval(_komoRecTimerInt); _komoRecTimerInt = null; }
-                    _komoRecSecs = 0;
-                    updateRecUI(false, mode);
-                };
-                rec.start(1000);
-                _komoMediaRecorder = rec;
-                updateRecUI(true, mode);
-                _komoRecTimerInt = setInterval(() => {
-                    _komoRecSecs++;
-                    updateRecUI(true, mode);
-                }, 1000);
-                showToast('Recording Started', 'Will save locally to your device when stopped.');
-            } catch (err) {
-                console.warn('Recording start error:', err);
-                showToast('Recording Error', 'Could not start recording on this browser.');
-            }
-        }
-
-        function stopKomoCallRecording(silent = false) {
-            if (!_komoMediaRecorder) return;
-            try {
-                if (_komoMediaRecorder.state !== 'inactive') _komoMediaRecorder.stop();
-            } catch (_) {
-                _komoMediaRecorder = null;
-                _komoRecMode = null;
-            }
-            if (!silent) showToast('Saving...', 'Downloading call recording to your device.');
-        }
-
-        function toggleCallRecording(mode) {
-            if (_komoMediaRecorder) stopKomoCallRecording(false);
-            else startKomoCallRecording(mode);
-        }
-
         window.openCreateCallLinkModal = openCreateCallLinkModal;
         window.closeCreateCallLinkModal = closeCreateCallLinkModal;
         window.createShareableCallLink = createShareableCallLink;
@@ -20142,8 +19945,6 @@
         window.toggleMeetPin = toggleMeetPin;
         window.toggleMeetParticipantsPanel = toggleMeetParticipantsPanel;
         window.meetHostAction = meetHostAction;
-        window.toggleCallRecording = toggleCallRecording;
-        window.stopKomoCallRecording = stopKomoCallRecording;
         window.resetMeetEndBtnFade = resetMeetEndBtnFade;
 
         // ===== Seamless HD Video Call Engine (Adaptive 720p@30fps · TURN Relay · Auto-Recovery) =====
@@ -21114,7 +20915,6 @@
         }
 
         function endVideoCall(fromRemote = false) {
-            if (typeof stopKomoCallRecording === 'function' && _komoRecMode === 'video') { try { stopKomoCallRecording(true); } catch (_) {} }
             _voiceFocusEnabled = false;
             teardownVoiceFocusGraph();
             updateVoiceFocusButtonsUI();
