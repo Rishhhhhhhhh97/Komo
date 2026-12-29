@@ -127,7 +127,21 @@ self.addEventListener('message', (event) => {
         { action: 'decline', title: 'Decline' }
       ]
     };
-    event.waitUntil(self.registration.showNotification(title, options));
+    const fallbackOpts = {
+      body: options.body,
+      icon: '/pwa-192x192.png?v=2',
+      badge: '/pwa-192x192.png?v=2',
+      tag: options.tag,
+      renotify: true,
+      requireInteraction: true,
+      data: options.data,
+      actions: options.actions,
+    };
+    event.waitUntil(
+      self.registration.showNotification(title, options).catch(() =>
+        self.registration.showNotification(title, fallbackOpts).catch(() => {})
+      )
+    );
   } else if (data.type === 'CLOSE_CALL_NOTIFICATION') {
     event.waitUntil(
       self.registration.getNotifications({ tag: 'komo-call-' + (data.callId || 'active') })
@@ -263,31 +277,42 @@ self.addEventListener('push', (event) => {
     return;
   }
 
+  const pushCallOpts = {
+    body: payload.body || (isVideo ? 'Incoming video call...' : 'Incoming voice call...'),
+    icon: payload.icon || '/pwa-192x192.png?v=2',
+    badge: '/pwa-192x192.png?v=2',
+    requireInteraction: true,
+    renotify: true,
+    silent: false,
+    vibrate: [500, 220, 500, 220, 500, 220, 500, 220, 500],
+    tag,
+    timestamp: Date.now(),
+    data: {
+      ...payload,
+      kind: isVideo ? 'video_call' : isGroupCall ? 'group_call' : 'call',
+      isVideo,
+      isGroupCall,
+      contactId: payload.fromId || payload.contactId || '',
+      senderName: payload.fromName || payload.title || '',
+      url: payload.url || `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
+    },
+    actions: [
+      { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
+      { action: 'decline', title: 'Decline' }
+    ]
+  };
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body: payload.body || (isVideo ? 'Incoming video call...' : 'Incoming voice call...'),
-      icon: payload.icon || '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      requireInteraction: true,
-      renotify: true,
-      silent: false,
-      vibrate: [500, 220, 500, 220, 500, 220, 500, 220, 500],
-      tag,
-      timestamp: Date.now(),
-      data: {
-        ...payload,
-        kind: isVideo ? 'video_call' : isGroupCall ? 'group_call' : 'call',
-        isVideo,
-        isGroupCall,
-        contactId: payload.fromId || payload.contactId || '',
-        senderName: payload.fromName || payload.title || '',
-        url: payload.url || `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
-      },
-      actions: [
-        { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
-        { action: 'decline', title: 'Decline' }
-      ]
-    })
+    self.registration.showNotification(title, pushCallOpts).catch(() =>
+      self.registration.showNotification(title, {
+        body: pushCallOpts.body,
+        icon: '/pwa-192x192.png?v=2',
+        badge: '/pwa-192x192.png?v=2',
+        tag,
+        requireInteraction: true,
+        data: pushCallOpts.data,
+        actions: pushCallOpts.actions,
+      }).catch(() => {})
+    )
   );
 });
 

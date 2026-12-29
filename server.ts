@@ -497,6 +497,7 @@ async function sendMissedCallOneSignalNotification(
   const cfg = getOneSignalConfig();
   const externalId = toOpaqueOneSignalExternalId(uid);
   if (!cfg.configured || !externalId) return;
+  const baseOrigin = String(process.env.APP_URL || "https://komochat.tech").replace(/\/+$/, "");
   const isVideo = Boolean(info.isVideo);
   const missedPayload: Record<string, any> = {
     app_id: cfg.appId,
@@ -507,7 +508,7 @@ async function sendMissedCallOneSignalNotification(
     contents: {
       en: isVideo ? "You missed a video call on Kōmō" : "You missed a voice call on Kōmō",
     },
-    url: "/",
+    url: `${baseOrigin}/`,
     data: {
       kind: "missed_call",
       call_id: callId,
@@ -578,15 +579,17 @@ async function sendOneSignalToUser(
     ? (isVideo ? "Tap to answer video call on Kōmō" : "Tap to answer voice call on Kōmō")
     : "You have a new message on Kōmō";
 
+  const baseOrigin = String(process.env.APP_URL || "https://komochat.tech").replace(/\/+$/, "");
+  const callOpenUrl = `${baseOrigin}/?openCall=${encodeURIComponent(callKey || "active")}&isVideo=${isVideo ? "1" : "0"}`;
   const oneSignalPayload: Record<string, any> = {
     app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: [externalId] },
     headings: { en: safeHeading },
     contents: { en: safeContent },
-    url: isCall
-      ? `/?openCall=${encodeURIComponent(callKey || "active")}&isVideo=${isVideo ? "1" : "0"}`
-      : "/",
+    url: isCall ? callOpenUrl : `${baseOrigin}/`,
+    chrome_web_icon: `${baseOrigin}/pwa-192x192.png?v=2`,
+    chrome_web_badge: `${baseOrigin}/pwa-192x192.png?v=2`,
     data: {
       kind: payload.kind,
       call_id: callKey,
@@ -601,7 +604,16 @@ async function sendOneSignalToUser(
       ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID
       : ONESIGNAL_VOICE_CALL_CHANNEL_ID;
     oneSignalPayload.priority = 10;
+    oneSignalPayload.ttl = 45;
     if (callKey) oneSignalPayload.collapse_id = callKey;
+    oneSignalPayload.web_buttons = [
+      { id: "accept", text: isVideo ? "Answer Video" : "Answer", url: `${callOpenUrl}&callAction=accept` },
+      { id: "decline", text: "Decline", url: `${callOpenUrl}&callAction=decline` },
+    ];
+    oneSignalPayload.buttons = [
+      { id: "accept", text: isVideo ? "Answer Video" : "Answer" },
+      { id: "decline", text: "Decline" },
+    ];
   }
 
   try {

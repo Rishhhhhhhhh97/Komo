@@ -16532,7 +16532,7 @@
                     type: 'SHOW_CALL_NOTIFICATION',
                     title: displayName + (meta.verifiedBlueTick ? ' ✓' : ''),
                     body: meta.enterpriseName ? `${meta.enterpriseName} · Incoming voice call` : 'Incoming HD voice call on Kōmō',
-                    icon: (resolvedDp && !resolvedDp.startsWith('data:')) ? resolvedDp : '/favicon.ico',
+                    icon: (resolvedDp && /^https?:\/\//i.test(resolvedDp)) ? resolvedDp : '/pwa-192x192.png?v=2',
                     callId,
                     fromId: data.fromId
                 });
@@ -21015,7 +21015,7 @@
                 isVideo: true,
                 title: `Video Call · ${displayName || 'Contact'}`,
                 body: 'Incoming HD video call · Tap to answer',
-                icon: (data.fromDp && !data.fromDp.startsWith('data:')) ? data.fromDp : '/favicon.ico',
+                icon: (data.fromDp && /^https?:\/\//i.test(data.fromDp)) ? data.fromDp : '/pwa-192x192.png?v=2',
                 callId,
                 fromId: data.fromId || ''
             });
