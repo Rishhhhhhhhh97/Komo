@@ -15,6 +15,9 @@ export interface SnapKitLensSummary {
   groupId: string;
   name: string;
   iconUrl: string;
+  previewUrl: string;
+  creatorName: string;
+  vendorCategory: string;
 }
 
 type SdkModule = typeof import('@snap/camera-kit');
@@ -50,9 +53,22 @@ async function fetchConfig(): Promise<SnapKitConfig> {
 
 function getPreferredFpsLimit(): number {
   const mode = document.documentElement.getAttribute('data-komo-perf') || 'auto';
-  if (mode === 'ultra') return 60;
   if (mode === 'cool') return 24;
-  return 30;
+  if (mode === 'ultra') return 60;
+  return 60;
+}
+
+function summarizeLens(l: Lens): SnapKitLensSummary {
+  const vendor = l.vendorData || {};
+  return {
+    id: l.id,
+    groupId: l.groupId,
+    name: l.name || 'Snap Lens',
+    iconUrl: l.iconUrl || l.preview?.imageUrl || '',
+    previewUrl: l.preview?.imageUrl || l.iconUrl || '',
+    creatorName: l.lensCreator?.displayName || 'Snapchat',
+    vendorCategory: String(vendor.category || vendor.tag || '').toLowerCase(),
+  };
 }
 
 export async function ensureSnapKitReady(
@@ -88,7 +104,6 @@ export async function ensureSnapKitReady(
       });
     }
 
-    // Bind or swap camera source when stream or facing changes
     if (stream && (_lastStream !== stream || _lastFacing !== facing)) {
       _lastStream = stream;
       _lastFacing = facing;
@@ -113,19 +128,41 @@ export async function ensureSnapKitReady(
 
     await _session.play('live');
 
-    const summaries: SnapKitLensSummary[] = _lenses.map((l) => ({
-      id: l.id,
-      groupId: l.groupId,
-      name: l.name || 'Snap Lens',
-      iconUrl: l.iconUrl || '',
-    }));
-
-    return { ok: true, lenses: summaries };
+    return { ok: true, lenses: _lenses.map(summarizeLens) };
   } catch (err: any) {
     const msg = err?.message || 'Camera Kit failed to initialize';
     _initError = msg;
     return { ok: false, lenses: [], error: msg };
   }
+}
+
+export async function loadLensGroup(groupId: string): Promise<SnapKitLensSummary[]> {
+  if (!_cameraKit) return [];
+  const clean = String(groupId || '').trim();
+  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(clean)) return [];
+  const repoRes = await _cameraKit.lensRepository.loadLensGroups([clean]);
+  const added = Array.isArray(repoRes?.lenses) ? repoRes.lenses : [];
+  const seen = new Set(_lenses.map((x) => x.id));
+  added.forEach((l) => {
+    if (l && l.id && !seen.has(l.id)) {
+      seen.add(l.id);
+      _lenses.push(l);
+    }
+  });
+  return _lenses.map(summarizeLens);
+}
+
+export function searchLoadedLenses(query: string): SnapKitLensSummary[] {
+  const q = String(query || '').trim().toLowerCase();
+  const list = q
+    ? _lenses.filter(
+        (l) =>
+          (l.name || '').toLowerCase().includes(q) ||
+          (l.groupId || '').toLowerCase().includes(q) ||
+          (l.lensCreator?.displayName || '').toLowerCase().includes(q)
+      )
+    : _lenses;
+  return list.map(summarizeLens);
 }
 
 export async function applySnapKitLens(lensId: string): Promise<boolean> {
@@ -196,6 +233,8 @@ declare global {
   interface Window {
     KomoSnapKit?: {
       ensureReady: typeof ensureSnapKitReady;
+      loadLensGroup: typeof loadLensGroup;
+      searchLenses: typeof searchLoadedLenses;
       applyLens: typeof applySnapKitLens;
       clearLens: typeof clearSnapKitLens;
       pause: typeof pauseSnapKit;
@@ -207,6 +246,8 @@ declare global {
 
 window.KomoSnapKit = {
   ensureReady: ensureSnapKitReady,
+  loadLensGroup,
+  searchLenses: searchLoadedLenses,
   applyLens: applySnapKitLens,
   clearLens: clearSnapKitLens,
   pause: pauseSnapKit,

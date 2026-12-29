@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Kōmō</title>
+  <meta name="description" content="Privacy Policy for Kōmō, including camera, microphone, messaging, Drops, and Snap Camera Kit AR lens disclosures." />
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f8;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #4b5563;
+      --border: #e5e7eb;
+      --accent: #059669;
+      --accent-soft: #ecfdf5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0f12;
+        --card: #12181d;
+        --text: #f3f4f6;
+        --muted: #9ca3af;
+        --border: #1f2937;
+        --accent: #34d399;
+        --accent-soft: rgba(16, 185, 129, 0.12);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 32px 16px 64px;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      text-decoration: none;
+      margin-bottom: 18px;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      margin: 0 0 28px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    h2 {
+      margin: 28px 0 10px;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+    }
+    p, li {
+      font-size: 15px;
+      color: var(--text);
+    }
+    p { margin: 0 0 12px; }
+    ul {
+      margin: 0 0 14px;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 18px 0;
+      font-size: 14.5px;
+    }
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="brand" href="/">
+      <img src="/pwa-192x192.png" alt="Kōmō icon" />
+      <span>Kōmō</span>
+    </a>
+
+    <h1>Privacy Policy</h1>
+    <p class="meta">Effective date: December 29, 2026 &nbsp;•&nbsp; Service: <a href="https://komochat.tech">https://komochat.tech</a></p>
+
+    <p>
+      This Privacy Policy explains how <strong>Kōmō</strong> (“we”, “us”, or “our”) collects, uses, stores, and protects
+      information when you use our web application and messaging services at <strong>komochat.tech</strong>.
+    </p>
+
+    <div class="callout">
+      <strong>Snap Camera Kit &amp; AR Camera Summary:</strong> When you open the in-app <strong>Drops</strong> camera and
+      apply AR Lenses powered by Snap Camera Kit, camera and microphone access is used solely to preview and capture the
+      photo or video you explicitly choose to create. Kōmō does <strong>not</strong> extract, collect, store, sell, or share
+      biometric identifiers, faceprints, or facial geometry data.
+    </div>
+
+    <h2>1. Information We Collect</h2>
+    <ul>
+      <li><strong>Account &amp; Profile Information:</strong> Username, display name, profile avatar, unique short ID, and contact connections you add.</li>
+      <li><strong>Messages, Calls &amp; Drops:</strong> Text messages, shared attachments, view-once photo/video Drops, streak counts, and signaling data needed to establish real-time voice and video calls.</li>
+      <li><strong>Camera &amp; Microphone:</strong> Accessed only with your browser permission when you open the Drops camera or join a voice/video call.</li>
+      <li><strong>Push Notification Tokens:</strong> Device/browser push tokens (via OneSignal / Firebase Cloud Messaging) so you receive message and call alerts.</li>
+      <li><strong>Optional Location:</strong> Requested only if you explicitly enable the Nearby discovery feature; you can revoke location permission at any time in your browser settings.</li>
+      <li><strong>Music Search Queries:</strong> Search terms sent to fetch audio previews when you attach a track to a Drop or listen inside the app.</li>
+      <li><strong>Technical &amp; Security Data:</strong> Basic server logs (such as IP address, browser type, and timestamps) used to operate, secure, and prevent abuse of the service.</li>
+    </ul>
+
+    <h2>2. Snap Camera Kit &amp; Biometric / Face Data</h2>
+    <p>
+      Kōmō integrates the <strong>Snap Camera Kit Web SDK</strong> to provide optional augmented reality (AR) Lenses inside the
+      <strong>Drops</strong> camera.
+    </p>
+    <ul>
+      <li><strong>On-Device Processing:</strong> Live camera frames used to render AR Lenses are processed locally in real time on your device within your browser.</li>
+      <li><strong>No Biometric Collection or Retention:</strong> Kōmō does not collect, derive, transmit to our servers, retain, sell, or share facial geometry, faceprints, or biometric identifiers.</li>
+      <li><strong>No Advertising or AI Training:</strong> Camera frames and AR lens interactions are never used for advertising, profiling, tracking across websites, or training machine learning models.</li>
+      <li><strong>User-Initiated Sharing Only:</strong> Only the final photo or video you explicitly capture and choose to send (or save to your Camera Roll) leaves the viewfinder.</li>
+      <li><strong>Third-Party Terms:</strong> Your use of Snap AR Lenses is also subject to
+        <a href="https://values.snap.com/privacy/privacy-policy" target="_blank" rel="noopener noreferrer">Snap’s Privacy Policy</a>.
+        Snap’s SDK attribution and brand marks remain visible as required by Snap.
+      </li>
+    </ul>
+
+    <h2>3. How We Use Information</h2>
+    <ul>
+      <li>To deliver real-time messaging, voice/video calls, view-once Drops, and streak counters.</li>
+      <li>To send incoming call and message notifications you opt into.</li>
+      <li>To maintain performance, reliability, security, and abuse prevention.</li>
+      <li>To respond to support and data deletion requests.</li>
+    </ul>
+
+    <h2>4. Data Storage, Retention &amp; View-Once Drops</h2>
+    <ul>
+      <li><strong>Local Storage:</strong> Preferences (theme, custom ringtones, UI settings, and cached previews) may be stored locally in your browser.</li>
+      <li><strong>View-Once Drops:</strong> Drops sent inside chats are designed for one-time viewing and are marked opened immediately after being viewed.</li>
+      <li><strong>Sharing with Third Parties:</strong> We do not sell your personal information. We only share limited data with infrastructure providers required to operate Kōmō (such as push notification delivery via OneSignal/FCM and AR Lens loading via Snap Camera Kit).</li>
+    </ul>
+
+    <h2>5. Your Choices &amp; Data Deletion</h2>
+    <ul>
+      <li><strong>Revoke Permissions:</strong> Disable camera, microphone, location, or notification permissions at any time via your browser or device settings.</li>
+      <li><strong>Save or Delete Content:</strong> You may save captured Drops directly to your device Camera Roll and request deletion of your account or stored data at any time.</li>
+      <li><strong>Deletion Requests:</strong> Email us at <a href="mailto:connectwithrishabhpaid@gmail.com">connectwithrishabhpaid@gmail.com</a> from your associated account email (or include your Kōmō username/short ID), and we will process account and data deletion requests within 30 days.</li>
+    </ul>
+
+    <h2>6. Children’s Privacy</h2>
+    <p>
+      Kōmō is not intended for children under the age of 13. We do not knowingly collect personal information from anyone
+      under 13. If you believe a child under 13 has provided personal data to us, please contact us so we can remove it promptly.
+    </p>
+
+    <h2>7. Security</h2>
+    <p>
+      We use HTTPS/TLS encryption for data in transit and follow reasonable technical and organizational safeguards to protect
+      information handled by Kōmō. No online service can guarantee absolute security.
+    </p>
+
+    <h2>8. Changes to This Policy</h2>
+    <p>
+      We may update this Privacy Policy from time to time. Updates will be posted on this page with a revised effective date.
+    </p>
+
+    <footer>
+      <strong>Contact:</strong> Rishabh / Kōmō Team —
+      <a href="mailto:connectwithrishabhpaid@gmail.com">connectwithrishabhpaid@gmail.com</a><br />
+      Website: <a href="https://komochat.tech">https://komochat.tech</a>
+    </footer>
+  </main>
+</body>
+</html>
