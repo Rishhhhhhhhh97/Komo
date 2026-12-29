@@ -8,8 +8,7 @@
   "display": "fullscreen",
   "display_override": [
     "fullscreen",
-    "standalone",
-    "minimal-ui"
+    "standalone"
   ],
   "orientation": "any",
   "prefer_related_applications": false,
