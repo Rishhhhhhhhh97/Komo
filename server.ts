@@ -4460,6 +4460,52 @@ async function startServer() {
     return res.json({ ok: true, parent, items, serverTs: Date.now() });
   });
 
+  app.post("/api/chat/clear", (req, res) => {
+    try {
+      const parent = sanitizeId(req.body?.parent);
+      const shortId = sanitizeId(req.body?.shortId);
+      const chatId = String(req.body?.chatId || "").trim().slice(0, 128);
+      const isAllowedRoom =
+        Boolean(parent) &&
+        (parent.includes("_chat_private_") ||
+          parent.includes("_chat_group_") ||
+          parent.endsWith("_chat_community"));
+      if (!isAllowedRoom) {
+        return res.status(400).json({ ok: false, error: "Invalid chat room." });
+      }
+      if (parent.includes("_chat_private_")) {
+        const pairPart = parent.slice(parent.indexOf("_chat_private_") + "_chat_private_".length);
+        const participants = pairPart.split("_").filter(Boolean);
+        if (!shortId || !participants.includes(shortId)) {
+          return res.status(403).json({ ok: false, error: "Not authorized to clear this chat." });
+        }
+      }
+      const prefix = `${parent}|`;
+      const idsToDelete = new Set<string>(parentIndex.get(parent) || []);
+      for (const id of store.keys()) {
+        if (id.startsWith(prefix)) idsToDelete.add(id);
+      }
+      let deletedCount = 0;
+      for (const id of idsToDelete) {
+        const prev = store.get(id);
+        if (prev !== undefined) {
+          unindexDoc(id, prev);
+          store.delete(id);
+          deletedCount++;
+        }
+      }
+      parentIndex.delete(parent);
+      if (deletedCount > 0) {
+        flushDatabaseNow();
+        lastFlushedAt = Date.now();
+      }
+      io.emit("chat:cleared", { parent, chatId, by: shortId || "", serverTs: Date.now() });
+      return res.json({ ok: true, parent, deletedCount });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to clear chat" });
+    }
+  });
+
   // Vonage Verify SMS routes
   app.post("/api/vonage/send", async (req, res) => {
     try {

@@ -12,11 +12,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Kōmō">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png">
-    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png">
-    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="manifest" href="/manifest.json?v=2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png?v=2">
+    <link rel="icon" type="image/png" sizes="512x512" href="/pwa-512x512.png?v=2">
+    <link rel="shortcut icon" href="/favicon.ico?v=2">
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -5872,6 +5872,7 @@
                             <button id="btn-menu-mute-chat" onclick="event.stopPropagation(); toggleMuteCurrentChat(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-green-50/70 text-[14px] font-semibold text-slate-700 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:bell-off" class="text-sm text-slate-500"></iconify-icon><span id="lbl-menu-mute-chat">Mute Chat</span></button>
                             <button id="btn-menu-group-info" onclick="event.stopPropagation(); openGroupInfoModal(); toggleChatMenu(event);" class="hidden w-full text-left px-4 py-2.5 hover:bg-emerald-50/70 text-[14px] font-semibold text-emerald-700 transition-colors">Group Info &amp; Roles</button>
                             <button id="btn-block-contact" onclick="event.stopPropagation(); blockCurrentContact(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-green-50/70 text-[14px] font-semibold text-slate-700 transition-colors">Block Contact</button>
+                            <button id="btn-menu-clear-chat" onclick="event.stopPropagation(); clearCurrentChat(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-amber-50/80 text-[14px] font-semibold text-amber-600 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:eraser" class="text-sm"></iconify-icon><span>Clear Chat</span></button>
                             <button id="btn-delete-contact" onclick="event.stopPropagation(); deleteCurrentContact(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-red-50/80 text-[14px] font-semibold text-red-600 transition-colors">Delete Contact</button>
                         </div>
                     </div>
@@ -14554,6 +14555,80 @@
                 });
             }
         }
+
+        function _wipeLocalChatMessages(targetChatId) {
+            if (!targetChatId) return;
+            const cacheKey = typeof getChatCacheKey === 'function' ? getChatCacheKey(targetChatId) : '';
+            if (cacheKey) {
+                try { komoVault.put('chats', cacheKey, []); } catch (_) {}
+                try { localStorage.removeItem(cacheKey); } catch (_) {}
+            }
+            if (typeof lastMsgMap === 'object' && lastMsgMap && lastMsgMap[targetChatId]) {
+                delete lastMsgMap[targetChatId];
+                try {
+                    localStorage.setItem('komo_last_msg_cache', JSON.stringify(lastMsgMap));
+                } catch (_) {}
+            }
+            if (currentChatId === targetChatId) {
+                if (typeof chatMsgs !== 'undefined' && Array.isArray(chatMsgs)) chatMsgs = [];
+                if (typeof renderMessages === 'function') renderMessages();
+            }
+            if (typeof renderChats === 'function') renderChats();
+        }
+
+        function clearCurrentChat() {
+            if (!currentChatId || !currentUser || !currentUser.shortId) return;
+            const targetChatId = currentChatId;
+            const { nodeName } = getCurrentChatNodeAndSecret();
+            showConfirm("Clear all messages in this chat from this device and the server?", true, async (confirmed) => {
+                if (!confirmed) return;
+                try {
+                    const res = await fetch('/api/chat/clear', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            parent: nodeName,
+                            chatId: targetChatId,
+                            shortId: currentUser.shortId
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok) {
+                        showToast("Error", data.error || "Could not clear chat on server.", 'error');
+                        return;
+                    }
+                    _wipeLocalChatMessages(targetChatId);
+                    showToast("Chat Cleared", "Messages cleared from server too.", 'success');
+                } catch (e) {
+                    showToast("Error", "Network error while clearing chat.", 'error');
+                }
+            });
+        }
+        window.clearCurrentChat = clearCurrentChat;
+
+        (function bindChatClearedSocket() {
+            let tries = 0;
+            const tryBind = () => {
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (s && !window._komoChatClearBound) {
+                    window._komoChatClearBound = true;
+                    s.on('chat:cleared', (pkt) => {
+                        if (!pkt || !pkt.parent) return;
+                        if (currentChatId) {
+                            const cur = getCurrentChatNodeAndSecret();
+                            if (cur && cur.nodeName === pkt.parent) {
+                                _wipeLocalChatMessages(currentChatId);
+                                return;
+                            }
+                        }
+                        if (pkt.chatId) _wipeLocalChatMessages(pkt.chatId);
+                    });
+                    return;
+                }
+                if (tries++ < 25) setTimeout(tryBind, 800);
+            };
+            tryBind();
+        })();
 
         function deleteCurrentContact() {
             if(!currentChatId || currentChatId === 'community') {
