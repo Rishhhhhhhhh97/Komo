@@ -4203,6 +4203,298 @@ async function startServer() {
     }
   });
 
+  // ===== Snap Camera Kit Web SDK Config (reads token safely from server env) =====
+  const DEFAULT_SNAP_LENS_GROUP_ID = "7cb6f123-336c-4b8f-90f6-21d91154876b";
+  app.get("/api/snap-kit/config", (_req, res) => {
+    const apiToken = String(process.env.SNAP_CAMERA_KIT_API_TOKEN || "").trim();
+    const groupsRaw = String(process.env.SNAP_CAMERA_KIT_LENS_GROUPS || DEFAULT_SNAP_LENS_GROUP_ID).trim();
+    const lensGroupIds = groupsRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^[a-zA-Z0-9_-]{8,80}$/.test(s))
+      .slice(0, 12);
+    return res.json({
+      ok: true,
+      configured: Boolean(apiToken),
+      apiToken: apiToken || "",
+      lensGroupIds: lensGroupIds.length ? lensGroupIds : [DEFAULT_SNAP_LENS_GROUP_ID],
+    });
+  });
+
+  // ===== Kōmō Snaps & Streaks System (Realtime + Durable Storage) =====
+  const STREAK_DAY_MS = 24 * 60 * 60 * 1000;
+  const STREAK_EXPIRE_MS = 36 * 60 * 60 * 1000; // 24h day + 12h grace before break
+  const STREAK_WARN_MS = 20 * 60 * 60 * 1000; // Show ⏳ warning when >= 20h since last mutual snap
+  const SNAP_TTL_MS = 24 * 60 * 60 * 1000; // Unread snaps expire after 24h
+  const MAX_SNAP_BYTES = 2 * 1024 * 1024;
+  const SNAP_DAY_KEY = (ts: number) => new Date(ts + 19800000).toISOString().slice(0, 10);
+
+  const buildStreakView = (doc: any, mySid: string, now: number) => {
+    const a = String(doc.a || "");
+    const b = String(doc.b || "");
+    const otherSid = a === mySid ? b : a;
+    if (!otherSid) return null;
+    const lastMutualTs = Number(doc.lastMutualTs || 0);
+    const expiresAt = Number(doc.expiresAt || (lastMutualTs ? lastMutualTs + STREAK_EXPIRE_MS : 0));
+    let count = Number(doc.count || 0);
+    const bestCount = Number(doc.bestCount || count || 0);
+    const lastSnapBy = doc.lastSnapBy && typeof doc.lastSnapBy === "object" ? doc.lastSnapBy : {};
+    const myLastTs = Number(lastSnapBy[mySid] || 0);
+    const otherLastTs = Number(lastSnapBy[otherSid] || 0);
+
+    let status: "active" | "expiring" | "expired" | "pending" = "pending";
+    if (count > 0 && lastMutualTs > 0) {
+      const elapsed = now - lastMutualTs;
+      if (elapsed > STREAK_EXPIRE_MS) {
+        status = "expired";
+        count = 0;
+      } else if (elapsed >= STREAK_WARN_MS || expiresAt - now <= 12 * 60 * 60 * 1000) {
+        status = "expiring";
+      } else {
+        status = "active";
+      }
+    } else if (myLastTs > 0 && now - myLastTs <= STREAK_EXPIRE_MS) {
+      status = "pending";
+    } else if (otherLastTs > 0 && now - otherLastTs <= STREAK_EXPIRE_MS) {
+      status = "pending";
+    }
+
+    return {
+      pairKey: String(doc.pairKey || [a, b].sort().join("_")),
+      otherSid,
+      count,
+      bestCount,
+      status,
+      lastMutualTs,
+      expiresAt,
+      msLeft: count > 0 ? Math.max(0, expiresAt - now) : 0,
+      myLastTs,
+      otherLastTs,
+      iSnappedToday: myLastTs > 0 && SNAP_DAY_KEY(myLastTs) === SNAP_DAY_KEY(now),
+      otherSnappedToday: otherLastTs > 0 && SNAP_DAY_KEY(otherLastTs) === SNAP_DAY_KEY(now),
+    };
+  };
+
+  app.get("/api/snaps/state", (req, res) => {
+    try {
+      const shortId = String(req.query.shortId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      if (!shortId) return res.status(400).json({ ok: false, error: "shortId required" });
+      const now = Date.now();
+
+      // Load streaks involving this user
+      const rawStreaks = listChildren("komo_streaks", 2000);
+      const streaks: any[] = [];
+      for (const item of rawStreaks) {
+        const d = item?.data;
+        if (!d || typeof d !== "object") continue;
+        if (d.a !== shortId && d.b !== shortId) continue;
+        const view = buildStreakView(d, shortId, now);
+        if (view) streaks.push(view);
+      }
+
+      // Load active unread snaps in this user's inbox
+      const rawInbox = listChildren(`komo_snaps_inbox_${shortId}`, 150);
+      const inbox: any[] = [];
+      for (const item of rawInbox) {
+        const s = item?.data;
+        if (!s || typeof s !== "object" || s.viewed) continue;
+        if (Number(s.expiresAt || 0) > 0 && Number(s.expiresAt) < now) continue;
+        inbox.push(s);
+      }
+      inbox.sort((x, y) => Number(y.createdAt || 0) - Number(x.createdAt || 0));
+
+      return res.json({
+        ok: true,
+        streaks,
+        inbox,
+        unreadCount: inbox.length,
+        serverTs: now,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to load snaps" });
+    }
+  });
+
+  app.post("/api/snaps/send", async (req, res) => {
+    try {
+      const fromSid = String(req.body?.fromSid || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const fromName = String(req.body?.fromName || "Friend").trim().slice(0, 64);
+      const fromDp = String(req.body?.fromDp || "").trim().slice(0, 400);
+      const caption = String(req.body?.caption || "").trim().slice(0, 140);
+      const filterId = String(req.body?.filterId || "natural").trim().slice(0, 40);
+      const filterName = String(req.body?.filterName || "Natural").trim().slice(0, 40);
+      const gameScore = Number.isFinite(Number(req.body?.gameScore)) ? Math.max(0, Math.min(99999, Math.floor(Number(req.body.gameScore)))) : 0;
+      const rawB64 = String(req.body?.imageBase64 || "");
+      const rawTargets = Array.isArray(req.body?.toSids) ? req.body.toSids : [];
+      const toSids: string[] = Array.from(
+        new Set<string>(
+          rawTargets
+            .map((s: any) => String(s || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64))
+            .filter((s: string) => s.length > 0 && s !== fromSid)
+        )
+      ).slice(0, 25);
+
+      if (!fromSid || !toSids.length) {
+        return res.status(400).json({ ok: false, error: "Sender and at least one recipient required" });
+      }
+      if (!rawB64) {
+        return res.status(400).json({ ok: false, error: "Snap image required" });
+      }
+
+      const mimeMatch = rawB64.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,/i);
+      const mime = mimeMatch ? mimeMatch[1].toLowerCase().replace("image/jpg", "image/jpeg") : "image/jpeg";
+      const cleanB64 = rawB64.includes(",") ? rawB64.split(",").pop() || "" : rawB64;
+      const buf = Buffer.from(cleanB64, "base64");
+      if (!buf.length || buf.length > MAX_SNAP_BYTES) {
+        return res.status(400).json({ ok: false, error: "Snap must be under 2MB" });
+      }
+
+      const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+      const saved = saveUploadedFileRecord(io, buf, `snap_${Date.now()}.${ext}`, mime, fromSid, "snaps");
+      const imageUrl = saved.previewUrl || `${saved.url}?inline=1`;
+      const now = Date.now();
+      const todayKey = SNAP_DAY_KEY(now);
+      const updatedStreaks: any[] = [];
+
+      for (const toSid of toSids) {
+        const snapId = `sn_${now.toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
+        const snapRecord = {
+          id: snapId,
+          fromSid,
+          fromName,
+          fromDp,
+          toSid,
+          fileId: saved.fileId,
+          imageUrl,
+          caption,
+          filterId,
+          filterName,
+          gameScore,
+          createdAt: now,
+          expiresAt: now + SNAP_TTL_MS,
+          viewed: false,
+        };
+        applyPut(io, [`komo_snaps_inbox_${toSid}`, snapId], snapRecord);
+
+        // Update mutual streak atomically
+        const [a, b] = [fromSid, toSid].sort();
+        const pairKey = `${a}_${b}`;
+        const prevRaw = store.get(`komo_streaks|${pairKey}`);
+        const prev = prevRaw && typeof prevRaw === "object" ? prevRaw : {};
+        const lastSnapBy: Record<string, number> = {
+          ...(prev.lastSnapBy && typeof prev.lastSnapBy === "object" ? prev.lastSnapBy : {}),
+        };
+        lastSnapBy[fromSid] = now;
+
+        const otherLastTs = Number(lastSnapBy[toSid] || 0);
+        let count = Number(prev.count || 0);
+        let bestCount = Number(prev.bestCount || count || 0);
+        let lastMutualTs = Number(prev.lastMutualTs || 0);
+        let lastMutualDay = String(prev.lastMutualDay || "");
+
+        // Reset expired streak before evaluating today's exchange
+        if (count > 0 && lastMutualTs > 0 && now - lastMutualTs > STREAK_EXPIRE_MS) {
+          count = 0;
+          lastMutualDay = "";
+        }
+
+        // Did the other person also send within the rolling 36h window?
+        if (otherLastTs > 0 && now - otherLastTs <= STREAK_EXPIRE_MS) {
+          if (count === 0) {
+            count = 1;
+            lastMutualTs = now;
+            lastMutualDay = todayKey;
+          } else if (lastMutualDay !== todayKey) {
+            count += 1;
+            lastMutualTs = now;
+            lastMutualDay = todayKey;
+          } else {
+            // Same day mutual snap keeps window fresh
+            lastMutualTs = now;
+          }
+          if (count > bestCount) bestCount = count;
+        }
+
+        const streakDoc = {
+          pairKey,
+          a,
+          b,
+          count,
+          bestCount,
+          lastMutualDay,
+          lastMutualTs,
+          lastSnapBy,
+          expiresAt: lastMutualTs ? lastMutualTs + STREAK_EXPIRE_MS : 0,
+          updatedAt: now,
+        };
+        applyPut(io, ["komo_streaks", pairKey], streakDoc);
+
+        const viewForSender = buildStreakView(streakDoc, fromSid, now);
+        const viewForRecipient = buildStreakView(streakDoc, toSid, now);
+        if (viewForSender) updatedStreaks.push(viewForSender);
+
+        emitToUser(toSid, "snap:new", { snap: snapRecord, streak: viewForRecipient });
+        emitToUser(toSid, "streak:update", { streak: viewForRecipient });
+        emitToUser(fromSid, "streak:update", { streak: viewForSender });
+
+        // Fire gentle push notification so offline recipients see the Snap
+        const notifBody = gameScore > 0
+          ? `Sent a Snap · Scored ${gameScore} in ${filterName}!`
+          : (caption ? `Snap: ${caption.slice(0, 60)}` : `Sent you a Snap (${filterName})`);
+        const streakSuffix = count > 0 ? ` · 🔥 ${count}` : "";
+        sendWebPushToUser(toSid, {
+          kind: "message",
+          title: `${fromName}${streakSuffix}`,
+          body: notifBody,
+          fromId: fromSid,
+          fromName,
+          clickUrl: "/?openSnaps=1",
+        }).catch(() => {});
+        sendOneSignalToUser(toSid, {
+          kind: "message",
+          title: `${fromName}${streakSuffix}`,
+          body: notifBody,
+          fromId: fromSid,
+          fromName,
+          clickUrl: "/?openSnaps=1",
+        }).catch(() => {});
+      }
+
+      return res.json({
+        ok: true,
+        imageUrl,
+        sentCount: toSids.length,
+        streaks: updatedStreaks,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to send snap" });
+    }
+  });
+
+  app.post("/api/snaps/view", (req, res) => {
+    try {
+      const shortId = String(req.body?.shortId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const snapId = String(req.body?.snapId || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      if (!shortId || !snapId) return res.status(400).json({ ok: false, error: "shortId and snapId required" });
+
+      const key = `komo_snaps_inbox_${shortId}|${snapId}`;
+      const existing = store.get(key);
+      if (existing && typeof existing === "object") {
+        applyPut(io, [`komo_snaps_inbox_${shortId}`, snapId], {
+          ...existing,
+          viewed: true,
+          viewedAt: Date.now(),
+        });
+        if (existing.fromSid) {
+          emitToUser(String(existing.fromSid), "snap:opened", { snapId, bySid: shortId, viewedAt: Date.now() });
+        }
+      }
+      return res.json({ ok: true });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to mark snap viewed" });
+    }
+  });
+
   app.get("/api/users/nearby", (req, res) => {
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
@@ -4714,9 +5006,17 @@ async function startServer() {
     }
   });
 
-  // JioSaavn API proxy for Status Music (uses user's API at https://renox.onrender.com)
+  // Fast Multi-Mirror Music Search API (SWR Cache + Parallel Mirror Race + iTunes Safety Fallback)
   const JIOSAAVN_API_BASE = (process.env.JIOSAAVN_API_BASE || "https://renox.onrender.com").replace(/\/+$/, "");
-  const musicSearchCache = new Map<string, { ts: number; tracks: any[] }>();
+  const SAAVN_MIRRORS = [...new Set([
+    "https://saavn.dev",
+    "https://jiosaavn-api-privatecvc2.vercel.app",
+    JIOSAAVN_API_BASE,
+  ].filter(Boolean))];
+  const MUSIC_FRESH_MS = 30 * 60 * 1000;
+  const MUSIC_STALE_MS = 12 * 60 * 60 * 1000;
+  const musicSearchCache = new Map<string, { ts: number; source: string; tracks: any[] }>();
+  const musicSearchInFlight = new Map<string, Promise<{ source: string; tracks: any[] }>>();
   const musicSongCache = new Map<string, { ts: number; track: any }>();
 
   const decodeHtmlEntities = (input: string): string => {
@@ -4734,11 +5034,12 @@ async function startServer() {
     if (!Array.isArray(images) || !images.length) return "";
     const pref = ["500x500", "150x150", "50x50"];
     for (const q of pref) {
-      const hit = images.find((im: any) => im && String(im.quality) === q && im.url);
-      if (hit) return String(hit.url).replace(/^http:\/\//i, "https://");
+      const hit = images.find((im: any) => im && String(im.quality) === q && (im.url || im.link));
+      if (hit) return String(hit.url || hit.link).replace(/^http:\/\//i, "https://");
     }
     const last = images[images.length - 1];
-    return last && last.url ? String(last.url).replace(/^http:\/\//i, "https://") : "";
+    const u = last?.url || last?.link || "";
+    return u ? String(u).replace(/^http:\/\//i, "https://") : "";
   };
 
   const pickSaavnStream = (downloadUrls: any): { url: string; quality: string; fallbackUrl: string } => {
@@ -4747,7 +5048,7 @@ async function startServer() {
     let primary: any = null;
     let fallback: any = null;
     for (const q of pref) {
-      const hit = downloadUrls.find((d: any) => d && String(d.quality) === q && d.url);
+      const hit = downloadUrls.find((d: any) => d && String(d.quality) === q && (d.url || d.link));
       if (hit) {
         if (!primary) primary = hit;
         else if (!fallback) fallback = hit;
@@ -4755,9 +5056,9 @@ async function startServer() {
     }
     if (!primary) primary = downloadUrls[downloadUrls.length - 1];
     return {
-      url: primary?.url ? String(primary.url).replace(/^http:\/\//i, "https://") : "",
+      url: String(primary?.url || primary?.link || "").replace(/^http:\/\//i, "https://"),
       quality: String(primary?.quality || ""),
-      fallbackUrl: fallback?.url ? String(fallback.url).replace(/^http:\/\//i, "https://") : "",
+      fallbackUrl: String(fallback?.url || fallback?.link || "").replace(/^http:\/\//i, "https://"),
     };
   };
 
@@ -4770,16 +5071,22 @@ async function startServer() {
     const featuredArtists = Array.isArray(r?.artists?.featured)
       ? r.artists.featured.map((a: any) => decodeHtmlEntities(a?.name || "")).filter(Boolean)
       : [];
+    const legacyArtists = typeof r?.primaryArtists === "string"
+      ? r.primaryArtists.split(",").map((s: string) => decodeHtmlEntities(s)).filter(Boolean)
+      : [];
     const artistNames = primaryArtists.length
       ? primaryArtists.slice(0, 3).join(", ")
-      : featuredArtists.slice(0, 2).join(", ") || "Unknown Artist";
+      : legacyArtists.length
+        ? legacyArtists.slice(0, 3).join(", ")
+        : featuredArtists.slice(0, 2).join(", ") || "Unknown Artist";
     const downloadUrlsMap: Record<string, string> = {};
     if (Array.isArray(r?.downloadUrl)) {
       for (const d of r.downloadUrl) {
-        if (d && d.quality && d.url) {
+        const dUrl = d?.url || d?.link;
+        if (d && d.quality && dUrl) {
           const q = String(d.quality);
           if (q === "320kbps" || q === "160kbps" || q === "96kbps" || q === "48kbps") {
-            downloadUrlsMap[q] = String(d.url).replace(/^http:\/\//i, "https://");
+            downloadUrlsMap[q] = String(dUrl).replace(/^http:\/\//i, "https://");
           }
         }
       }
@@ -4789,7 +5096,7 @@ async function startServer() {
       id: String(r.id),
       title: decodeHtmlEntities(r.name || r.title || "Untitled"),
       artist: artistNames,
-      album: decodeHtmlEntities(r?.album?.name || ""),
+      album: decodeHtmlEntities(r?.album?.name || r?.album || ""),
       artwork: pickSaavnImage(r.image),
       previewUrl: stream.url,
       fallbackUrl: stream.fallbackUrl,
@@ -4804,6 +5111,106 @@ async function startServer() {
     };
   };
 
+  const fetchJsonWithTimeout = async (url: string, ms: number): Promise<any> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), ms);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: "application/json", "User-Agent": "KomoMessenger/1.0" },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  const fetchSaavnMirrorSearch = async (base: string, q: string, page: number, limit: number): Promise<any[]> => {
+    const isLegacy = base.includes("privatecvc2");
+    const apiUrl = isLegacy
+      ? `${base}/search/songs?query=${encodeURIComponent(q)}&page=${page + 1}&limit=${limit}`
+      : `${base}/api/search/songs?query=${encodeURIComponent(q)}&page=${page}&limit=${limit}`;
+    const json = await fetchJsonWithTimeout(apiUrl, 4800);
+    const rawResults = Array.isArray(json?.data?.results) ? json.data.results : [];
+    const tracks = rawResults.map(normalizeSaavnSong).filter(Boolean);
+    if (!tracks.length) throw new Error("Empty mirror results");
+    return tracks;
+  };
+
+  const fetchItunesFallbackSearch = async (q: string, limit: number): Promise<any[]> => {
+    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${Math.min(limit, 25)}`;
+    const json = await fetchJsonWithTimeout(url, 3800);
+    const raw = Array.isArray(json?.results) ? json.results : [];
+    const tracks = raw
+      .filter((r: any) => r && r.trackId && r.previewUrl)
+      .map((r: any) => {
+        const art = String(r.artworkUrl100 || "").replace("100x100bb", "500x500bb").replace(/^http:\/\//i, "https://");
+        const durSec = Math.round(Number(r.trackTimeMillis || 30000) / 1000) || 30;
+        return {
+          id: `it_${r.trackId}`,
+          title: String(r.trackName || "Untitled"),
+          artist: String(r.artistName || "Unknown Artist"),
+          album: String(r.collectionName || ""),
+          artwork: art,
+          previewUrl: String(r.previewUrl).replace(/^http:\/\//i, "https://"),
+          fallbackUrl: String(r.previewUrl).replace(/^http:\/\//i, "https://"),
+          downloadUrls: {},
+          quality: "256kbps",
+          durationSec: durSec,
+          durationMs: durSec * 1000,
+          year: r.releaseDate ? String(r.releaseDate).slice(0, 4) : "",
+          language: "",
+          playCount: 0,
+          source: "itunes",
+        };
+      });
+    if (!tracks.length) throw new Error("Empty iTunes results");
+    return tracks;
+  };
+
+  const resolveMusicSearchFast = async (q: string, page: number, limit: number): Promise<{ source: string; tracks: any[] }> => {
+    const cacheKey = `${q.toLowerCase()}|${page}|${limit}`;
+    const existing = musicSearchInFlight.get(cacheKey);
+    if (existing) return existing;
+
+    const job = (async () => {
+      try {
+        // Race all fast JioSaavn mirrors simultaneously — fastest healthy mirror wins immediately!
+        const tracks = await Promise.any(SAAVN_MIRRORS.map((m) => fetchSaavnMirrorSearch(m, q, page, limit)));
+        if (musicSearchCache.size > 240) {
+          const oldest = musicSearchCache.keys().next().value;
+          if (oldest) musicSearchCache.delete(oldest);
+        }
+        musicSearchCache.set(cacheKey, { ts: Date.now(), source: "jiosaavn", tracks });
+        return { source: "jiosaavn", tracks };
+      } catch {
+        // All JioSaavn mirrors failed/timed out — instant iTunes fallback keeps player snappy
+        const tracks = await fetchItunesFallbackSearch(q, limit);
+        musicSearchCache.set(cacheKey, { ts: Date.now(), source: "itunes", tracks });
+        return { source: "itunes", tracks };
+      } finally {
+        musicSearchInFlight.delete(cacheKey);
+      }
+    })();
+
+    musicSearchInFlight.set(cacheKey, job);
+    return job;
+  };
+
+  // Pre-warm popular queries + gentle keep-alive ping so Render cold starts don't hit users
+  setTimeout(() => {
+    const warmQueries = ["trending hindi", "lofi hindi", "punjabi hits", "english pop", "arijit singh"];
+    warmQueries.forEach((wq, idx) => {
+      setTimeout(() => { resolveMusicSearchFast(wq, 0, 20).catch(() => {}); }, idx * 900);
+    });
+  }, 2500);
+  setInterval(() => {
+    if (JIOSAAVN_API_BASE.includes("onrender.com")) {
+      fetch(`${JIOSAAVN_API_BASE}/api/search/songs?query=hindi&limit=1`, { headers: { "User-Agent": "KomoKeepAlive/1.0" } }).catch(() => {});
+    }
+  }, 10 * 60 * 1000).unref?.();
+
   app.get("/api/music/search", async (req, res) => {
     try {
       const q = String(req.query.q || "trending hindi").trim().slice(0, 80) || "trending hindi";
@@ -4811,36 +5218,21 @@ async function startServer() {
       const limit = Math.max(1, Math.min(25, Number(req.query.limit || 18) || 18));
       const cacheKey = `${q.toLowerCase()}|${page}|${limit}`;
       const cached = musicSearchCache.get(cacheKey);
-      if (cached && Date.now() - cached.ts < 10 * 60 * 1000) {
-        return res.json({ ok: true, source: "jiosaavn", tracks: cached.tracks });
+      if (cached) {
+        const age = Date.now() - cached.ts;
+        if (age < MUSIC_FRESH_MS) {
+          return res.json({ ok: true, source: cached.source, tracks: cached.tracks, cached: true });
+        }
+        if (age < MUSIC_STALE_MS) {
+          // Stale-while-revalidate: instant response (0ms), refresh quietly in background
+          resolveMusicSearchFast(q, page, limit).catch(() => {});
+          return res.json({ ok: true, source: cached.source, tracks: cached.tracks, cached: true });
+        }
       }
-
-      const apiUrl = `${JIOSAAVN_API_BASE}/api/search/songs?query=${encodeURIComponent(q)}&page=${page}&limit=${limit}`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 18000);
-      let upstream: globalThis.Response;
-      try {
-        upstream = await fetch(apiUrl, {
-          signal: controller.signal,
-          headers: { Accept: "application/json", "User-Agent": "KomoMessenger/1.0" },
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-
-      if (!upstream.ok) {
-        return res.status(502).json({ ok: false, error: `JioSaavn API returned ${upstream.status}`, tracks: [] });
-      }
-      const json = (await upstream.json()) as any;
-      const rawResults = Array.isArray(json?.data?.results) ? json.data.results : [];
-      const tracks = rawResults.map(normalizeSaavnSong).filter(Boolean);
-
-      if (musicSearchCache.size > 120) musicSearchCache.clear();
-      musicSearchCache.set(cacheKey, { ts: Date.now(), tracks });
-      return res.json({ ok: true, source: "jiosaavn", tracks });
+      const result = await resolveMusicSearchFast(q, page, limit);
+      return res.json({ ok: true, source: result.source, tracks: result.tracks });
     } catch (err: any) {
-      const msg = err?.name === "AbortError" ? "JioSaavn API timed out (waking up — try again)" : err?.message || "Music search failed";
-      return res.status(500).json({ ok: false, error: msg, tracks: [] });
+      return res.status(502).json({ ok: false, error: err?.message || "Music search unavailable right now", tracks: [] });
     }
   });
 
@@ -4849,31 +5241,25 @@ async function startServer() {
       const id = String(req.params.id || "").trim().replace(/[^a-zA-Z0-9_-]/g, "");
       if (!id) return res.status(400).json({ ok: false, error: "Song ID required" });
       const cached = musicSongCache.get(id);
-      if (cached && Date.now() - cached.ts < 30 * 60 * 1000 && cached.track?.downloadUrls) {
+      if (cached && Date.now() - cached.ts < 60 * 60 * 1000 && cached.track?.downloadUrls) {
         return res.json({ ok: true, source: "jiosaavn", track: cached.track });
       }
-      const apiUrl = `${JIOSAAVN_API_BASE}/api/songs/${encodeURIComponent(id)}`;
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      let upstream: globalThis.Response;
-      try {
-        upstream = await fetch(apiUrl, {
-          signal: controller.signal,
-          headers: { Accept: "application/json", "User-Agent": "KomoMessenger/1.0" },
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (!upstream.ok) return res.status(502).json({ ok: false, error: "Song lookup failed" });
-      const json = (await upstream.json()) as any;
-      const first = Array.isArray(json?.data) ? json.data[0] : json?.data;
-      const track = normalizeSaavnSong(first);
-      if (!track) return res.status(404).json({ ok: false, error: "Song not found" });
-      if (musicSongCache.size > 200) musicSongCache.clear();
+      const track = await Promise.any(SAAVN_MIRRORS.map(async (base) => {
+        const isLegacy = base.includes("privatecvc2");
+        const apiUrl = isLegacy
+          ? `${base}/songs?id=${encodeURIComponent(id)}`
+          : `${base}/api/songs/${encodeURIComponent(id)}`;
+        const json = await fetchJsonWithTimeout(apiUrl, 4800);
+        const first = Array.isArray(json?.data) ? json.data[0] : json?.data;
+        const normalized = normalizeSaavnSong(first);
+        if (!normalized) throw new Error("Song not found on mirror");
+        return normalized;
+      }));
+      if (musicSongCache.size > 300) musicSongCache.clear();
       musicSongCache.set(id, { ts: Date.now(), track });
       return res.json({ ok: true, source: "jiosaavn", track });
     } catch (err: any) {
-      return res.status(500).json({ ok: false, error: err?.message || "Song lookup failed" });
+      return res.status(404).json({ ok: false, error: err?.message || "Song lookup failed" });
     }
   });
 

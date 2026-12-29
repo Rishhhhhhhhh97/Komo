@@ -20,6 +20,7 @@
     <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -4473,6 +4474,245 @@
             background: #000000 !important;
             border-color: rgba(182, 196, 134, 0.26) !important;
         }
+        /* ===== Smooth 120Hz Thermal-Cool Engine & Hidden Animation Pause ===== */
+        .hidden *,
+        html.komo-app-hidden * {
+            animation-play-state: paused !important;
+        }
+        html.komo-scrolling .glass-row,
+        html.komo-scrolling .glass-sheet,
+        html.komo-scrolling .glass-card {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html[data-komo-perf="cool"] .glass-row,
+        html[data-komo-perf="cool"] .glass-sheet,
+        html[data-komo-perf="cool"] .glass-card,
+        html[data-komo-perf="cool"] .auth-liquid-card {
+            backdrop-filter: blur(8px) !important;
+            -webkit-backdrop-filter: blur(8px) !important;
+        }
+        html[data-komo-perf="cool"] .call-ring-1,
+        html[data-komo-perf="cool"] .call-ring-2,
+        html[data-komo-perf="cool"] .call-ring-3 {
+            animation: none !important;
+        }
+        html[data-komo-perf="ultra"] .tab-content,
+        html[data-komo-perf="ultra"] #chat-messages,
+        html[data-komo-perf="ultra"] #contacts-list,
+        html[data-komo-perf="ultra"] #chat-history-list {
+            overscroll-behavior-y: contain;
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+        .emoji-btn {
+            position: relative;
+        }
+        .emoji-btn .emoji-native-instant {
+            font-size: 23px;
+            line-height: 1;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+            pointer-events: none;
+            transition: opacity 0.14s ease;
+        }
+        .emoji-btn .apple-emoji-img {
+            position: absolute;
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.16s ease;
+        }
+        .emoji-btn.emoji-png-ready .apple-emoji-img {
+            opacity: 1;
+        }
+        .emoji-btn.emoji-png-ready .emoji-native-instant {
+            opacity: 0;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* ===== Kōmō Snaps & Streaks Rail + Fullscreen Camera ===== */
+        .komo-snap-rail {
+            display: flex;
+            align-items: stretch;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 2px 2px 6px;
+            scroll-snap-type: x proximity;
+            -webkit-overflow-scrolling: touch;
+        }
+        .komo-snap-card {
+            flex: 0 0 auto;
+            width: 74px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 4px;
+            border-radius: 20px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            scroll-snap-align: start;
+            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+            touch-action: manipulation;
+        }
+        .komo-snap-card:active {
+            transform: scale(0.92);
+        }
+        .komo-snap-orb {
+            position: relative;
+            width: 58px;
+            height: 58px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2.5px;
+            background: linear-gradient(135deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.35), rgba(255, 255, 255, 0.25));
+            box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.28);
+        }
+        .komo-snap-orb.is-camera {
+            background: linear-gradient(145deg, var(--komo-accent-bright, #22c55e), var(--komo-accent, #059669));
+            color: #ffffff;
+            box-shadow: 0 10px 22px -8px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.55);
+        }
+        .komo-snap-orb.has-unread {
+            background: linear-gradient(135deg, #f43f5e, #fb923c, #facc15);
+            box-shadow: 0 10px 20px -8px rgba(244, 63, 94, 0.5);
+        }
+        .komo-snap-orb.is-expiring {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+        }
+        .komo-snap-orb img {
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            object-fit: cover;
+            background: #0f172a;
+            border: 2px solid #ffffff;
+        }
+        html.dark .komo-snap-orb img {
+            border-color: #0b1116;
+        }
+        .komo-snap-count-tag {
+            position: absolute;
+            bottom: -3px;
+            right: -3px;
+            min-width: 24px;
+            height: 20px;
+            padding: 0 5px;
+            border-radius: 9999px;
+            background: #0f172a;
+            color: #fde68a;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            border: 1.5px solid #ffffff;
+            font-variant-numeric: tabular-nums;
+        }
+        html.dark .komo-snap-count-tag {
+            border-color: #0b1116;
+        }
+        .komo-streak-inline {
+            font-size: 11px;
+            font-weight: 800;
+            color: #ea580c;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        html.dark .komo-streak-inline {
+            color: #fbbf24;
+        }
+        .snap-filter-chip {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+            padding: 2px 4px;
+            touch-action: manipulation;
+        }
+        .snap-filter-ring {
+            width: 52px;
+            height: 52px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 2px solid rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease;
+        }
+        .snap-filter-chip.active .snap-filter-ring {
+            transform: scale(1.12);
+            border-color: #facc15;
+            background: rgba(250, 204, 21, 0.24);
+            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.22);
+        }
+        .snap-cat-tab {
+            padding: 5px 12px;
+            border-radius: 9999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.72);
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+        .snap-cat-tab.active {
+            color: #050705;
+            background: #facc15;
+            border-color: #facc15;
+        }
+        .snap-shutter-btn {
+            width: 76px;
+            height: 76px;
+            border-radius: 9999px;
+            border: 4.5px solid #ffffff;
+            background: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+            transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+            touch-action: manipulation;
+        }
+        .snap-shutter-btn:active {
+            transform: scale(0.88);
+            background: rgba(250, 204, 21, 0.55);
+        }
+        .snap-screen-flash {
+            position: fixed;
+            inset: 0;
+            background: #fff9eb;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 260;
+            transition: opacity 0.12s ease;
+        }
+        .snap-screen-flash.on {
+            opacity: 0.92;
+        }
+        #modal-snap-camera canvas,
+        #modal-snap-camera video {
+            touch-action: none;
+        }
     </style>
     <style id="komo-dynamic-theme-css"></style>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -5807,6 +6047,18 @@
                                     <span class="komo-switch-track"></span>
                                 </label>
                             </div>
+
+                            <div class="space-y-1.5 pt-1">
+                                <label class="text-[12px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                    <iconify-icon icon="lucide:zap" class="text-sm komo-accent-text"></iconify-icon>
+                                    <span>Performance &amp; Heat Control</span>
+                                </label>
+                                <div id="perf-mode-seg" class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                    <button type="button" data-perf="auto" onclick="setKomoPerfMode('auto')" class="theme-style-btn text-[10.5px] py-1.5 active">Auto</button>
+                                    <button type="button" data-perf="ultra" onclick="setKomoPerfMode('ultra')" class="theme-style-btn text-[10.5px] py-1.5">120Hz</button>
+                                    <button type="button" data-perf="cool" onclick="setKomoPerfMode('cool')" class="theme-style-btn text-[10.5px] py-1.5">Cool</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -6112,6 +6364,22 @@
                             <span class="komo-dock-orb"><iconify-icon icon="mingcute:phone-call-line"></iconify-icon></span>
                             <span class="komo-dock-label">Call Link</span>
                         </button>
+                    </div>
+
+                    <!-- Snaps Camera & Streaks Rail -->
+                    <div id="komo-snap-rail-section" class="space-y-1.5">
+                        <div class="px-1.5 pt-0.5 flex items-center justify-between">
+                            <span class="text-[11.5px] font-bold text-slate-500 tracking-wide uppercase">Snaps &amp; Streaks</span>
+                            <button type="button" onclick="openSnapCamera()" class="text-[11.5px] font-bold komo-accent-text hover:opacity-80 transition-opacity whitespace-nowrap">Open Camera</button>
+                        </div>
+                        <div id="komo-snap-rail" class="komo-snap-rail hide-scroll">
+                            <button type="button" class="komo-snap-card" onclick="openSnapCamera()" aria-label="Open Snap Camera">
+                                <span class="komo-snap-orb is-camera">
+                                    <iconify-icon icon="lucide:camera" class="text-2xl"></iconify-icon>
+                                </span>
+                                <span class="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate w-full text-center">Snap</span>
+                            </button>
+                        </div>
                     </div>
 
                     <div id="contacts-groups-section" class="hidden space-y-2">
@@ -11348,6 +11616,7 @@
                                     ${devBadgeHtml}
                                     ${pinBadge}
                                     ${muteBadge}
+                                    ${typeof getStreakInlineHtml === 'function' ? getStreakInlineHtml(sid) : ''}
                                 </div>
                                 ${timeLabel ? `<span class="text-[11.5px] ${(hasUnread || online) ? 'text-emerald-600 font-bold' : 'text-slate-400 font-medium'} shrink-0 tabular-nums">${escapeHtml(timeLabel)}</span>` : ''}
                             </div>
@@ -11745,10 +12014,12 @@
                                 <h3 class="font-semibold text-[15.5px] ${isBlocked ? 'text-slate-400' : 'text-slate-900'} truncate">${escapeHtml(dName)}</h3>
                                 ${btHtml}
                                 ${devBadgeHtml}
+                                ${typeof getStreakInlineHtml === 'function' ? getStreakInlineHtml(sid) : ''}
                             </div>
                             <p class="text-xs ${isBlocked ? 'text-red-500 font-medium' : (online ? 'text-emerald-600 font-semibold' : (u.verifiedBlueTick && u.enterpriseName ? 'text-sky-600 font-medium' : 'text-slate-500'))} truncate">${metaText}</p>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                            ${!isBlocked ? `<button type="button" onclick="openSnapCamera('${sid}')" class="w-10 h-10 rounded-full glass-btn flex items-center justify-center text-amber-500" aria-label="Send snap to ${escapeHtml(dName)}" title="Send Snap"><iconify-icon icon="lucide:camera" class="text-base"></iconify-icon></button>` : ''}
                             ${!isBlocked ? `<button type="button" onclick="openChat('${sid}', '${jsChatName}'); setTimeout(()=>initiateCall('audio'), 380);" class="w-10 h-10 rounded-full glass-btn komo-contact-call-btn flex items-center justify-center" aria-label="Voice call ${escapeHtml(dName)}" title="Voice Call"><iconify-icon icon="lucide:phone" class="text-base"></iconify-icon></button>` : ''}
                             <button type="button" onclick="event.stopPropagation(); toggleContactMenu('${sid}')" class="w-10 h-10 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition-colors" aria-label="Contact options"><iconify-icon icon="lucide:more-vertical" class="text-lg"></iconify-icon></button>
                         </div>
@@ -13070,20 +13341,43 @@
             } catch (e) {}
         }
 
+        const _komoEmojiLoadedSet = new Set();
+        let _komoEmojiRenderToken = 0;
+
         function renderAppleEmojiNode(emoji) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'emoji-btn';
             btn.setAttribute('aria-label', emoji);
+
+            // Instant 0ms visible glyph so picker opens with zero blank delay
+            const span = document.createElement('span');
+            span.className = 'emoji-native-instant';
+            span.textContent = emoji;
+            btn.appendChild(span);
+
+            const code = emojiToUnified(emoji, false);
+            const src = APPLE_EMOJI_CDN + code + '.png';
             const img = document.createElement('img');
             img.className = 'apple-emoji-img';
             img.alt = emoji;
-            img.src = APPLE_EMOJI_CDN + emojiToUnified(emoji, false) + '.png';
-            img.loading = 'lazy';
             img.decoding = 'async';
+            img.loading = 'lazy';
             img.draggable = false;
-            img.onerror = function() { _handleAppleEmojiErr(this); };
+            img.onload = function() {
+                _komoEmojiLoadedSet.add(code);
+                btn.classList.add('emoji-png-ready');
+            };
+            img.onerror = function() {
+                // Keep crisp native emoji visible instead of broken box / extra retry storm
+                try { img.remove(); } catch (_) {}
+            };
+            img.src = src;
+            if (_komoEmojiLoadedSet.has(code) || (img.complete && img.naturalWidth > 0)) {
+                btn.classList.add('emoji-png-ready');
+            }
             btn.appendChild(img);
+
             let sx = 0, sy = 0, moved = false;
             btn.addEventListener('pointerdown', (e) => {
                 sx = e.clientX; sy = e.clientY; moved = false;
@@ -13099,6 +13393,26 @@
             });
             return btn;
         }
+
+        // Pre-warm top emojis quietly on idle so first open is instant
+        (function warmPopularEmojisIdle() {
+            const run = () => {
+                const top = [...getRecentEmojis(), ...APPLE_EMOJI_CATEGORIES[2].items.slice(0, 28)].slice(0, 36);
+                top.forEach((em) => {
+                    const code = emojiToUnified(em, false);
+                    if (_komoEmojiLoadedSet.has(code)) return;
+                    const im = new Image();
+                    im.decoding = 'async';
+                    im.onload = () => _komoEmojiLoadedSet.add(code);
+                    im.src = APPLE_EMOJI_CDN + code + '.png';
+                });
+            };
+            if ('requestIdleCallback' in window) {
+                requestIdleCallback(run, { timeout: 3500 });
+            } else {
+                setTimeout(run, 2200);
+            }
+        })();
 
         // ===== Theme-Matched Gboard Keyboard Engine =====
         const GB_NUM_ROW = ['1','2','3','4','5','6','7','8','9','0'];
@@ -13831,6 +14145,7 @@
         function renderKimoEmojiGrid() {
             const grid = document.getElementById('kimo-layer-emoji-grid');
             if (!grid) return;
+            const token = ++_komoEmojiRenderToken;
             grid.textContent = '';
             let items = [];
             if (_kimoEmojiQuery) {
@@ -13857,9 +14172,26 @@
                 grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-8">No matching emojis</div>';
                 return;
             }
-            const frag = document.createDocumentFragment();
-            items.forEach(e => frag.appendChild(renderAppleEmojiNode(e)));
-            grid.appendChild(frag);
+            // Mount first 72 emojis immediately (< 2ms), stream remaining in smooth rAF chunks
+            const INITIAL = 72;
+            const firstFrag = document.createDocumentFragment();
+            const firstEnd = Math.min(INITIAL, items.length);
+            for (let i = 0; i < firstEnd; i++) firstFrag.appendChild(renderAppleEmojiNode(items[i]));
+            grid.appendChild(firstFrag);
+
+            if (items.length > firstEnd) {
+                let idx = firstEnd;
+                const CHUNK = 64;
+                const pump = () => {
+                    if (token !== _komoEmojiRenderToken) return;
+                    const f = document.createDocumentFragment();
+                    const end = Math.min(idx + CHUNK, items.length);
+                    for (; idx < end; idx++) f.appendChild(renderAppleEmojiNode(items[idx]));
+                    grid.appendChild(f);
+                    if (idx < items.length) requestAnimationFrame(pump);
+                };
+                requestAnimationFrame(pump);
+            }
         }
 
         // Native Mobile Gboard VisualViewport + Desktop Shortcut Support
@@ -17659,6 +17991,12 @@
                         });
                         s.on('call:busy', (pkt) => {
                             if (pkt) handleRemoteCallBusy(pkt.callId || '', pkt.mode || 'audio');
+                        });
+                        s.on('snap:new', (pkt) => {
+                            if (typeof window._handleIncomingSnapEvent === 'function') window._handleIncomingSnapEvent(pkt);
+                        });
+                        s.on('streak:update', (pkt) => {
+                            if (typeof window._handleStreakUpdateEvent === 'function') window._handleStreakUpdateEvent(pkt);
                         });
                         s.on('call:cancelled', (pkt) => {
                             if (!pkt || !pkt.callId) return;
@@ -24999,12 +25337,19 @@
             try { localStorage.setItem('komo_ghost_read_v1', enabled ? '1' : '0'); } catch (_) {}
             if (typeof showToast === 'function') showToast(enabled ? 'Whisper Mode On' : 'Whisper Mode Off', enabled ? 'Messages you read stay unseen.' : 'Read receipts restored.');
         }
+        function setKomoPerfMode(mode) {
+            const safe = ['auto', 'ultra', 'cool'].includes(mode) ? mode : 'auto';
+            document.documentElement.setAttribute('data-komo-perf', safe);
+            try { localStorage.setItem('komo_perf_mode_v1', safe); } catch (_) {}
+            document.querySelectorAll('#perf-mode-seg [data-perf]').forEach(b => b.classList.toggle('active', b.getAttribute('data-perf') === safe));
+        }
         function initKomoExtraCustomization() {
             try {
                 setKomoBubbleShape(localStorage.getItem('komo_bubble_shape_v1') || 'pill');
                 setKomoBlurDepth(localStorage.getItem('komo_blur_depth_v1') || 'glass');
                 setKomoDensity(localStorage.getItem('komo_density_v1') || 'cozy');
                 setKomoMotion(localStorage.getItem('komo_motion_v1') || 'buttery');
+                setKomoPerfMode(localStorage.getItem('komo_perf_mode_v1') || 'auto');
                 const g = document.getElementById('setting-ghost-read');
                 if (g) g.checked = localStorage.getItem('komo_ghost_read_v1') === '1';
             } catch (_) {}
@@ -25015,6 +25360,7 @@
         window.setKomoDensity = setKomoDensity;
         window.setKomoMotion = setKomoMotion;
         window.setKomoGhostRead = setKomoGhostRead;
+        window.setKomoPerfMode = setKomoPerfMode;
 
         const KOMO_STARRED_KEY = 'komo_starred_msgs_v1';
         function _getStarredMsgs() {
@@ -25503,42 +25849,70 @@
                 if (inp) inp.value = tag;
                 searchStatusMusic(tag);
             }
+            let _stSearchAbort = null;
+            const _stMusicCacheKey = 'komo_st_music_cache_v1';
+            function _renderStatusMusicTracks(box, tracks) {
+                window._stLastTracks = tracks;
+                box.innerHTML = tracks.map((t, i) => `
+                    <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-white/[0.06] border border-white/10 hover:border-emerald-400/50 transition-colors">
+                        <button type="button" onclick="togglePreviewStatusTrack(${i})" class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-900 border border-white/15">
+                            <img src="${t.artwork}" alt="" class="w-full h-full object-cover" loading="lazy" decoding="async">
+                            <span class="absolute inset-0 bg-black/38 flex items-center justify-center text-white">
+                                <iconify-icon id="st-trk-ic-${t.id}" icon="${_stPreviewTrackId === t.id ? 'lucide:pause' : 'lucide:play'}" class="text-lg"></iconify-icon>
+                            </span>
+                        </button>
+                        <div class="flex-1 min-w-0 cursor-pointer" onclick="openSongTrimmerByIdx(${i})">
+                            <div class="text-[13px] font-extrabold text-white truncate">${escapeHtml(t.title)}</div>
+                            <div class="text-[11px] text-white/60 truncate">${escapeHtml(t.artist)}</div>
+                            <div class="flex items-center gap-1.5 mt-0.5 text-[9.5px] font-bold">
+                                <span class="text-emerald-300">${formatMmSs(t.durationSec || 180)}</span>
+                                ${t.quality ? `<span class="px-1.5 py-0.2 rounded bg-white/12 text-white/75">${escapeHtml(t.quality)}</span>` : ''}
+                                ${t.year ? `<span class="text-white/40">${escapeHtml(t.year)}</span>` : ''}
+                            </div>
+                        </div>
+                        <button type="button" onclick="openSongTrimmerByIdx(${i})" class="px-3.5 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black shrink-0 active:scale-95 transition-transform">Add</button>
+                    </div>
+                `).join('');
+            }
             async function searchStatusMusic(q) {
                 const box = document.getElementById('st-music-results');
                 if (!box) return;
                 const query = String(q || 'trending hindi').trim();
-                box.innerHTML = `<div class="py-12 flex flex-col items-center gap-2 text-xs font-semibold text-white/55"><div class="st-video-spinner !w-7 !h-7"></div><span>Fetching HD songs from JioSaavn...</span></div>`;
+                const ck = query.toLowerCase();
+                let renderedCache = false;
                 try {
-                    const res = await fetch(`/api/music/search?q=${encodeURIComponent(query)}&limit=20`);
+                    const cache = JSON.parse(localStorage.getItem(_stMusicCacheKey) || '{}');
+                    const hit = cache[ck];
+                    if (hit && Array.isArray(hit.tracks) && hit.tracks.length) {
+                        _renderStatusMusicTracks(box, hit.tracks);
+                        renderedCache = true;
+                        if (Date.now() - Number(hit.ts || 0) < 20 * 60 * 1000) return;
+                    }
+                } catch (_) {}
+                if (!renderedCache) {
+                    box.innerHTML = `<div class="py-12 flex flex-col items-center gap-2 text-xs font-semibold text-white/55"><div class="st-video-spinner !w-7 !h-7"></div><span>Loading songs...</span></div>`;
+                }
+                if (_stSearchAbort) { try { _stSearchAbort.abort(); } catch (_) {} }
+                _stSearchAbort = new AbortController();
+                try {
+                    const res = await fetch(`/api/music/search?q=${encodeURIComponent(query)}&limit=20`, { signal: _stSearchAbort.signal });
                     const json = await res.json();
                     const tracks = Array.isArray(json?.tracks) ? json.tracks : [];
                     if (!tracks.length) {
-                        box.innerHTML = `<div class="py-12 text-center text-xs text-white/55">${escapeHtml(json?.error || 'No songs found. Try another name!')}</div>`;
+                        if (!renderedCache) box.innerHTML = `<div class="py-12 text-center text-xs text-white/55">${escapeHtml(json?.error || 'No songs found. Try another name!')}</div>`;
                         return;
                     }
-                    window._stLastTracks = tracks;
-                    box.innerHTML = tracks.map((t, i) => `
-                        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-white/[0.06] border border-white/10 hover:border-emerald-400/50 transition-colors">
-                            <button type="button" onclick="togglePreviewStatusTrack(${i})" class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-900 border border-white/15">
-                                <img src="${t.artwork}" alt="" class="w-full h-full object-cover" loading="lazy">
-                                <span class="absolute inset-0 bg-black/38 flex items-center justify-center text-white">
-                                    <iconify-icon id="st-trk-ic-${t.id}" icon="${_stPreviewTrackId === t.id ? 'lucide:pause' : 'lucide:play'}" class="text-lg"></iconify-icon>
-                                </span>
-                            </button>
-                            <div class="flex-1 min-w-0 cursor-pointer" onclick="openSongTrimmerByIdx(${i})">
-                                <div class="text-[13px] font-extrabold text-white truncate">${escapeHtml(t.title)}</div>
-                                <div class="text-[11px] text-white/60 truncate">${escapeHtml(t.artist)}</div>
-                                <div class="flex items-center gap-1.5 mt-0.5 text-[9.5px] font-bold">
-                                    <span class="text-emerald-300">${formatMmSs(t.durationSec || 180)}</span>
-                                    ${t.quality ? `<span class="px-1.5 py-0.2 rounded bg-white/12 text-white/75">${escapeHtml(t.quality)}</span>` : ''}
-                                    ${t.year ? `<span class="text-white/40">${escapeHtml(t.year)}</span>` : ''}
-                                </div>
-                            </div>
-                            <button type="button" onclick="openSongTrimmerByIdx(${i})" class="px-3.5 py-1.5 rounded-full bg-emerald-500 text-slate-950 text-[11px] font-black shrink-0 active:scale-95 transition-transform">Add</button>
-                        </div>
-                    `).join('');
-                } catch (_) {
-                    box.innerHTML = `<div class="py-12 text-center text-xs text-rose-400">Could not reach JioSaavn API right now. Tap a mood chip to retry!</div>`;
+                    _renderStatusMusicTracks(box, tracks);
+                    try {
+                        const cache = JSON.parse(localStorage.getItem(_stMusicCacheKey) || '{}');
+                        cache[ck] = { ts: Date.now(), tracks };
+                        const keys = Object.keys(cache);
+                        if (keys.length > 16) delete cache[keys[0]];
+                        localStorage.setItem(_stMusicCacheKey, JSON.stringify(cache));
+                    } catch (_) {}
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    if (!renderedCache) box.innerHTML = `<div class="py-12 text-center text-xs text-rose-400">Could not reach music service right now. Tap a mood chip to retry!</div>`;
                 }
             }
             function togglePreviewStatusTrack(idx) {
@@ -26855,9 +27229,19 @@
                 el.classList.remove('komo-elastic-snap');
             }, { passive: true });
 
+            let _glowRaf = 0;
             window.addEventListener('pointermove', (e) => {
-                setPointer(e.clientX, e.clientY, 1.05);
-                updateGlassGlow(e.target, e.clientX, e.clientY);
+                setPointer(e.clientX, e.clientY, 1.0);
+                // Throttle expensive getBoundingClientRect glow updates to avoid 120Hz layout thrash
+                if (!elasticEl && !_glowRaf) {
+                    const tgt = e.target, cx = e.clientX, cy = e.clientY;
+                    _glowRaf = requestAnimationFrame(() => {
+                        _glowRaf = 0;
+                        if (!document.documentElement.classList.contains('komo-scrolling')) {
+                            updateGlassGlow(tgt, cx, cy);
+                        }
+                    });
+                }
                 if (!elasticEl) return;
                 const dx = e.clientX - elasticStartX;
                 const dy = e.clientY - elasticStartY;
@@ -26924,19 +27308,22 @@
                 gl.drawArrays(gl.TRIANGLES, 0, 6);
 
                 const worldOpen = document.body.classList.contains('km-world-open');
-                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen) {
-                    if (isLowEnd) {
-                        clearTimeout(window.__komoBgTimer);
-                        window.__komoBgTimer = setTimeout(() => {
-                            if (document.visibilityState === 'visible' && !document.body.classList.contains('km-world-open')) {
-                                rafId = requestAnimationFrame(render);
-                            } else {
-                                rafId = null;
-                            }
-                        }, 55);
-                    } else {
-                        rafId = requestAnimationFrame(render);
-                    }
+                const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
+                const perfMode = document.documentElement.getAttribute('data-komo-perf') || 'auto';
+                const isScrolling = document.documentElement.classList.contains('komo-scrolling');
+                const chatView = document.getElementById('view-chat');
+                const inChat = Boolean(chatView && !chatView.classList.contains('hidden'));
+                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen && !snapOpen) {
+                    // Smart thermal throttle: keep phone ice-cool while maintaining silky UI responsiveness!
+                    const delayMs = perfMode === 'cool' ? 140 : (isScrolling ? 120 : (inChat ? 95 : (isLowEnd ? 75 : (perfMode === 'ultra' ? 24 : 42))));
+                    clearTimeout(window.__komoBgTimer);
+                    window.__komoBgTimer = setTimeout(() => {
+                        if (document.visibilityState === 'visible' && !document.body.classList.contains('km-world-open') && !window.__KOMO_SNAP_CAM_OPEN__) {
+                            rafId = requestAnimationFrame(render);
+                        } else {
+                            rafId = null;
+                        }
+                    }, delayMs);
                 } else {
                     rafId = null;
                 }
@@ -26944,7 +27331,10 @@
 
             function syncWallpaperLoop() {
                 const worldOpen = document.body.classList.contains('km-world-open');
-                if (worldOpen || document.visibilityState !== 'visible') {
+                const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
+                const hidden = document.visibilityState !== 'visible';
+                document.documentElement.classList.toggle('komo-app-hidden', hidden);
+                if (worldOpen || snapOpen || hidden) {
                     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
                     clearTimeout(window.__komoBgTimer);
                     return;
@@ -26957,6 +27347,19 @@
 
             document.addEventListener('visibilitychange', syncWallpaperLoop);
             window.addEventListener('km-world-toggle', syncWallpaperLoop);
+            window.addEventListener('komo-snap-toggle', syncWallpaperLoop);
+
+            // Pause expensive blurs briefly during active touch scroll for locked 120Hz scrolling
+            let _scrollEndTimer = null;
+            document.addEventListener('scroll', () => {
+                if (!document.documentElement.classList.contains('komo-scrolling')) {
+                    document.documentElement.classList.add('komo-scrolling');
+                }
+                clearTimeout(_scrollEndTimer);
+                _scrollEndTimer = setTimeout(() => {
+                    document.documentElement.classList.remove('komo-scrolling');
+                }, 130);
+            }, { passive: true, capture: true });
 
             if (!document.body.classList.contains('km-world-open')) {
                 rafId = requestAnimationFrame(render);
@@ -26965,5 +27368,1219 @@
     </script>
     <script type="module" src="/src/music/mount.tsx"></script>
     <script type="module" src="/src/push/fcmClient.ts"></script>
+    <script type="module" src="/src/snap/cameraKit.ts"></script>
+    <!-- ===== Full-Screen Low-Heat Snap Camera Modal ===== -->
+    <div id="snap-screen-flash" class="snap-screen-flash"></div>
+    <div id="modal-snap-camera" class="hidden fixed inset-0 z-[240] bg-black flex flex-col overflow-hidden select-none">
+        <video id="snap-cam-video" class="hidden" playsinline autoplay muted></video>
+        <canvas id="snap-cam-canvas" class="absolute inset-0 w-full h-full object-cover"></canvas>
+        <canvas id="snap-kit-canvas" class="hidden absolute inset-0 w-full h-full object-cover z-[5]"></canvas>
+        <canvas id="snap-draw-canvas" class="hidden absolute inset-0 w-full h-full touch-none z-[12]"></canvas>
+        <img id="snap-preview-img" class="hidden absolute inset-0 w-full h-full object-cover z-[10]" alt="Snap preview">
+
+        <!-- Live Top Controls -->
+        <div id="snap-live-top" class="relative z-20 flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),14px)] pb-2 bg-gradient-to-b from-black/65 via-black/25 to-transparent">
+            <button type="button" onclick="closeSnapCamera()" class="w-11 h-11 rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20 active:scale-90 transition-transform" aria-label="Close Camera">
+                <iconify-icon icon="lucide:x" class="text-xl"></iconify-icon>
+            </button>
+            <div id="snap-game-hud" class="hidden px-3.5 py-1.5 rounded-full bg-black/60 border border-amber-300/45 text-amber-300 text-xs font-extrabold tabular-nums">
+                Score: <span id="snap-game-score">0</span> · <span id="snap-game-time">15s</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" id="btn-snap-flash" onclick="toggleSnapFlash()" class="w-11 h-11 rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20 active:scale-90 transition-transform" aria-label="Toggle Ring Flash" title="Soft Screen Flash">
+                    <iconify-icon icon="lucide:zap-off" class="text-lg"></iconify-icon>
+                </button>
+                <button type="button" onclick="flipSnapCamera()" class="w-11 h-11 rounded-full bg-black/45 text-white flex items-center justify-center border border-white/20 active:scale-90 transition-transform" aria-label="Flip Camera" title="Flip Camera">
+                    <iconify-icon icon="lucide:refresh-cw" class="text-lg"></iconify-icon>
+                </button>
+            </div>
+        </div>
+
+        <!-- Intensity Slider for Beauty/Glow Filters -->
+        <div id="snap-beauty-slider-wrap" class="hidden relative z-20 mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/15 flex items-center gap-2.5 w-[210px]">
+            <iconify-icon icon="lucide:sparkles" class="text-amber-300 text-sm shrink-0"></iconify-icon>
+            <input id="snap-beauty-intensity" type="range" min="0" max="100" value="72" oninput="setSnapIntensity(this.value)" class="w-full accent-amber-400 h-1.5 cursor-pointer">
+            <span id="snap-intensity-val" class="text-[10.5px] font-bold text-white/90 tabular-nums w-7 text-right">72%</span>
+        </div>
+
+        <div class="flex-1"></div>
+
+        <!-- Bottom Live Shutter + Filter Carousel -->
+        <div id="snap-live-bottom" class="relative z-20 pb-[max(env(safe-area-inset-bottom),16px)] pt-3 px-3 bg-gradient-to-t from-black/85 via-black/45 to-transparent space-y-2.5">
+            <div class="flex items-center justify-center gap-1.5">
+                <button type="button" data-snapcat="beauty" onclick="setSnapFilterCat('beauty')" class="snap-cat-tab active">Beauty</button>
+                <button type="button" data-snapcat="vibes" onclick="setSnapFilterCat('vibes')" class="snap-cat-tab">Vibes</button>
+                <button type="button" data-snapcat="ar" onclick="setSnapFilterCat('ar')" class="snap-cat-tab">AR &amp; Games</button>
+                <button type="button" data-snapcat="snapkit" onclick="setSnapFilterCat('snapkit')" class="snap-cat-tab">Snap Lenses</button>
+            </div>
+            <div id="snap-filter-bar" class="flex items-center gap-2 overflow-x-auto hide-scroll px-1 py-0.5"></div>
+            <div class="flex items-center justify-around pt-1">
+                <label class="w-12 h-12 rounded-full bg-black/50 border border-white/25 text-white flex items-center justify-center cursor-pointer active:scale-90 transition-transform" title="Pick from Gallery">
+                    <iconify-icon icon="lucide:image" class="text-xl"></iconify-icon>
+                    <input type="file" accept="image/*" class="hidden" onchange="handleSnapGalleryPick(event)">
+                </label>
+                <button type="button" onclick="captureSnapPhoto()" class="snap-shutter-btn" aria-label="Take Snap"></button>
+                <button type="button" onclick="restartSnapGame()" id="btn-snap-game-replay" class="w-12 h-12 rounded-full bg-black/50 border border-white/25 text-amber-300 flex items-center justify-center active:scale-90 transition-transform" title="Play / Reset Filter Game" aria-label="Reset Game">
+                    <iconify-icon icon="lucide:gamepad-2" class="text-xl"></iconify-icon>
+                </button>
+            </div>
+        </div>
+
+        <!-- Post-Capture Edit & Send Studio -->
+        <div id="snap-preview-ui" class="hidden absolute inset-0 z-30 flex flex-col justify-between pointer-events-none">
+            <div class="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),14px)] pointer-events-auto">
+                <button type="button" onclick="retakeSnap()" class="w-11 h-11 rounded-full bg-black/55 text-white flex items-center justify-center border border-white/20 active:scale-90" aria-label="Retake">
+                    <iconify-icon icon="lucide:arrow-left" class="text-xl"></iconify-icon>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-snap-draw" onclick="toggleSnapDrawMode()" class="w-11 h-11 rounded-full bg-black/55 text-white flex items-center justify-center border border-white/20 active:scale-90" title="Draw Doodle" aria-label="Draw">
+                        <iconify-icon icon="lucide:pen-tool" class="text-lg"></iconify-icon>
+                    </button>
+                    <button type="button" onclick="downloadCurrentSnap()" class="w-11 h-11 rounded-full bg-black/55 text-white flex items-center justify-center border border-white/20 active:scale-90" title="Save Photo" aria-label="Save Photo">
+                        <iconify-icon icon="lucide:download" class="text-lg"></iconify-icon>
+                    </button>
+                </div>
+            </div>
+            <div class="px-4 pb-[max(env(safe-area-inset-bottom),16px)] space-y-3 pointer-events-auto bg-gradient-to-t from-black/88 via-black/45 to-transparent pt-8">
+                <input id="snap-caption-input" type="text" maxlength="120" placeholder="Add a caption..." class="w-full rounded-full bg-black/55 border border-white/20 px-4 py-2.5 text-sm font-medium text-white placeholder-white/60 focus:outline-none focus:border-amber-300">
+                <div class="flex items-center gap-2.5">
+                    <button type="button" onclick="openSnapSendSheet()" class="flex-1 h-12 rounded-full bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-transform">
+                        <span>Send Snap</span>
+                        <iconify-icon icon="lucide:send" class="text-base"></iconify-icon>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Send To Friends Multi-Select Sheet -->
+        <div id="snap-send-sheet" class="hidden absolute inset-0 z-40 bg-black/65 flex items-end">
+            <div class="w-full max-h-[76vh] bg-[#0b0f0c] text-white rounded-t-3xl border-t border-white/15 flex flex-col overflow-hidden">
+                <div class="w-10 h-1 rounded-full bg-white/25 mx-auto my-2.5"></div>
+                <div class="px-4 pb-3 flex items-center justify-between border-b border-white/10">
+                    <div>
+                        <h3 class="text-base font-extrabold">Send Snap to Keep Streaks</h3>
+                        <p class="text-[11px] text-white/55">Pick one or multiple friends</p>
+                    </div>
+                    <button type="button" onclick="closeSnapSendSheet()" class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center" aria-label="Close">
+                        <iconify-icon icon="lucide:x" class="text-base"></iconify-icon>
+                    </button>
+                </div>
+                <div id="snap-send-friends-list" class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5"></div>
+                <div class="p-3.5 border-t border-white/10 pb-[max(env(safe-area-inset-bottom),14px)]">
+                    <button type="button" id="btn-confirm-send-snap" onclick="sendCapturedSnap()" class="w-full h-12 rounded-full bg-emerald-500 text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
+                        <span>Send Now</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Full-Screen Snap Viewer Modal ===== -->
+    <div id="modal-snap-viewer" class="hidden fixed inset-0 z-[250] bg-black flex flex-col overflow-hidden select-none">
+        <div class="absolute top-[max(env(safe-area-inset-top),10px)] left-3 right-3 z-20 flex gap-1">
+            <div class="flex-1 h-1 rounded-full bg-white/25 overflow-hidden">
+                <div id="snap-viewer-progress" class="h-full bg-white w-0"></div>
+            </div>
+        </div>
+        <div class="relative z-20 flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),24px)] pb-3 bg-gradient-to-b from-black/75 to-transparent">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <img id="snap-viewer-dp" src="" alt="" class="w-10 h-10 rounded-full object-cover border border-white/30 bg-slate-800 shrink-0">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="snap-viewer-name" class="text-sm font-extrabold text-white truncate">Friend</span>
+                        <span id="snap-viewer-streak" class="text-xs font-extrabold text-amber-300 tabular-nums shrink-0"></span>
+                    </div>
+                    <div id="snap-viewer-meta" class="text-[11px] text-white/70 truncate">Just now</div>
+                </div>
+            </div>
+            <button type="button" onclick="closeSnapViewer()" class="w-10 h-10 rounded-full bg-black/45 text-white flex items-center justify-center border border-white/15" aria-label="Close">
+                <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+            </button>
+        </div>
+        <img id="snap-viewer-img" src="" alt="Snap" onclick="nextQueuedSnap()" class="absolute inset-0 w-full h-full object-contain bg-black">
+        <div class="flex-1"></div>
+        <div class="relative z-20 px-4 pb-[max(env(safe-area-inset-bottom),18px)] pt-6 bg-gradient-to-t from-black/85 via-black/40 to-transparent space-y-2.5">
+            <p id="snap-viewer-caption" class="hidden text-center text-sm font-bold text-white px-4 py-2 rounded-2xl bg-black/55 backdrop-blur-sm mx-auto max-w-sm"></p>
+            <div class="flex items-center justify-center gap-2">
+                <button type="button" onclick="replyCurrentSnap()" class="px-6 h-11 rounded-full bg-amber-400 text-slate-950 font-extrabold text-sm flex items-center gap-2 active:scale-95 transition-transform">
+                    <iconify-icon icon="lucide:camera" class="text-base"></iconify-icon>
+                    <span>Reply with Snap</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Kōmō Snaps, Beauty/Glow/AR/Game Filters & Streak Engine =====
+        (function () {
+            const SNAP_FILTERS = [
+                // Beauty & Glow (uses lightweight 0.25x soft-bloom + under-eye luminance lift)
+                { id: 'natural', cat: 'beauty', name: 'Natural', icon: '🌿', css: 'none', glow: 0, warm: 0, conceal: 0, blush: 0 },
+                { id: 'porcelain', cat: 'beauty', name: 'Porcelain Glow', icon: '✨', css: 'brightness(1.07) contrast(0.97) saturate(1.04)', glow: 0.55, warm: 0.14, conceal: 0.72, blush: 0.18 },
+                { id: 'glass', cat: 'beauty', name: 'Glass Skin', icon: '💧', css: 'brightness(1.1) contrast(1.02) saturate(1.08)', glow: 0.72, warm: 0.08, conceal: 0.65, blush: 0.24 },
+                { id: 'nodark', cat: 'beauty', name: 'Bright Eyes', icon: '👁️', css: 'brightness(1.08) contrast(1.01) saturate(1.03)', glow: 0.42, warm: 0.06, conceal: 1.0, blush: 0.1 },
+                { id: 'golden', cat: 'beauty', name: 'Golden Silk', icon: '🌟', css: 'brightness(1.06) saturate(1.14) sepia(0.12)', glow: 0.52, warm: 0.42, conceal: 0.62, blush: 0.14 },
+                { id: 'rosepeach', cat: 'beauty', name: 'Rose Peach', icon: '🍑', css: 'brightness(1.06) saturate(1.12) hue-rotate(-5deg)', glow: 0.48, warm: 0.25, conceal: 0.58, blush: 0.55 },
+                { id: 'studio', cat: 'beauty', name: 'Studio Soft', icon: '📸', css: 'brightness(1.05) contrast(1.05) saturate(1.02)', glow: 0.36, warm: 0.1, conceal: 0.52, blush: 0.08 },
+                // Aesthetic Vibes
+                { id: 'komo_em', cat: 'vibes', name: 'Kōmō Moss', icon: '🍃', css: 'contrast(1.08) saturate(1.05) hue-rotate(8deg) brightness(1.02)', glow: 0.22, warm: -0.1, conceal: 0.2, blush: 0, vignette: 'rgba(18,52,32,0.45)' },
+                { id: 'y2k', cat: 'vibes', name: 'Y2K Film', icon: '🎞️', css: 'contrast(1.12) saturate(1.22) brightness(1.04) sepia(0.14)', glow: 0.28, warm: 0.2, conceal: 0.25, blush: 0, vignette: 'rgba(65,30,10,0.34)' },
+                { id: 'retro90', cat: 'vibes', name: '90s Retro', icon: '📼', css: 'contrast(0.95) sepia(0.24) saturate(1.15) brightness(1.05)', glow: 0.25, warm: 0.3, conceal: 0.15, blush: 0, vignette: 'rgba(30,22,12,0.38)' },
+                { id: 'noir', cat: 'vibes', name: 'Velvet Noir', icon: '🖤', css: 'grayscale(1) contrast(1.24) brightness(1.04)', glow: 0.18, warm: 0, conceal: 0.3, blush: 0, vignette: 'rgba(0,0,0,0.52)' },
+                { id: 'sunset', cat: 'vibes', name: 'Sunset Gold', icon: '🌇', css: 'contrast(1.06) saturate(1.28) sepia(0.22) brightness(1.04)', glow: 0.38, warm: 0.5, conceal: 0.3, blush: 0.2, vignette: 'rgba(180,72,28,0.28)' },
+                { id: 'cyber', cat: 'vibes', name: 'Neon Dusk', icon: '🌆', css: 'contrast(1.16) saturate(1.32) hue-rotate(-14deg)', glow: 0.3, warm: -0.18, conceal: 0.2, blush: 0, vignette: 'rgba(42,16,88,0.36)' },
+                // AR Overlays & Live Interactive Mini-Games
+                { id: 'halo', cat: 'ar', name: 'Sparkle Halo', icon: '😇', css: 'brightness(1.07) saturate(1.08)', glow: 0.45, warm: 0.16, conceal: 0.55, blush: 0.2, ar: 'halo' },
+                { id: 'ears', cat: 'ar', name: 'Cute Ears', icon: '🐰', css: 'brightness(1.06) saturate(1.1)', glow: 0.42, warm: 0.14, conceal: 0.55, blush: 0.45, ar: 'ears' },
+                { id: 'shades', cat: 'ar', name: 'Retro Shades', icon: '😎', css: 'contrast(1.08) saturate(1.12)', glow: 0.2, warm: 0.12, conceal: 0.3, blush: 0, ar: 'shades' },
+                { id: 'aura', cat: 'ar', name: 'Aura Meter', icon: '🪩', css: 'brightness(1.06) saturate(1.18)', glow: 0.45, warm: 0.2, conceal: 0.45, blush: 0.15, ar: 'aura' },
+                { id: 'game_hearts', cat: 'ar', name: 'Heart Catch', icon: '💖', css: 'brightness(1.05) saturate(1.1)', glow: 0.32, warm: 0.14, conceal: 0.4, blush: 0.25, game: 'hearts' },
+                { id: 'game_pop', cat: 'ar', name: 'Bubble Pop', icon: '🫧', css: 'brightness(1.06) saturate(1.12)', glow: 0.3, warm: 0.1, conceal: 0.4, blush: 0.1, game: 'pop' },
+            ];
+
+            const AURA_TEXTS = [
+                'Main Character Glow 98%',
+                'Golden Hour Energy',
+                'Soft Luxury Vibes',
+                'Unbothered & Radiant',
+                'Midnight Icon Mode',
+                'Pure Cinema Aura',
+            ];
+
+            let _snapStreaksMap = new Map(); // otherSid -> streak view
+            let _snapInbox = [];
+            let _snapStream = null;
+            let _snapRaf = 0;
+            let _snapFacing = 'user';
+            let _snapFlash = false;
+            let _snapCat = 'beauty';
+            let _snapActiveFilter = SNAP_FILTERS[1]; // Default to Porcelain Glow!
+            let _snapIntensity = 0.72;
+            let _snapCapturedDataUrl = '';
+            let _snapPreselectSid = '';
+            let _snapSelectedTargets = new Set();
+            let _snapDrawMode = false;
+            let _snapDrawing = false;
+            let _snapViewerQueue = [];
+            let _snapViewerIdx = 0;
+            let _snapViewerTimer = null;
+            let _snapLastViewerSender = '';
+
+            // Lightweight offscreen 0.25x canvas for zero-lag glowing skin bloom
+            const _glowCanvas = document.createElement('canvas');
+            const _glowCtx = _glowCanvas.getContext('2d', { willReadFrequently: false });
+
+            // Optional native FaceDetector (throttled ~10Hz + lerped for silky 120Hz feel)
+            let _faceDetector = null;
+            let _lastFaceDetectTs = 0;
+            let _faceBox = { x: 0.5, y: 0.43, w: 0.42, h: 0.48, tx: 0.5, ty: 0.43, tw: 0.42, th: 0.48, ok: false };
+            try {
+                if ('FaceDetector' in window) {
+                    _faceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+                }
+            } catch (_) {}
+
+            // Mini-game state (Heart Catcher & Bubble Pop)
+            let _gameItems = [];
+            let _gameScore = 0;
+            let _gameEndTs = 0;
+            let _gameActive = false;
+            let _catcherX = 0.5;
+            let _auraText = AURA_TEXTS[0];
+
+            function _getActiveSnapUser() {
+                return (typeof currentUser !== 'undefined' && currentUser && currentUser.shortId) ? currentUser : null;
+            }
+
+            async function refreshSnapsState() {
+                const u = _getActiveSnapUser();
+                if (!u) return;
+                try {
+                    const res = await fetch(`/api/snaps/state?shortId=${encodeURIComponent(u.shortId)}`);
+                    if (!res.ok) return;
+                    const json = await res.json();
+                    if (!json || !json.ok) return;
+                    _snapStreaksMap.clear();
+                    (json.streaks || []).forEach((st) => {
+                        if (st && st.otherSid) _snapStreaksMap.set(st.otherSid, st);
+                    });
+                    _snapInbox = Array.isArray(json.inbox) ? json.inbox : [];
+                    renderSnapRail();
+                    // Soft-update inline streak tags without heavy re-render
+                    try {
+                        if (typeof renderContacts === 'function') {
+                            const ct = document.getElementById('content-contacts');
+                            if (ct && !ct.classList.contains('hidden')) renderContacts();
+                        }
+                    } catch (_) {}
+                } catch (_) {}
+            }
+            window.refreshSnapsState = refreshSnapsState;
+
+            function getStreakInlineHtml(sid) {
+                const st = _snapStreaksMap.get(sid);
+                if (!st || !st.count || st.count <= 0) return '';
+                const warn = st.status === 'expiring' ? '⏳' : '';
+                return `<span class="komo-streak-inline" title="Snap streak: ${st.count} day${st.count === 1 ? '' : 's'}">🔥${st.count}${warn}</span>`;
+            }
+            window.getStreakInlineHtml = getStreakInlineHtml;
+
+            function renderSnapRail() {
+                const rail = document.getElementById('komo-snap-rail');
+                if (!rail) return;
+                const u = _getActiveSnapUser();
+                const contacts = (u && Array.isArray(u.contacts)) ? [...new Set(u.contacts)] : [];
+                const unreadBySender = new Map();
+                _snapInbox.forEach((sn) => {
+                    if (!sn || !sn.fromSid) return;
+                    if (!unreadBySender.has(sn.fromSid)) unreadBySender.set(sn.fromSid, []);
+                    unreadBySender.get(sn.fromSid).push(sn);
+                });
+
+                // Sort: unread snaps first, then active streaks (highest first), then remaining contacts
+                const sorted = contacts.slice().sort((a, b) => {
+                    const ua = unreadBySender.has(a) ? 1 : 0;
+                    const ub = unreadBySender.has(b) ? 1 : 0;
+                    if (ua !== ub) return ub - ua;
+                    const sa = (_snapStreaksMap.get(a)?.count) || 0;
+                    const sb = (_snapStreaksMap.get(b)?.count) || 0;
+                    return sb - sa;
+                }).slice(0, 18);
+
+                let html = `
+                    <button type="button" class="komo-snap-card" onclick="openSnapCamera()" aria-label="Open Snap Camera">
+                        <span class="komo-snap-orb is-camera">
+                            <iconify-icon icon="lucide:camera" class="text-2xl"></iconify-icon>
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate w-full text-center">Snap</span>
+                    </button>
+                `;
+
+                sorted.forEach((sid) => {
+                    const cached = (typeof windowContactCache !== 'undefined' && windowContactCache[sid]) || null;
+                    const name = (typeof customNames !== 'undefined' && customNames[sid]) || cached?.username || ('komo_' + sid.slice(0, 4));
+                    const dp = cached?.dp || (typeof defaultDP !== 'undefined' ? defaultDP : '/pwa-192x192.png');
+                    const st = _snapStreaksMap.get(sid);
+                    const hasUnread = unreadBySender.has(sid);
+                    const isExpiring = st && st.status === 'expiring' && st.count > 0;
+                    const orbCls = hasUnread ? 'has-unread' : (isExpiring ? 'is-expiring' : '');
+                    const badge = hasUnread
+                        ? '📸'
+                        : (st && st.count > 0 ? `🔥${st.count}${isExpiring ? '⏳' : ''}` : '');
+                    const clickFn = hasUnread
+                        ? `openSnapViewerFrom('${String(sid).replace(/'/g, '')}')`
+                        : `openSnapCamera('${String(sid).replace(/'/g, '')}')`;
+                    html += `
+                        <button type="button" class="komo-snap-card" onclick="${clickFn}" title="${hasUnread ? 'Tap to view Snap' : 'Tap to send Snap'}">
+                            <span class="komo-snap-orb ${orbCls}">
+                                <img src="${dp}" alt="${escapeHtml(name)}" loading="lazy">
+                                ${badge ? `<span class="komo-snap-count-tag">${badge}</span>` : ''}
+                            </span>
+                            <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate w-full text-center">${escapeHtml(name)}</span>
+                        </button>
+                    `;
+                });
+
+                rail.innerHTML = html;
+            }
+            window.renderSnapRail = renderSnapRail;
+
+            let _snapKitActive = false;
+            let _snapKitLenses = [];
+            let _snapKitActiveLensId = '';
+            let _snapKitLoading = false;
+            let _snapKitError = '';
+
+            function _renderSnapFilterBar() {
+                const bar = document.getElementById('snap-filter-bar');
+                if (!bar) return;
+                document.querySelectorAll('.snap-cat-tab').forEach((b) => {
+                    b.classList.toggle('active', b.getAttribute('data-snapcat') === _snapCat);
+                });
+                const sliderWrap = document.getElementById('snap-beauty-slider-wrap');
+
+                if (_snapCat === 'snapkit') {
+                    if (sliderWrap) sliderWrap.classList.add('hidden');
+                    if (_snapKitLoading) {
+                        bar.innerHTML = `<div class="w-full py-3 text-center text-xs font-bold text-white/80">Loading Snapchat AR Lenses...</div>`;
+                        return;
+                    }
+                    if (_snapKitError) {
+                        bar.innerHTML = `<div class="w-full py-2.5 px-3 text-center text-[11px] font-semibold text-amber-300 leading-snug">${escapeHtml(_snapKitError)}</div>`;
+                        return;
+                    }
+                    if (!_snapKitLenses.length) {
+                        bar.innerHTML = `<div class="w-full py-3 text-center text-xs font-semibold text-white/70">No lenses found in configured group.</div>`;
+                        return;
+                    }
+                    bar.innerHTML = _snapKitLenses.map((l) => `
+                        <button type="button" class="snap-filter-chip ${_snapKitActive && l.id === _snapKitActiveLensId ? 'active' : ''}" onclick="selectSnapKitLens('${String(l.id).replace(/'/g, '')}', '${escapeHtml(l.name).replace(/'/g, '')}')">
+                            <span class="snap-filter-ring overflow-hidden p-0">${l.iconUrl ? `<img src="${escapeHtml(l.iconUrl)}" alt="" class="w-full h-full object-cover rounded-full">` : '👻'}</span>
+                            <span class="text-[10.5px] font-bold text-white/90 whitespace-nowrap max-w-[74px] truncate">${escapeHtml(l.name)}</span>
+                        </button>
+                    `).join('');
+                    return;
+                }
+
+                const list = SNAP_FILTERS.filter((f) => f.cat === _snapCat);
+                bar.innerHTML = list.map((f) => `
+                    <button type="button" class="snap-filter-chip ${!_snapKitActive && f.id === _snapActiveFilter.id ? 'active' : ''}" onclick="selectSnapFilter('${f.id}')">
+                        <span class="snap-filter-ring">${f.icon}</span>
+                        <span class="text-[10.5px] font-bold text-white/90 whitespace-nowrap">${escapeHtml(f.name)}</span>
+                    </button>
+                `).join('');
+
+                if (sliderWrap) {
+                    const show = !_snapKitActive && (_snapActiveFilter.glow > 0 || _snapActiveFilter.conceal > 0) && !_snapActiveFilter.game;
+                    sliderWrap.classList.toggle('hidden', !show);
+                }
+            }
+
+            async function _deactivateSnapKit() {
+                _snapKitActive = false;
+                _snapKitActiveLensId = '';
+                document.getElementById('snap-kit-canvas')?.classList.add('hidden');
+                try {
+                    if (window.KomoSnapKit) await window.KomoSnapKit.pause();
+                } catch (_) {}
+            }
+
+            window.selectSnapKitLens = async function (lensId, lensName) {
+                if (!window.KomoSnapKit) return;
+                const kitCanvas = document.getElementById('snap-kit-canvas');
+                if (!kitCanvas || !_snapStream) return;
+                try {
+                    _gameActive = false;
+                    _gameItems = [];
+                    document.getElementById('snap-game-hud')?.classList.add('hidden');
+                    const ok = await window.KomoSnapKit.applyLens(lensId);
+                    if (ok) {
+                        _snapKitActive = true;
+                        _snapKitActiveLensId = lensId;
+                        _snapActiveFilter = { ..._snapActiveFilter, name: lensName || 'Snap Lens' };
+                        kitCanvas.classList.remove('hidden');
+                        _renderSnapFilterBar();
+                    }
+                } catch (err) {
+                    if (typeof showToast === 'function') showToast('Lens Error', err?.message || 'Could not apply lens.', 'error');
+                }
+            };
+
+            window.setSnapFilterCat = async function (cat) {
+                _snapCat = ['beauty', 'vibes', 'ar', 'snapkit'].includes(cat) ? cat : 'beauty';
+                if (_snapCat !== 'snapkit') {
+                    await _deactivateSnapKit();
+                    _renderSnapFilterBar();
+                    return;
+                }
+                const kitCanvas = document.getElementById('snap-kit-canvas');
+                if (!window.KomoSnapKit || !kitCanvas || !_snapStream) {
+                    _snapKitError = 'Camera Kit initializing — try again in a second.';
+                    _renderSnapFilterBar();
+                    return;
+                }
+                _snapKitLoading = true;
+                _snapKitError = '';
+                _renderSnapFilterBar();
+                const res = await window.KomoSnapKit.ensureReady(kitCanvas, _snapStream, _snapFacing);
+                _snapKitLoading = false;
+                if (!res || !res.ok) {
+                    _snapKitError = res?.error || 'Could not load Snapchat Lenses.';
+                    _renderSnapFilterBar();
+                    return;
+                }
+                _snapKitLenses = res.lenses || [];
+                _renderSnapFilterBar();
+                if (_snapKitLenses.length && !_snapKitActiveLensId) {
+                    window.selectSnapKitLens(_snapKitLenses[0].id, _snapKitLenses[0].name);
+                }
+            };
+
+            window.selectSnapFilter = async function (id) {
+                const hit = SNAP_FILTERS.find((f) => f.id === id);
+                if (!hit) return;
+                await _deactivateSnapKit();
+                _snapActiveFilter = hit;
+                if (hit.ar === 'aura') {
+                    _auraText = AURA_TEXTS[Math.floor(Math.random() * AURA_TEXTS.length)];
+                }
+                if (hit.game) {
+                    restartSnapGame();
+                } else {
+                    _gameActive = false;
+                    _gameItems = [];
+                    const hud = document.getElementById('snap-game-hud');
+                    if (hud) hud.classList.add('hidden');
+                }
+                _renderSnapFilterBar();
+            };
+
+            window.addEventListener('komo-snapkit-error', (ev) => {
+                if (typeof showToast === 'function') {
+                    showToast('Snap Lens', ev?.detail?.message || 'Lens stopped.', 'error');
+                }
+                _deactivateSnapKit();
+                _renderSnapFilterBar();
+            });
+
+            window.setSnapIntensity = function (val) {
+                const n = Math.max(0, Math.min(100, Number(val) || 0));
+                _snapIntensity = n / 100;
+                const el = document.getElementById('snap-intensity-val');
+                if (el) el.textContent = `${Math.round(n)}%`;
+            };
+
+            function restartSnapGame() {
+                if (!_snapActiveFilter.game) {
+                    const g = SNAP_FILTERS.find((f) => f.id === 'game_hearts');
+                    if (g) { _snapActiveFilter = g; _snapCat = 'ar'; _renderSnapFilterBar(); }
+                }
+                _gameScore = 0;
+                _gameItems = [];
+                _gameEndTs = Date.now() + 15000;
+                _gameActive = true;
+                const hud = document.getElementById('snap-game-hud');
+                if (hud) hud.classList.remove('hidden');
+            }
+            window.restartSnapGame = restartSnapGame;
+
+            async function _startSnapStream() {
+                if (_snapStream) {
+                    _snapStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+                    _snapStream = null;
+                }
+                const video = document.getElementById('snap-cam-video');
+                if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: {
+                            facingMode: _snapFacing,
+                            width: { ideal: 1080 },
+                            height: { ideal: 1440 },
+                            frameRate: { ideal: 30, max: 60 },
+                        },
+                    });
+                    _snapStream = stream;
+                    video.srcObject = stream;
+                    await video.play().catch(() => {});
+                } catch (_) {
+                    if (typeof showToast === 'function') showToast('Camera Unavailable', 'Allow camera permission or pick from Gallery.', 'error');
+                }
+            }
+
+            window.openSnapCamera = async function (targetSid) {
+                _snapPreselectSid = targetSid ? String(targetSid) : '';
+                _snapSelectedTargets = new Set(_snapPreselectSid ? [_snapPreselectSid] : []);
+                _snapCapturedDataUrl = '';
+                _snapDrawMode = false;
+                const m = document.getElementById('modal-snap-camera');
+                if (!m) return;
+                m.classList.remove('hidden');
+                document.getElementById('snap-preview-ui')?.classList.add('hidden');
+                document.getElementById('snap-preview-img')?.classList.add('hidden');
+                document.getElementById('snap-draw-canvas')?.classList.add('hidden');
+                document.getElementById('snap-send-sheet')?.classList.add('hidden');
+                document.getElementById('snap-live-top')?.classList.remove('hidden');
+                document.getElementById('snap-live-bottom')?.classList.remove('hidden');
+                window.__KOMO_SNAP_CAM_OPEN__ = true;
+                window.dispatchEvent(new Event('komo-snap-toggle'));
+                _renderSnapFilterBar();
+                await _startSnapStream();
+                if (!_snapRaf) _snapRaf = requestAnimationFrame(_renderSnapFrame);
+            };
+
+            window.closeSnapCamera = function () {
+                const m = document.getElementById('modal-snap-camera');
+                if (m) m.classList.add('hidden');
+                if (_snapRaf) { cancelAnimationFrame(_snapRaf); _snapRaf = 0; }
+                _deactivateSnapKit();
+                if (_snapStream) {
+                    _snapStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+                    _snapStream = null;
+                }
+                _gameActive = false;
+                _gameItems = [];
+                document.getElementById('snap-screen-flash')?.classList.remove('on');
+                window.__KOMO_SNAP_CAM_OPEN__ = false;
+                window.dispatchEvent(new Event('komo-snap-toggle'));
+            };
+
+            window.flipSnapCamera = async function () {
+                _snapFacing = _snapFacing === 'user' ? 'environment' : 'user';
+                await _startSnapStream();
+                if (_snapKitActive && window.KomoSnapKit && _snapStream) {
+                    try { await window.KomoSnapKit.updateSource(_snapStream, _snapFacing); } catch (_) {}
+                }
+            };
+
+            window.toggleSnapFlash = function () {
+                _snapFlash = !_snapFlash;
+                const btn = document.getElementById('btn-snap-flash');
+                if (btn) btn.innerHTML = `<iconify-icon icon="${_snapFlash ? 'lucide:zap' : 'lucide:zap-off'}" class="text-lg ${_snapFlash ? 'text-amber-300' : ''}"></iconify-icon>`;
+            };
+
+            function _renderSnapFrame(now) {
+                if (!window.__KOMO_SNAP_CAM_OPEN__) { _snapRaf = 0; return; }
+                if (_snapKitActive) { _snapRaf = requestAnimationFrame(_renderSnapFrame); return; }
+                const video = document.getElementById('snap-cam-video');
+                const canvas = document.getElementById('snap-cam-canvas');
+                if (!video || !canvas) { _snapRaf = 0; return; }
+                const previewShown = !document.getElementById('snap-preview-img')?.classList.contains('hidden');
+                if (previewShown) { _snapRaf = requestAnimationFrame(_renderSnapFrame); return; }
+
+                const vw = canvas.clientWidth || window.innerWidth;
+                const vh = canvas.clientHeight || window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // Cap DPR for cool thermals!
+                const cw = Math.max(320, Math.round(vw * dpr));
+                const ch = Math.max(480, Math.round(vh * dpr));
+                if (canvas.width !== cw || canvas.height !== ch) {
+                    canvas.width = cw;
+                    canvas.height = ch;
+                }
+
+                const ctx = canvas.getContext('2d');
+                ctx.save();
+                ctx.fillStyle = '#070908';
+                ctx.fillRect(0, 0, cw, ch);
+
+                const f = _snapActiveFilter;
+                const k = _snapIntensity;
+
+                if (video.readyState >= 2 && video.videoWidth > 0) {
+                    const vidRatio = video.videoWidth / video.videoHeight;
+                    const canRatio = cw / ch;
+                    let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+                    if (vidRatio > canRatio) {
+                        sw = video.videoHeight * canRatio;
+                        sx = (video.videoWidth - sw) * 0.5;
+                    } else {
+                        sh = video.videoWidth / canRatio;
+                        sy = (video.videoHeight - sh) * 0.5;
+                    }
+
+                    // Throttled face tracking (~10Hz) with silky lerp every frame
+                    if (_faceDetector && now - _lastFaceDetectTs > 110) {
+                        _lastFaceDetectTs = now;
+                        _faceDetector.detect(video).then((faces) => {
+                            if (faces && faces.length > 0) {
+                                const bb = faces[0].boundingBox;
+                                const rawCx = (bb.x + bb.width * 0.5 - sx) / sw;
+                                const rawCy = (bb.y + bb.height * 0.5 - sy) / sh;
+                                _faceBox.tx = _snapFacing === 'user' ? 1 - rawCx : rawCx;
+                                _faceBox.ty = rawCy;
+                                _faceBox.tw = Math.max(0.24, Math.min(0.65, bb.width / sw));
+                                _faceBox.th = Math.max(0.28, Math.min(0.72, bb.height / sh));
+                                _faceBox.ok = true;
+                            } else {
+                                _faceBox.ok = false;
+                            }
+                        }).catch(() => {});
+                    }
+                    _faceBox.x += (_faceBox.tx - _faceBox.x) * 0.22;
+                    _faceBox.y += (_faceBox.ty - _faceBox.y) * 0.22;
+                    _faceBox.w += (_faceBox.tw - _faceBox.w) * 0.22;
+                    _faceBox.h += (_faceBox.th - _faceBox.h) * 0.22;
+
+                    // Base crisp camera frame
+                    ctx.save();
+                    if (_snapFacing === 'user') { ctx.translate(cw, 0); ctx.scale(-1, 1); }
+                    ctx.filter = f.css || 'none';
+                    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+                    ctx.restore();
+
+                    // 1) Beauty Skin Smoothing & Radiant Glow (0.25x downscaled bloom = 16x cheaper!)
+                    if (f.glow > 0 && k > 0.05) {
+                        const gw = Math.max(80, Math.round(cw * 0.22));
+                        const gh = Math.max(120, Math.round(ch * 0.22));
+                        if (_glowCanvas.width !== gw || _glowCanvas.height !== gh) {
+                            _glowCanvas.width = gw;
+                            _glowCanvas.height = gh;
+                        }
+                        _glowCtx.save();
+                        if (_snapFacing === 'user') { _glowCtx.translate(gw, 0); _glowCtx.scale(-1, 1); }
+                        _glowCtx.filter = 'blur(4px) brightness(1.12)';
+                        _glowCtx.drawImage(video, sx, sy, sw, sh, 0, 0, gw, gh);
+                        _glowCtx.restore();
+
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'screen';
+                        ctx.globalAlpha = Math.min(0.46, f.glow * k * 0.42);
+                        ctx.drawImage(_glowCanvas, 0, 0, cw, ch);
+                        ctx.restore();
+                    }
+
+                    // 2) Targeted Under-Eye Dark-Circle Concealer & Face Luminance Lift
+                    const fx = _faceBox.x * cw;
+                    const fy = _faceBox.y * ch;
+                    const fw = _faceBox.w * cw;
+                    const fh = _faceBox.h * ch;
+
+                    if (f.conceal > 0 && k > 0.05) {
+                        const alpha = f.conceal * k * 0.22;
+                        const grad = ctx.createRadialGradient(fx, fy - fh * 0.06, fw * 0.04, fx, fy, fw * 0.62);
+                        grad.addColorStop(0, `rgba(255, 246, 236, ${alpha})`);
+                        grad.addColorStop(0.55, `rgba(255, 238, 224, ${alpha * 0.55})`);
+                        grad.addColorStop(1, 'rgba(255, 238, 224, 0)');
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'soft-light';
+                        ctx.fillStyle = grad;
+                        ctx.fillRect(0, 0, cw, ch);
+                        ctx.restore();
+
+                        // Left & Right under-eye soft brightening ovals
+                        ctx.save();
+                        ctx.globalCompositeOperation = 'screen';
+                        [-0.19, 0.19].forEach((ox) => {
+                            const ex = fx + fw * ox;
+                            const ey = fy - fh * 0.04;
+                            const eg = ctx.createRadialGradient(ex, ey, 2, ex, ey, fw * 0.14);
+                            eg.addColorStop(0, `rgba(255, 244, 232, ${alpha * 0.92})`);
+                            eg.addColorStop(1, 'rgba(255, 244, 232, 0)');
+                            ctx.fillStyle = eg;
+                            ctx.beginPath();
+                            ctx.ellipse(ex, ey, fw * 0.15, fh * 0.06, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                        });
+                        ctx.restore();
+                    }
+
+                    // 3) Soft Rose/Peach Cheek Blush
+                    if (f.blush > 0 && k > 0.05) {
+                        const ba = f.blush * k * 0.22;
+                        [-0.25, 0.25].forEach((ox) => {
+                            const bx = fx + fw * ox;
+                            const by = fy + fh * 0.09;
+                            const bg = ctx.createRadialGradient(bx, by, 2, bx, by, fw * 0.18);
+                            bg.addColorStop(0, `rgba(255, 130, 148, ${ba})`);
+                            bg.addColorStop(1, 'rgba(255, 130, 148, 0)');
+                            ctx.fillStyle = bg;
+                            ctx.beginPath();
+                            ctx.arc(bx, by, fw * 0.18, 0, Math.PI * 2);
+                            ctx.fill();
+                        });
+                    }
+
+                    // 4) Subtle Warm Skin Tint / Film Vignette
+                    if (f.warm > 0 && k > 0.05) {
+                        ctx.save();
+                        ctx.fillStyle = `rgba(255, 198, 132, ${Math.min(0.14, f.warm * k * 0.15)})`;
+                        ctx.fillRect(0, 0, cw, ch);
+                        ctx.restore();
+                    }
+                    if (f.vignette) {
+                        const vg = ctx.createRadialGradient(cw * 0.5, ch * 0.45, cw * 0.25, cw * 0.5, ch * 0.5, ch * 0.72);
+                        vg.addColorStop(0, 'rgba(0,0,0,0)');
+                        vg.addColorStop(1, f.vignette);
+                        ctx.fillStyle = vg;
+                        ctx.fillRect(0, 0, cw, ch);
+                    }
+
+                    // 5) AR Overlays (cute, smooth vector props anchored to tracked face box)
+                    if (f.ar === 'halo') {
+                        const hy = fy - fh * 0.56 + Math.sin(now * 0.004) * 6;
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(254, 240, 138, 0.92)';
+                        ctx.lineWidth = Math.max(4, fw * 0.025);
+                        ctx.shadowColor = '#facc15';
+                        ctx.shadowBlur = 18;
+                        ctx.beginPath();
+                        ctx.ellipse(fx, hy, fw * 0.36, fh * 0.08, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                        ctx.font = `${Math.round(fw * 0.13)}px sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.fillText('✨', fx - fw * 0.42, hy + Math.sin(now * 0.006) * 8);
+                        ctx.fillText('✨', fx + fw * 0.42, hy - Math.sin(now * 0.006) * 8);
+                    } else if (f.ar === 'ears') {
+                        ctx.save();
+                        [-0.24, 0.24].forEach((ox) => {
+                            const ex = fx + fw * ox;
+                            const ey = fy - fh * 0.46;
+                            ctx.fillStyle = '#fff5f7';
+                            ctx.beginPath();
+                            ctx.ellipse(ex, ey - fh * 0.14, fw * 0.1, fh * 0.22, ox * 0.5, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#fda4af';
+                            ctx.beginPath();
+                            ctx.ellipse(ex, ey - fh * 0.13, fw * 0.055, fh * 0.14, ox * 0.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        });
+                        ctx.font = `${Math.round(fw * 0.11)}px sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.fillText('🩷', fx, fy + fh * 0.12);
+                        ctx.restore();
+                    } else if (f.ar === 'shades') {
+                        const syy = fy - fh * 0.11;
+                        ctx.save();
+                        ctx.fillStyle = '#0a0a0a';
+                        ctx.strokeStyle = '#fbbf24';
+                        ctx.lineWidth = Math.max(2, fw * 0.012);
+                        ctx.beginPath();
+                        ctx.roundRect(fx - fw * 0.36, syy - fh * 0.06, fw * 0.31, fh * 0.13, 12);
+                        ctx.roundRect(fx + fw * 0.05, syy - fh * 0.06, fw * 0.31, fh * 0.13, 12);
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(fx - fw * 0.05, syy);
+                        ctx.lineTo(fx + fw * 0.05, syy);
+                        ctx.stroke();
+                        ctx.restore();
+                    } else if (f.ar === 'aura') {
+                        ctx.save();
+                        ctx.fillStyle = 'rgba(0,0,0,0.52)';
+                        const bw = cw * 0.72, bh = Math.max(46, ch * 0.062);
+                        const bx = (cw - bw) * 0.5, by = ch * 0.14;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, by, bw, bh, 999);
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(250,204,21,0.7)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.fillStyle = '#fef08a';
+                        ctx.font = `800 ${Math.max(15, Math.round(cw * 0.036))}px Plus Jakarta Sans, sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(_auraText, cw * 0.5, by + bh * 0.5);
+                        ctx.restore();
+                    }
+
+                    // 6) Playable Camera Mini-Games (Heart Catcher & Bubble Pop!)
+                    if (f.game && _gameActive) {
+                        const rem = Math.max(0, _gameEndTs - Date.now());
+                        const hudScore = document.getElementById('snap-game-score');
+                        const hudTime = document.getElementById('snap-game-time');
+                        if (hudScore) hudScore.textContent = String(_gameScore);
+                        if (hudTime) hudTime.textContent = `${Math.ceil(rem / 1000)}s`;
+
+                        if (rem > 0 && _gameItems.length < 7 && Math.random() < 0.075) {
+                            _gameItems.push({
+                                x: 0.1 + Math.random() * 0.8,
+                                y: f.game === 'pop' ? (0.18 + Math.random() * 0.52) : -0.04,
+                                vy: f.game === 'pop' ? -0.002 : (0.009 + Math.random() * 0.007),
+                                r: Math.max(26, cw * 0.058),
+                                glyph: f.game === 'pop' ? '🫧' : (Math.random() < 0.25 ? '🌟' : '💖'),
+                                pts: Math.random() < 0.25 ? 3 : 1,
+                            });
+                        }
+
+                        ctx.save();
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        const catchX = (f.game === 'hearts' ? _catcherX : fx / cw) * cw;
+                        const catchY = ch * 0.72;
+                        if (f.game === 'hearts') {
+                            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                            ctx.strokeStyle = '#facc15';
+                            ctx.lineWidth = 3;
+                            ctx.beginPath();
+                            ctx.roundRect(catchX - cw * 0.14, catchY - 14, cw * 0.28, 28, 999);
+                            ctx.fill();
+                            ctx.stroke();
+                            ctx.fillStyle = '#fff';
+                            ctx.font = `700 ${Math.max(12, Math.round(cw * 0.028))}px sans-serif`;
+                            ctx.fillText('DRAG TO CATCH', catchX, catchY);
+                        }
+                        for (let i = _gameItems.length - 1; i >= 0; i--) {
+                            const it = _gameItems[i];
+                            it.y += it.vy;
+                            const ix = it.x * cw;
+                            const iy = it.y * ch;
+                            ctx.font = `${Math.round(it.r * 1.4)}px sans-serif`;
+                            ctx.fillText(it.glyph, ix, iy);
+                            if (f.game === 'hearts' && Math.abs(iy - catchY) < 34 && Math.abs(ix - catchX) < cw * 0.15) {
+                                _gameScore += it.pts;
+                                _gameItems.splice(i, 1);
+                            } else if (it.y > 1.05 || it.y < -0.1) {
+                                _gameItems.splice(i, 1);
+                            }
+                        }
+                        if (rem === 0) {
+                            ctx.fillStyle = 'rgba(0,0,0,0.62)';
+                            ctx.beginPath();
+                            ctx.roundRect(cw * 0.16, ch * 0.38, cw * 0.68, ch * 0.13, 24);
+                            ctx.fill();
+                            ctx.fillStyle = '#fde047';
+                            ctx.font = `800 ${Math.round(cw * 0.068)}px Plus Jakarta Sans, sans-serif`;
+                            ctx.fillText(`SCORE: ${_gameScore}`, cw * 0.5, ch * 0.435);
+                            ctx.fillStyle = '#fff';
+                            ctx.font = `600 ${Math.round(cw * 0.032)}px Plus Jakarta Sans, sans-serif`;
+                            ctx.fillText('Tap shutter to snap & brag!', cw * 0.5, ch * 0.48);
+                        }
+                        ctx.restore();
+                    }
+                }
+                ctx.restore();
+                _snapRaf = requestAnimationFrame(_renderSnapFrame);
+            }
+
+            // Touch / drag support on camera canvas for Heart Catcher & Bubble Pop!
+            const camCanvas = document.getElementById('snap-cam-canvas');
+            if (camCanvas) {
+                const handleGamePointer = (e, isTap) => {
+                    if (!_snapActiveFilter.game || !_gameActive) return;
+                    const rect = camCanvas.getBoundingClientRect();
+                    const nx = Math.max(0.08, Math.min(0.92, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                    const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+                    _catcherX = nx;
+                    if (_snapActiveFilter.game === 'pop' && isTap) {
+                        for (let i = _gameItems.length - 1; i >= 0; i--) {
+                            const it = _gameItems[i];
+                            if (Math.hypot((it.x - nx) * rect.width, (it.y - ny) * rect.height) < 54) {
+                                _gameScore += it.pts;
+                                _gameItems.splice(i, 1);
+                                break;
+                            }
+                        }
+                    }
+                };
+                camCanvas.addEventListener('pointerdown', (e) => handleGamePointer(e, true), { passive: true });
+                camCanvas.addEventListener('pointermove', (e) => handleGamePointer(e, false), { passive: true });
+            }
+
+            function _showPreviewWithDataUrl(dataUrl) {
+                _snapCapturedDataUrl = dataUrl;
+                const img = document.getElementById('snap-preview-img');
+                const drawC = document.getElementById('snap-draw-canvas');
+                if (img) { img.src = dataUrl; img.classList.remove('hidden'); }
+                if (drawC) {
+                    drawC.width = img?.clientWidth || window.innerWidth;
+                    drawC.height = img?.clientHeight || window.innerHeight;
+                    const dc = drawC.getContext('2d');
+                    dc.clearRect(0, 0, drawC.width, drawC.height);
+                    drawC.classList.remove('hidden');
+                }
+                document.getElementById('snap-live-top')?.classList.add('hidden');
+                document.getElementById('snap-live-bottom')?.classList.add('hidden');
+                document.getElementById('snap-preview-ui')?.classList.remove('hidden');
+            }
+
+            window.captureSnapPhoto = function () {
+                const canvas = _snapKitActive
+                    ? document.getElementById('snap-kit-canvas')
+                    : document.getElementById('snap-cam-canvas');
+                if (!canvas) return;
+                const flashEl = document.getElementById('snap-screen-flash');
+                const doCapture = () => {
+                    try {
+                        const out = document.createElement('canvas');
+                        const maxW = 900;
+                        const scale = Math.min(1, maxW / Math.max(1, canvas.width));
+                        out.width = Math.round(canvas.width * scale);
+                        out.height = Math.round(canvas.height * scale);
+                        out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+                        _showPreviewWithDataUrl(out.toDataURL('image/jpeg', 0.84));
+                    } catch (_) {}
+                    if (flashEl) flashEl.classList.remove('on');
+                };
+                if (_snapFlash && flashEl) {
+                    flashEl.classList.add('on');
+                    setTimeout(doCapture, 110);
+                } else {
+                    doCapture();
+                }
+            };
+
+            window.handleSnapGalleryPick = function (ev) {
+                const file = ev?.target?.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const im = new Image();
+                    im.onload = () => {
+                        const out = document.createElement('canvas');
+                        const maxW = 960;
+                        const sc = Math.min(1, maxW / Math.max(1, im.width));
+                        out.width = Math.round(im.width * sc);
+                        out.height = Math.round(im.height * sc);
+                        const ctx = out.getContext('2d');
+                        ctx.filter = _snapActiveFilter.css || 'none';
+                        ctx.drawImage(im, 0, 0, out.width, out.height);
+                        _showPreviewWithDataUrl(out.toDataURL('image/jpeg', 0.84));
+                    };
+                    im.src = String(reader.result || '');
+                };
+                reader.readAsDataURL(file);
+                ev.target.value = '';
+            };
+
+            window.retakeSnap = function () {
+                _snapCapturedDataUrl = '';
+                _snapDrawMode = false;
+                document.getElementById('snap-preview-img')?.classList.add('hidden');
+                document.getElementById('snap-draw-canvas')?.classList.add('hidden');
+                document.getElementById('snap-preview-ui')?.classList.add('hidden');
+                document.getElementById('snap-live-top')?.classList.remove('hidden');
+                document.getElementById('snap-live-bottom')?.classList.remove('hidden');
+                const cap = document.getElementById('snap-caption-input');
+                if (cap) cap.value = '';
+            };
+
+            // Simple silky doodle draw overlay on preview
+            const drawC = document.getElementById('snap-draw-canvas');
+            if (drawC) {
+                let lx = 0, ly = 0;
+                const getPt = (e) => {
+                    const r = drawC.getBoundingClientRect();
+                    return [e.clientX - r.left, e.clientY - r.top];
+                };
+                drawC.addEventListener('pointerdown', (e) => {
+                    if (!_snapDrawMode) return;
+                    _snapDrawing = true;
+                    [lx, ly] = getPt(e);
+                });
+                drawC.addEventListener('pointermove', (e) => {
+                    if (!_snapDrawMode || !_snapDrawing) return;
+                    const [x, y] = getPt(e);
+                    const ctx = drawC.getContext('2d');
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(lx, ly);
+                    ctx.lineTo(x, y);
+                    ctx.stroke();
+                    lx = x; ly = y;
+                });
+                window.addEventListener('pointerup', () => { _snapDrawing = false; }, { passive: true });
+            }
+
+            window.toggleSnapDrawMode = function () {
+                _snapDrawMode = !_snapDrawMode;
+                const b = document.getElementById('btn-snap-draw');
+                if (b) b.classList.toggle('!bg-amber-400', _snapDrawMode);
+                if (b) b.classList.toggle('!text-slate-950', _snapDrawMode);
+                const dc = document.getElementById('snap-draw-canvas');
+                if (dc) dc.style.pointerEvents = _snapDrawMode ? 'auto' : 'none';
+            };
+
+            function _flattenSnapDataUrl() {
+                const img = document.getElementById('snap-preview-img');
+                const dc = document.getElementById('snap-draw-canvas');
+                if (!img || !_snapCapturedDataUrl) return _snapCapturedDataUrl;
+                try {
+                    const out = document.createElement('canvas');
+                    out.width = img.naturalWidth || 720;
+                    out.height = img.naturalHeight || 960;
+                    const ctx = out.getContext('2d');
+                    ctx.drawImage(img, 0, 0, out.width, out.height);
+                    if (dc && dc.width > 0 && dc.height > 0) {
+                        ctx.drawImage(dc, 0, 0, out.width, out.height);
+                    }
+                    return out.toDataURL('image/jpeg', 0.84);
+                } catch (_) {
+                    return _snapCapturedDataUrl;
+                }
+            }
+
+            window.downloadCurrentSnap = function () {
+                const url = _flattenSnapDataUrl();
+                if (!url) return;
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `komo_snap_${Date.now()}.jpg`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            };
+
+            window.openSnapSendSheet = function () {
+                const sheet = document.getElementById('snap-send-sheet');
+                const list = document.getElementById('snap-send-friends-list');
+                const u = _getActiveSnapUser();
+                if (!sheet || !list || !u) return;
+                const contacts = [...new Set(u.contacts || [])];
+                if (!contacts.length) {
+                    list.innerHTML = `<div class="py-10 text-center text-xs text-white/55">Add friends first to send Snaps & build streaks!</div>`;
+                } else {
+                    list.innerHTML = contacts.map((sid) => {
+                        const c = (typeof windowContactCache !== 'undefined' && windowContactCache[sid]) || null;
+                        const name = (typeof customNames !== 'undefined' && customNames[sid]) || c?.username || ('komo_' + sid.slice(0, 4));
+                        const dp = c?.dp || (typeof defaultDP !== 'undefined' ? defaultDP : '/pwa-192x192.png');
+                        const st = _snapStreaksMap.get(sid);
+                        const sel = _snapSelectedTargets.has(sid);
+                        return `
+                            <button type="button" data-sendsid="${sid}" onclick="toggleSnapSendTarget('${sid}')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl border ${sel ? 'bg-emerald-500/20 border-emerald-400' : 'bg-white/5 border-white/10'} transition-colors text-left">
+                                <img src="${dp}" alt="" class="w-11 h-11 rounded-full object-cover border border-white/20 shrink-0">
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-sm font-bold text-white truncate">${escapeHtml(name)}</div>
+                                    <div class="text-[11px] font-semibold ${st && st.count > 0 ? 'text-amber-300' : 'text-white/50'}">
+                                        ${st && st.count > 0 ? `🔥 ${st.count} day streak${st.status === 'expiring' ? ' · ⏳ Expiring soon!' : ''}` : 'Send snap to start a streak'}
+                                    </div>
+                                </div>
+                                <span class="w-6 h-6 rounded-full border-2 ${sel ? 'bg-emerald-400 border-emerald-400 text-slate-950' : 'border-white/35'} flex items-center justify-center shrink-0">
+                                    ${sel ? '<iconify-icon icon="lucide:check" class="text-sm"></iconify-icon>' : ''}
+                                </span>
+                            </button>
+                        `;
+                    }).join('');
+                }
+                sheet.classList.remove('hidden');
+            };
+
+            window.closeSnapSendSheet = function () {
+                document.getElementById('snap-send-sheet')?.classList.add('hidden');
+            };
+
+            window.toggleSnapSendTarget = function (sid) {
+                if (_snapSelectedTargets.has(sid)) _snapSelectedTargets.delete(sid);
+                else _snapSelectedTargets.add(sid);
+                openSnapSendSheet();
+            };
+
+            window.sendCapturedSnap = async function () {
+                const u = _getActiveSnapUser();
+                const targets = [..._snapSelectedTargets];
+                if (!u || !targets.length) {
+                    if (typeof showToast === 'function') showToast('Pick a Friend', 'Select at least one friend to send your Snap.', 'error');
+                    return;
+                }
+                const btn = document.getElementById('btn-confirm-send-snap');
+                if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+                try {
+                    const imageBase64 = _flattenSnapDataUrl();
+                    const caption = (document.getElementById('snap-caption-input')?.value || '').trim();
+                    const res = await fetch('/api/snaps/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fromSid: u.shortId,
+                            fromName: u.username || 'Friend',
+                            fromDp: u.dp || '',
+                            toSids: targets,
+                            caption,
+                            filterId: _snapActiveFilter.id,
+                            filterName: _snapActiveFilter.name,
+                            gameScore: _snapActiveFilter.game ? _gameScore : 0,
+                            imageBase64,
+                        }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.ok) throw new Error(json?.error || 'Failed to send snap');
+                    (json.streaks || []).forEach((st) => {
+                        if (st && st.otherSid) _snapStreaksMap.set(st.otherSid, st);
+                    });
+                    renderSnapRail();
+                    if (typeof showToast === 'function') showToast('Snap Sent! 🔥', `Delivered to ${targets.length} friend${targets.length > 1 ? 's' : ''}`);
+                    closeSnapCamera();
+                } catch (err) {
+                    if (typeof showToast === 'function') showToast('Send Failed', err?.message || 'Try again in a moment.', 'error');
+                } finally {
+                    if (btn) { btn.disabled = false; btn.innerHTML = '<span>Send Now</span>'; }
+                }
+            };
+
+            function _showQueuedSnap() {
+                const sn = _snapViewerQueue[_snapViewerIdx];
+                if (!sn) { closeSnapViewer(); return; }
+                _snapLastViewerSender = sn.fromSid || '';
+                document.getElementById('snap-viewer-img').src = sn.imageUrl || '';
+                document.getElementById('snap-viewer-dp').src = sn.fromDp || (typeof defaultDP !== 'undefined' ? defaultDP : '/pwa-192x192.png');
+                document.getElementById('snap-viewer-name').textContent = sn.fromName || 'Friend';
+                const st = _snapStreaksMap.get(sn.fromSid);
+                document.getElementById('snap-viewer-streak').textContent = st && st.count > 0 ? `🔥 ${st.count}` : '';
+                const scoreTxt = sn.gameScore > 0 ? ` · Score ${sn.gameScore}` : '';
+                document.getElementById('snap-viewer-meta').textContent = `${sn.filterName || 'Snap'}${scoreTxt}`;
+                const cap = document.getElementById('snap-viewer-caption');
+                if (cap) {
+                    if (sn.caption) { cap.textContent = sn.caption; cap.classList.remove('hidden'); }
+                    else cap.classList.add('hidden');
+                }
+
+                // Animate 6s progress bar smoothly
+                const bar = document.getElementById('snap-viewer-progress');
+                if (bar) {
+                    bar.style.transition = 'none';
+                    bar.style.width = '0%';
+                    requestAnimationFrame(() => {
+                        bar.style.transition = 'width 6s linear';
+                        bar.style.width = '100%';
+                    });
+                }
+                clearTimeout(_snapViewerTimer);
+                _snapViewerTimer = setTimeout(() => nextQueuedSnap(), 6100);
+
+                // Mark viewed on backend
+                const u = _getActiveSnapUser();
+                if (u) {
+                    fetch('/api/snaps/view', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ shortId: u.shortId, snapId: sn.id }),
+                    }).catch(() => {});
+                    _snapInbox = _snapInbox.filter((x) => x.id !== sn.id);
+                    renderSnapRail();
+                }
+            }
+
+            window.openSnapViewerFrom = function (fromSid) {
+                const list = _snapInbox.filter((s) => s.fromSid === fromSid);
+                if (!list.length) { openSnapCamera(fromSid); return; }
+                _snapViewerQueue = list;
+                _snapViewerIdx = 0;
+                document.getElementById('modal-snap-viewer')?.classList.remove('hidden');
+                _showQueuedSnap();
+            };
+
+            window.nextQueuedSnap = function () {
+                _snapViewerIdx += 1;
+                if (_snapViewerIdx >= _snapViewerQueue.length) closeSnapViewer();
+                else _showQueuedSnap();
+            };
+
+            window.closeSnapViewer = function () {
+                clearTimeout(_snapViewerTimer);
+                document.getElementById('modal-snap-viewer')?.classList.add('hidden');
+                _snapViewerQueue = [];
+            };
+
+            window.replyCurrentSnap = function () {
+                const sid = _snapLastViewerSender;
+                closeSnapViewer();
+                openSnapCamera(sid);
+            };
+
+            window._handleIncomingSnapEvent = function (pkt) {
+                if (pkt && pkt.snap) {
+                    if (!_snapInbox.some((x) => x.id === pkt.snap.id)) {
+                        _snapInbox.unshift(pkt.snap);
+                    }
+                    if (typeof showToast === 'function') {
+                        showToast(`📸 Snap from ${pkt.snap.fromName || 'Friend'}`, pkt.snap.caption || `Filter: ${pkt.snap.filterName || 'Glow'}`);
+                    }
+                }
+                if (pkt && pkt.streak && pkt.streak.otherSid) {
+                    _snapStreaksMap.set(pkt.streak.otherSid, pkt.streak);
+                }
+                renderSnapRail();
+            };
+
+            window._handleStreakUpdateEvent = function (pkt) {
+                if (pkt && pkt.streak && pkt.streak.otherSid) {
+                    _snapStreaksMap.set(pkt.streak.otherSid, pkt.streak);
+                    renderSnapRail();
+                }
+            };
+
+            // Auto-sync snaps & streaks once user session is ready
+            let _snapPolls = 0;
+            const _snapBoot = setInterval(() => {
+                _snapPolls++;
+                if (_getActiveSnapUser()) {
+                    clearInterval(_snapBoot);
+                    refreshSnapsState();
+                    // Deep-link from push notification (?openSnaps=1)
+                    try {
+                        const params = new URLSearchParams(window.location.search);
+                        if (params.get('openSnaps') === '1' && typeof setTab === 'function') {
+                            setTab('contacts');
+                        }
+                    } catch (_) {}
+                } else if (_snapPolls > 30) {
+                    clearInterval(_snapBoot);
+                }
+            }, 600);
+        })();
+    </script>
 </body>
 </html>

@@ -145,6 +145,8 @@ export interface SearchBatchResult {
   fromCache: boolean;
 }
 
+const STALE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 export async function fetchMusicSearch(
   query: string,
   page = 0,
@@ -155,22 +157,20 @@ export async function fetchMusicSearch(
   const cleanQ = (query || 'trending hindi').trim().slice(0, 80) || 'trending hindi';
   const cacheKey = `${cleanQ.toLowerCase()}|${page}|${limit}`;
 
-  if (!forceRefresh) {
-    const cached = memCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-      return {
-        tracks: cached.data.map((t) => (moodTag && !t.moodTag ? { ...t, moodTag } : t)),
-        hasMore: cached.data.length >= Math.min(limit, 8),
-        fromCache: true,
-      };
-    }
+  const existing = memCache.get(cacheKey);
+  if (!forceRefresh && existing && Date.now() - existing.ts < CACHE_TTL_MS) {
+    return {
+      tracks: existing.data.map((t) => (moodTag && !t.moodTag ? { ...t, moodTag } : t)),
+      hasMore: existing.data.length >= Math.min(limit, 8),
+      fromCache: true,
+    };
   }
 
   let promise = inFlightSearches.get(cacheKey);
   if (!promise) {
     promise = (async () => {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 16000);
+      const timeout = window.setTimeout(() => controller.abort(), 9000);
       try {
         const res = await fetch(
           `/api/music/search?q=${encodeURIComponent(cleanQ)}&page=${page}&limit=${limit}`,
@@ -180,12 +180,14 @@ export async function fetchMusicSearch(
         const json = await res.json();
         const raw: Track[] = Array.isArray(json?.tracks) ? json.tracks : [];
         const deduped = deduplicateTracks(raw).map((t) => (moodTag ? { ...t, moodTag } : t));
-        memCache.set(cacheKey, { ts: Date.now(), data: deduped });
-        if (memCache.size > 90) {
-          const oldest = [...memCache.entries()].sort((a, b) => a[1].ts - b[1].ts)[0];
-          if (oldest) memCache.delete(oldest[0]);
+        if (deduped.length > 0) {
+          memCache.set(cacheKey, { ts: Date.now(), data: deduped });
+          if (memCache.size > 110) {
+            const oldest = [...memCache.entries()].sort((a, b) => a[1].ts - b[1].ts)[0];
+            if (oldest) memCache.delete(oldest[0]);
+          }
+          persistDiskCache();
         }
-        persistDiskCache();
         return deduped;
       } finally {
         window.clearTimeout(timeout);
@@ -195,12 +197,33 @@ export async function fetchMusicSearch(
     inFlightSearches.set(cacheKey, promise);
   }
 
-  const tracks = await promise;
-  return {
-    tracks,
-    hasMore: tracks.length >= Math.min(limit, 8),
-    fromCache: false,
-  };
+  // Stale-while-revalidate: serve stale cache instantly (0ms) while refreshing silently
+  if (!forceRefresh && existing && existing.data.length > 0 && Date.now() - existing.ts < STALE_CACHE_TTL_MS) {
+    promise.catch(() => {});
+    return {
+      tracks: existing.data.map((t) => (moodTag && !t.moodTag ? { ...t, moodTag } : t)),
+      hasMore: existing.data.length >= Math.min(limit, 8),
+      fromCache: true,
+    };
+  }
+
+  try {
+    const tracks = await promise;
+    return {
+      tracks,
+      hasMore: tracks.length >= Math.min(limit, 8),
+      fromCache: false,
+    };
+  } catch (err) {
+    if (existing && existing.data.length > 0) {
+      return {
+        tracks: existing.data.map((t) => (moodTag && !t.moodTag ? { ...t, moodTag } : t)),
+        hasMore: existing.data.length >= Math.min(limit, 8),
+        fromCache: true,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function fetchSongDetails(id: string): Promise<Track | null> {
