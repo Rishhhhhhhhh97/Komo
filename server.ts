@@ -383,7 +383,7 @@ async function sendWebPushToUser(
           },
           bodyJson,
           {
-            TTL: isCall ? 30 : 3600,
+            TTL: isCall ? 45 : 3600,
             urgency: isCall ? "high" : "normal",
           }
         );
@@ -605,7 +605,13 @@ async function sendOneSignalToUser(
       : ONESIGNAL_VOICE_CALL_CHANNEL_ID;
     oneSignalPayload.priority = 10;
     oneSignalPayload.ttl = 45;
-    if (callKey) oneSignalPayload.collapse_id = callKey;
+    oneSignalPayload.android_visibility = 1;
+    oneSignalPayload.android_sound = "strict";
+    oneSignalPayload.data.sound = "strict.mp3";
+    if (callKey) {
+      oneSignalPayload.collapse_id = callKey;
+      oneSignalPayload.web_push_topic = callKey;
+    }
     oneSignalPayload.web_buttons = [
       { id: "accept", text: isVideo ? "Answer Video" : "Answer", url: `${callOpenUrl}&callAction=accept` },
       { id: "decline", text: "Decline", url: `${callOpenUrl}&callAction=decline` },
@@ -614,6 +620,8 @@ async function sendOneSignalToUser(
       { id: "accept", text: isVideo ? "Answer Video" : "Answer" },
       { id: "decline", text: "Decline" },
     ];
+  } else {
+    oneSignalPayload.data.sound = "slipping.mp3";
   }
 
   try {
