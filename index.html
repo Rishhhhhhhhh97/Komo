@@ -4202,63 +4202,121 @@
             letter-spacing: -0.02em;
         }
 
-        /* Ultra-slim draggable Dynamic Mini-PiP for normal voice calls */
-        #voice-mini-pip {
-            position: fixed;
-            right: 14px;
-            bottom: calc(88px + env(safe-area-inset-bottom));
-            height: 44px;
-            max-width: min(268px, calc(100vw - 24px));
-            padding: 4px 6px 4px 8px;
-            border-radius: 9999px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            z-index: 262;
-            background: rgba(8, 17, 13, 0.9);
-            backdrop-filter: blur(16px) saturate(150%);
-            -webkit-backdrop-filter: blur(16px) saturate(150%);
-            border: 1px solid rgba(74, 222, 128, 0.42);
-            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 18px rgba(34, 197, 94, 0.16);
-            color: #f8fafc;
-            touch-action: none;
-            user-select: none;
-            -webkit-user-select: none;
-            cursor: grab;
-            will-change: transform;
-        }
-        #voice-mini-pip.hidden { display: none !important; }
-        #voice-mini-pip:active { cursor: grabbing; }
-        #voice-mini-pip.is-snapping {
-            transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1), top 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s ease;
-        }
-        #voice-mini-pip .vmp-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 9999px;
-            background: #4ade80;
-            box-shadow: 0 0 8px rgba(74, 222, 128, 0.9);
-            flex-shrink: 0;
-            animation: pulse 1.8s ease-in-out infinite;
-        }
-        #voice-mini-pip .vmp-btn {
-            width: 32px;
-            height: 32px;
-            border-radius: 9999px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: transform 0.15s ease, background-color 0.15s ease;
-        }
-        #voice-mini-pip .vmp-btn:active { transform: scale(0.9); }
-
         #video-mini-pip, #meet-mini-pip { will-change: transform; }
 
         @media (prefers-reduced-motion: reduce) {
-            .komo-pop-in, .komo-pop-out, #voice-mini-pip .vmp-dot { animation: none !important; }
-            #voice-mini-pip.is-snapping, .komo-cd-dp-item { transition: none !important; }
+            .komo-pop-in, .komo-pop-out { animation: none !important; }
+            .komo-cd-dp-item { transition: none !important; }
         }
+
+        /* ===== Theme-Matched Smart Link Preview Cards ===== */
+        .komo-link-card {
+            display: flex;
+            flex-direction: column;
+            margin-top: 6px;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(var(--komo-accent-rgb, 22, 163, 74), 0.28);
+            background: rgba(255, 255, 255, 0.72);
+            color: #0f172a;
+            text-decoration: none;
+            max-width: 270px;
+            transition: transform 0.16s ease, border-color 0.16s ease;
+        }
+        .komo-link-card:active { transform: scale(0.98); }
+        .bubble-sent .komo-link-card {
+            background: rgba(0, 0, 0, 0.22);
+            border-color: rgba(255, 255, 255, 0.26);
+            color: #ffffff;
+        }
+        html.dark .bubble-recv .komo-link-card {
+            background: rgba(15, 23, 20, 0.78);
+            border-color: rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.28);
+            color: #f1f5f9;
+        }
+        .komo-link-card-img {
+            width: 100%;
+            max-height: 132px;
+            object-fit: cover;
+            display: block;
+            background: rgba(15, 23, 42, 0.12);
+        }
+        .komo-link-card-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+        .komo-link-domain { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; opacity: 0.8; }
+        .komo-link-title { font-size: 12.5px; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .komo-link-desc { font-size: 11px; line-height: 1.35; opacity: 0.75; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+        /* ===== Auto-Detected Syntax-Highlighted Code Block Cards ===== */
+        .komo-code-card {
+            margin-top: 2px;
+            border-radius: 14px;
+            overflow: hidden;
+            background: #0b100e;
+            border: 1px solid rgba(var(--komo-accent-bright-rgb, 74, 222, 128), 0.30);
+            color: #e2e8f0;
+            max-width: min(300px, 76vw);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            text-align: left;
+        }
+        .komo-code-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 10px;
+            background: rgba(255, 255, 255, 0.06);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .komo-code-lang {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--komo-accent-bright, #4ade80);
+        }
+        .komo-code-copy {
+            font-size: 10px;
+            font-weight: 700;
+            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 9999px;
+            padding: 2px 8px;
+            cursor: pointer;
+        }
+        .komo-code-copy:active { transform: scale(0.92); }
+        .komo-code-pre {
+            margin: 0;
+            padding: 9px 10px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            overflow-x: auto;
+            white-space: pre;
+            max-height: 220px;
+        }
+        .komo-tok-tag { color: #7dd3fc; }
+        .komo-tok-str { color: #86efac; }
+        .komo-tok-kw { color: #f0abfc; }
+        .komo-tok-num { color: #fcd34d; }
+        .komo-tok-cmt { color: #94a3b8; font-style: italic; }
+
+        /* ===== Extra Chat & App Personalization Modes ===== */
+        html[data-komo-bubble="classic"] .bubble { border-radius: 16px !important; }
+        html[data-komo-bubble="sharp"] .bubble { border-radius: 8px !important; }
+        html[data-komo-bubble="minimal"] .bubble { border-radius: 14px !important; box-shadow: none !important; }
+        html[data-komo-bubble="pill"] .bubble { border-radius: 24px !important; }
+
+        html[data-komo-blur="crisp"] .glass-card, html[data-komo-blur="crisp"] .glass-nav, html[data-komo-blur="crisp"] .glass-panel {
+            backdrop-filter: blur(8px) saturate(120%) !important; -webkit-backdrop-filter: blur(8px) saturate(120%) !important;
+        }
+        html[data-komo-blur="ultra"] .glass-card, html[data-komo-blur="ultra"] .glass-nav, html[data-komo-blur="ultra"] .glass-panel {
+            backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+        }
+
+        html[data-komo-density="compact"] #chat-list > div, html[data-komo-density="compact"] #contacts-list > div { padding-top: 7px !important; padding-bottom: 7px !important; }
+        html[data-komo-density="roomy"] #chat-list > div, html[data-komo-density="roomy"] #contacts-list > div { padding-top: 14px !important; padding-bottom: 14px !important; }
+
+        html[data-komo-motion="snappy"] * { transition-duration: 0.12s !important; }
+        html[data-komo-motion="calm"] *, html[data-komo-motion="calm"] .komo-pop-in { animation-duration: 0.01ms !important; transition-duration: 0.08s !important; }
 
         /* ===== Pure AMOLED Black Compact Conference Dock (Conference ONLY — 1-on-1 Video UI unchanged) ===== */
         #meet-dock {
@@ -4414,10 +4472,6 @@
         html[data-komo-theme="komo_exclusive"] #meet-dock .meet-dock-inner {
             background: #000000 !important;
             border-color: rgba(182, 196, 134, 0.26) !important;
-        }
-        html[data-komo-theme="komo_exclusive"] #voice-mini-pip {
-            background: rgba(9, 15, 10, 0.94) !important;
-            border-color: rgba(182, 196, 134, 0.42) !important;
         }
     </style>
     <style id="komo-dynamic-theme-css"></style>
@@ -5690,6 +5744,70 @@
                                 <button type="button" data-vibe="" onclick="setKomoVibe('')" class="komo-vibe-chip">Clear</button>
                             </div>
                         </div>
+
+                        <!-- Extra Pro Customization Suite -->
+                        <div class="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-slate-800/70 space-y-3">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-[12px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                        <iconify-icon icon="lucide:message-square" class="text-sm komo-accent-text"></iconify-icon>
+                                        <span>Bubble Shape</span>
+                                    </label>
+                                    <span id="setting-bubble-label" class="text-[10.5px] font-semibold text-slate-500">Soft</span>
+                                </div>
+                                <div id="bubble-shape-seg" class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                    <button type="button" data-bubble="pill" onclick="setKomoBubbleShape('pill')" class="theme-style-btn text-[10.5px] py-1.5 active">Soft</button>
+                                    <button type="button" data-bubble="classic" onclick="setKomoBubbleShape('classic')" class="theme-style-btn text-[10.5px] py-1.5">Classic</button>
+                                    <button type="button" data-bubble="sharp" onclick="setKomoBubbleShape('sharp')" class="theme-style-btn text-[10.5px] py-1.5">Sharp</button>
+                                    <button type="button" data-bubble="minimal" onclick="setKomoBubbleShape('minimal')" class="theme-style-btn text-[10.5px] py-1.5">Flat</button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div class="space-y-1">
+                                    <label class="text-[11px] font-bold text-slate-700 dark:text-slate-300 px-0.5 block">Glass Blur</label>
+                                    <div id="blur-depth-seg" class="grid grid-cols-3 gap-0.5 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                        <button type="button" data-blur="crisp" onclick="setKomoBlurDepth('crisp')" class="theme-style-btn text-[10px] py-1">Crisp</button>
+                                        <button type="button" data-blur="glass" onclick="setKomoBlurDepth('glass')" class="theme-style-btn text-[10px] py-1 active">Glass</button>
+                                        <button type="button" data-blur="ultra" onclick="setKomoBlurDepth('ultra')" class="theme-style-btn text-[10px] py-1">Ultra</button>
+                                    </div>
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="text-[11px] font-bold text-slate-700 dark:text-slate-300 px-0.5 block">List Density</label>
+                                    <div id="density-seg" class="grid grid-cols-3 gap-0.5 p-0.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                        <button type="button" data-density="compact" onclick="setKomoDensity('compact')" class="theme-style-btn text-[10px] py-1">Tight</button>
+                                        <button type="button" data-density="cozy" onclick="setKomoDensity('cozy')" class="theme-style-btn text-[10px] py-1 active">Cozy</button>
+                                        <button type="button" data-density="roomy" onclick="setKomoDensity('roomy')" class="theme-style-btn text-[10px] py-1">Roomy</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label class="text-[12px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                    <iconify-icon icon="lucide:gauge" class="text-sm komo-accent-text"></iconify-icon>
+                                    <span>Motion Feel</span>
+                                </label>
+                                <div id="motion-seg" class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                                    <button type="button" data-motion="buttery" onclick="setKomoMotion('buttery')" class="theme-style-btn text-[10.5px] py-1.5 active">Buttery</button>
+                                    <button type="button" data-motion="snappy" onclick="setKomoMotion('snappy')" class="theme-style-btn text-[10.5px] py-1.5">Snappy</button>
+                                    <button type="button" data-motion="calm" onclick="setKomoMotion('calm')" class="theme-style-btn text-[10.5px] py-1.5">Calm</button>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-3 pt-1">
+                                <div class="min-w-0">
+                                    <h4 class="text-[12.5px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                                        <iconify-icon icon="lucide:eye-off" class="text-sm komo-accent-text"></iconify-icon>
+                                        <span>Whisper Mode (Ghost Read)</span>
+                                    </h4>
+                                    <p class="text-[11px] text-slate-500 mt-0.5 truncate">Read chats without sending seen ticks</p>
+                                </div>
+                                <label class="komo-switch shrink-0" aria-label="Toggle Whisper Ghost Read Mode">
+                                    <input type="checkbox" id="setting-ghost-read" class="komo-switch-input" onchange="setKomoGhostRead(this.checked)">
+                                    <span class="komo-switch-track"></span>
+                                </label>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="p-5 flex justify-between items-center gap-4">
@@ -6214,6 +6332,7 @@
                         </button>
                         <div id="chat-menu-dropdown" class="absolute right-0 top-12 glass-card-static rounded-2xl py-1.5 w-52 z-50 hidden origin-top-right transition-all scale-95 opacity-0 shadow-xl">
                             <button id="btn-menu-search-chat" onclick="event.stopPropagation(); toggleChatSearch(true); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-green-50/70 text-[14px] font-semibold text-slate-700 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:search" class="text-sm text-green-600"></iconify-icon><span>Search Messages</span></button>
+                            <button id="btn-menu-starred-msgs" onclick="event.stopPropagation(); openStarredMsgsModal(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-amber-50/70 text-[14px] font-semibold text-slate-700 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:star" class="text-sm text-amber-500"></iconify-icon><span>Starred Vault</span></button>
                             <button id="btn-menu-pin-chat" onclick="event.stopPropagation(); togglePinCurrentChat(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-green-50/70 text-[14px] font-semibold text-slate-700 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:pin" class="text-sm text-emerald-600"></iconify-icon><span id="lbl-menu-pin-chat">Pin Chat</span></button>
                             <button id="btn-menu-mute-chat" onclick="event.stopPropagation(); toggleMuteCurrentChat(); toggleChatMenu(event);" class="w-full text-left px-4 py-2.5 hover:bg-green-50/70 text-[14px] font-semibold text-slate-700 transition-colors flex items-center gap-2"><iconify-icon icon="lucide:bell-off" class="text-sm text-slate-500"></iconify-icon><span id="lbl-menu-mute-chat">Mute Chat</span></button>
                             <button id="btn-menu-group-info" onclick="event.stopPropagation(); openGroupInfoModal(); toggleChatMenu(event);" class="hidden w-full text-left px-4 py-2.5 hover:bg-emerald-50/70 text-[14px] font-semibold text-emerald-700 transition-colors">Group Info &amp; Roles</button>
@@ -6514,12 +6633,18 @@
                 <span>Kōmō Voice</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="btn-voice-os-pip" onclick="toggleVoiceCallPip()" class="w-9 h-9 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-emerald-200" aria-label="Picture-in-Picture" title="Pop out Voice Call PiP">
+                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-base"></iconify-icon>
+                </button>
                 <div id="call-quality-badge" class="hidden px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200 items-center gap-1">
                     <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
                     <span id="call-quality-text">HD</span>
                 </div>
             </div>
         </div>
+        <!-- Hidden canvas + video backing real OS-level Voice Call Picture-in-Picture -->
+        <canvas id="voice-pip-canvas" width="360" height="220" class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></canvas>
+        <video id="voice-pip-video" autoplay playsinline webkit-playsinline muted class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></video>
 
         <!-- Caller Header + Crisp Circular Avatar -->
         <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-5">
@@ -6642,24 +6767,6 @@
                 <iconify-icon icon="lucide:phone-off" class="text-sm"></iconify-icon>
             </button>
         </div>
-    </div>
-
-    <!-- Ultra-Slim Draggable Floating Voice Call Mini-PiP -->
-    <div id="voice-mini-pip" class="hidden" role="region" aria-label="Minimized voice call">
-        <div class="flex items-center gap-2 min-w-0 flex-1" onclick="expandCallUI()">
-            <span class="vmp-dot" aria-hidden="true"></span>
-            <div id="voice-mini-avatar-wrap" class="flex items-center shrink-0"></div>
-            <div class="flex flex-col min-w-0 leading-tight pr-0.5">
-                <span id="voice-mini-name" class="text-[11px] font-bold text-white truncate max-w-[96px]">Call</span>
-                <span id="voice-mini-timer" class="text-[10px] font-semibold text-emerald-300 tabular-nums">0:00</span>
-            </div>
-        </div>
-        <button type="button" id="voice-mini-mute-btn" onclick="event.stopPropagation(); toggleCallMute();" class="vmp-btn bg-white/15 text-white" aria-label="Toggle microphone">
-            <iconify-icon id="voice-mini-mute-icon" icon="lucide:mic" class="text-[15px]"></iconify-icon>
-        </button>
-        <button type="button" onclick="event.stopPropagation(); endCall(false);" class="vmp-btn bg-red-500 text-white" aria-label="End voice call">
-            <iconify-icon icon="lucide:phone-off" class="text-[15px]"></iconify-icon>
-        </button>
     </div>
 
     <!-- Draggable Floating Minimized Conference Call PiP -->
@@ -6986,6 +7093,9 @@
                 <button type="button" id="btn-msg-reply" onclick="startReplySelectedMsg()" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-green-50 text-green-700 font-semibold text-[15px] transition-colors bouncy-tap">
                     <iconify-icon icon="lucide:corner-up-left" class="text-lg text-green-600"></iconify-icon> Reply
                 </button>
+                <button type="button" id="btn-msg-star" onclick="toggleStarSelectedMsg()" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-amber-50 text-amber-700 font-semibold text-[15px] transition-colors bouncy-tap">
+                    <iconify-icon icon="lucide:star" class="text-lg text-amber-500"></iconify-icon> <span id="lbl-msg-star">Star Message</span>
+                </button>
                 <button type="button" id="btn-msg-copy" onclick="copySelectedMsg()" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl hover:bg-slate-100/90 text-slate-800 font-semibold text-[15px] transition-colors bouncy-tap">
                     <iconify-icon icon="lucide:copy" class="text-lg text-slate-500"></iconify-icon> Copy Message
                 </button>
@@ -7001,6 +7111,27 @@
             </div>
 
             <button type="button" onclick="closeMsgMenu()" class="w-full mt-3 py-2.5 rounded-2xl glass-btn text-slate-600 font-bold text-sm">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Starred Messages Vault Modal -->
+    <div id="modal-starred-msgs" class="fixed inset-0 z-[195] hidden bg-slate-900/50 backdrop-blur-sm items-end sm:items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeStarredMsgsModal()">
+        <div class="glass-card-static w-full max-w-md max-h-[80vh] rounded-[28px] p-4 flex flex-col shadow-2xl komo-pop-in">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-9 h-9 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                        <iconify-icon icon="lucide:star" class="text-lg"></iconify-icon>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Starred Vault</h3>
+                        <p class="text-[11px] text-slate-500 truncate">Saved locally on this device</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeStarredMsgsModal()" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-white flex items-center justify-center">
+                    <iconify-icon icon="lucide:x" class="text-sm"></iconify-icon>
+                </button>
+            </div>
+            <div id="starred-msgs-list" class="flex-1 overflow-y-auto py-3 space-y-2 hide-scroll"></div>
         </div>
     </div>
 
@@ -11670,21 +11801,7 @@
                                         return;
                                     }
                                     if(u) {
-                                        setContactCache(id, u);
-                                        gun.get(`${NS}_inbox_${id}`).get(currentUser.shortId).put({
-                                            status: 'pending',
-                                            timestamp: Date.now(),
-                                            username: currentUser.username,
-                                            dp: currentUser.dp
-                                        });
-                                        gun.get(`${NS}_inbox_${currentUser.shortId}`).get(id).put({
-                                            status: 'sent_pending',
-                                            timestamp: Date.now(),
-                                            username: dispName,
-                                            dp: u.dp
-                                        });
-                                        showCentralPopup("Sent", "Contact request sent!", 'success');
-                                        renderChats();
+                                        directAddContactViaQR(id, u, dispName);
                                     }
                                 });
                             } else {
@@ -11743,21 +11860,7 @@
                                                 return;
                                             }
                                             if(u) {
-                                                setContactCache(id, u);
-                                                gun.get(`${NS}_inbox_${id}`).get(currentUser.shortId).put({
-                                                    status: 'pending',
-                                                    timestamp: Date.now(),
-                                                    username: currentUser.username,
-                                                    dp: currentUser.dp
-                                                });
-                                                gun.get(`${NS}_inbox_${currentUser.shortId}`).get(id).put({
-                                                    status: 'sent_pending',
-                                                    timestamp: Date.now(),
-                                                    username: dispName,
-                                                    dp: u.dp
-                                                });
-                                                showCentralPopup("Sent", "Contact request sent!", 'success');
-                                                renderChats();
+                                                directAddContactViaQR(id, u, dispName);
                                             }
                                         });
                                     } else {
@@ -12011,6 +12114,43 @@
             openRequestsView();
             if(Object.keys(pendingRequests).length === 0) closeRequestsView();
         }
+
+        // Instant Mutual QR Add — skips pending request queue completely!
+        function directAddContactViaQR(sid, uObj, dispName) {
+            if (!currentUser || !sid || sid === currentUser.shortId) return;
+            if (uObj) setContactCache(sid, uObj);
+            if (!Array.isArray(currentUser.contacts)) currentUser.contacts = [];
+            if (Array.isArray(currentUser.deleted)) {
+                currentUser.deleted = currentUser.deleted.filter(id => id !== sid);
+            }
+            if (!currentUser.contacts.includes(sid)) {
+                currentUser.contacts.push(sid);
+            }
+            saveLocal();
+            gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                contacts: JSON.stringify(currentUser.contacts),
+                deleted: JSON.stringify(currentUser.deleted || [])
+            });
+            // Mark accepted locally and send auto_add to peer so BOTH users connect instantly
+            gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({
+                status: 'accepted',
+                timestamp: Date.now(),
+                username: dispName || (uObj && uObj.username) || sid,
+                dp: (uObj && uObj.dp) || defaultDP
+            });
+            gun.get(`${NS}_inbox_${sid}`).get(currentUser.shortId).put({
+                status: 'auto_add',
+                timestamp: Date.now(),
+                username: currentUser.username,
+                dp: currentUser.dp
+            });
+            try { setupGlobalMessageListenerForContact(sid); } catch (_) {}
+            renderContacts();
+            renderChats();
+            if (typeof showToast === 'function') showToast('Added via QR', `${dispName || 'Contact'} added directly!`, (uObj && uObj.dp) || '', sid, { type: 'success' });
+            openChat(sid, dispName || (uObj && uObj.username) || sid);
+        }
+        window.directAddContactViaQR = directAddContactViaQR;
 
         function rejectRequest(sid) {
             gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({status: 'rejected'});
@@ -12455,7 +12595,8 @@
                 const isMe = msg.senderId === currentUser.shortId;
                 if (!isMe && currentUser.blocked && currentUser.blocked.includes(msg.senderId)) return false;
 
-                if (!isMe && !msg.readTs && currentChatId !== 'community' && !isGroupChatId(currentChatId) && document.visibilityState === 'visible' && !msg.id.startsWith('opt_')) {
+                const _ghostRead = (() => { try { return localStorage.getItem('komo_ghost_read_v1') === '1'; } catch (_) { return false; } })();
+                if (!isMe && !_ghostRead && !msg.readTs && currentChatId !== 'community' && !isGroupChatId(currentChatId) && document.visibilityState === 'visible' && !msg.id.startsWith('opt_')) {
                     gun.get(nodeName).get(msg.id).put({ readTs: Date.now() });
                 }
                 if (activeSearchQ) {
@@ -12505,9 +12646,12 @@
 
                 const _rawPlain = msg.deletedForAll ? '' : String(msg.text || '').trim();
                 const _isEmojiOnly = !_rawPlain.includes('<') && _rawPlain.length > 0 && _rawPlain.length <= 28 && isEmojiOnlyMessage(_rawPlain);
+                const _renderedBody = typeof formatRichMessageHtml === 'function'
+                    ? formatRichMessageHtml(msg.text, isMe, msg.id)
+                    : formatAppleEmojisHtml(msg.text);
                 const bodyHtml = msg.deletedForAll
                     ? `<div class="flex items-center gap-1.5 italic opacity-75 text-[13.5px]"><iconify-icon icon="lucide:ban" class="text-sm shrink-0"></iconify-icon> This message was deleted</div>`
-                    : `${replyHtml}<div class="${_isEmojiOnly ? 'apple-emoji-jumbo-row' : ''}">${formatAppleEmojisHtml(msg.text)}</div>`;
+                    : `${replyHtml}<div class="${_isEmojiOnly ? 'apple-emoji-jumbo-row' : ''}">${_renderedBody}</div>`;
 
                 const reactMap = msg.reactions || {};
                 const reactEntries = Object.values(reactMap).filter(Boolean);
@@ -12578,7 +12722,151 @@
             } else {
                 box.scrollTop = prevScrollTop;
             }
+            if (typeof hydratePendingLinkPreviews === 'function') hydratePendingLinkPreviews();
         }
+
+        // ===== Theme-Matched Smart Link Previews & Auto-Detected Code Cards (100% XSS-Safe) =====
+        const _komoLinkPreviewCache = new Map();
+        const _komoCodeCopyStore = new Map();
+
+        function _detectCodeLanguage(text) {
+            const raw = String(text || '').trim();
+            const fence = raw.match(/^```([a-zA-Z0-9_+-]*)\s*\n([\s\S]*?)```$/);
+            if (fence) {
+                return { lang: (fence[1] || 'code').toUpperCase().slice(0, 10), code: fence[2].trimEnd() };
+            }
+            const lines = raw.split('\n');
+            if (/<!DOCTYPE\s+html|<\/?(html|head|body|div|span|section|script|style|button|form|input|header|footer|main|svg|canvas|table)\b[^>]*>/i.test(raw)) {
+                return { lang: 'HTML', code: raw };
+            }
+            if (lines.length >= 2 && /\{[\s\S]*:[\s\S]*;/.test(raw) && !/function\s|const\s|let\s/.test(raw)) {
+                return { lang: 'CSS', code: raw };
+            }
+            if (lines.length >= 2 && /^\s*[\[{][\s\S]*[\]}]\s*$/.test(raw)) {
+                try { JSON.parse(raw); return { lang: 'JSON', code: raw }; } catch (_) {}
+            }
+            if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE\s+TABLE)\b[\s\S]+(FROM|INTO|SET|VALUES|TABLE)\b/i.test(raw)) {
+                return { lang: 'SQL', code: raw };
+            }
+            if (lines.length >= 2 && (/\b(def\s+\w+\s*\(|import\s+\w+|from\s+\w+\s+import\b|elif\b|print\s*\()/.test(raw))) {
+                return { lang: 'PYTHON', code: raw };
+            }
+            if (lines.length >= 2 && (/\b(function\s+\w+|const\s+\w+\s*=|let\s+\w+\s*=|=>\s*\{|document\.getElement|console\.log|async\s+function)/.test(raw))) {
+                return { lang: 'JS', code: raw };
+            }
+            return null;
+        }
+
+        function _highlightEscapedCode(code, lang) {
+            let safe = escapeHtml(code);
+            if (lang === 'HTML') {
+                safe = safe
+                    .replace(/(&lt;\/?[a-zA-Z0-9-]+(?:\s[^&]*?)?\/?&gt;)/g, '<span class="komo-tok-tag">$1</span>')
+                    .replace(/(&quot;[^&]*?&quot;)/g, '<span class="komo-tok-str">$1</span>');
+            } else {
+                safe = safe
+                    .replace(/(\/\/[^\n]*|#[^\n]*)/g, '<span class="komo-tok-cmt">$1</span>')
+                    .replace(/(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;|`[^`]*?`)/g, '<span class="komo-tok-str">$1</span>')
+                    .replace(/\b(const|let|var|function|return|async|await|if|else|elif|for|while|def|class|import|from|export|try|catch|new|SELECT|FROM|WHERE|INSERT|UPDATE|DELETE|true|false|null)\b/g, '<span class="komo-tok-kw">$1</span>')
+                    .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="komo-tok-num">$1</span>');
+            }
+            return safe;
+        }
+
+        function copyKomoCodeCard(btn, key) {
+            const text = _komoCodeCopyStore.get(key) || '';
+            if (!text) return;
+            const done = () => {
+                if (btn) { const old = btn.textContent; btn.textContent = 'Copied!'; setTimeout(() => { btn.textContent = old; }, 1400); }
+                if (typeof komoHaptic === 'function') komoHaptic('soft');
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(done);
+            } else done();
+        }
+        window.copyKomoCodeCard = copyKomoCodeCard;
+
+        function formatRichMessageHtml(rawText, isMe, msgId) {
+            const txt = String(rawText || '');
+            // Preserve pre-rendered rich HTML messages (media, voice, stickers, docs)
+            if (/<(img|audio|video|div\s+class="(?:custom-voice-msg|komo-doc-card|flex\s+items-center))/i.test(txt)) {
+                return formatAppleEmojisHtml(txt);
+            }
+            // Also detect raw HTML code pasted as plain text (without escaping breakage)
+            const detected = _detectCodeLanguage(txt);
+            if (detected) {
+                const key = 'code_' + String(msgId || Math.random()).replace(/[^a-zA-Z0-9_-]/g, '');
+                if (_komoCodeCopyStore.size > 300) _komoCodeCopyStore.delete(_komoCodeCopyStore.keys().next().value);
+                _komoCodeCopyStore.set(key, detected.code);
+                const hl = _highlightEscapedCode(detected.code, detected.lang);
+                return `<div class="komo-code-card" onclick="event.stopPropagation()">
+                    <div class="komo-code-head">
+                        <span class="komo-code-lang">${escapeHtml(detected.lang)}</span>
+                        <button type="button" class="komo-code-copy" onclick="event.stopPropagation(); copyKomoCodeCard(this, '${key}')">Copy</button>
+                    </div>
+                    <pre class="komo-code-pre"><code>${hl}</code></pre>
+                </div>`;
+            }
+
+            // Smart URL detection + theme-matched Link Preview Card
+            const urlMatch = txt.match(/https?:\/\/[^\s<>"']{4,400}/i);
+            let outHtml = formatAppleEmojisHtml(txt);
+            if (urlMatch) {
+                const url = urlMatch[0].replace(/[.,;!?)]+$/, '');
+                let domain = 'link';
+                try { domain = new URL(url).hostname.replace(/^www\./, ''); } catch (_) {}
+                const safeUrl = escapeHtml(url);
+                const cached = _komoLinkPreviewCache.get(url);
+                const title = cached ? cached.title : domain;
+                const desc = cached ? cached.description : 'Tap to open link';
+                const imgHtml = cached && cached.image ? `<img src="${escapeHtml(cached.image)}" alt="" class="komo-link-card-img" loading="lazy">` : '';
+                const fav = cached && cached.favicon ? cached.favicon : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+                outHtml += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="komo-link-card" data-preview-url="${safeUrl}">
+                    ${imgHtml}
+                    <div class="komo-link-card-body">
+                        <div class="komo-link-domain"><img src="${escapeHtml(fav)}" alt="" class="w-3.5 h-3.5 rounded-sm shrink-0"><span>${escapeHtml(domain)}</span></div>
+                        <div class="komo-link-title">${escapeHtml(title)}</div>
+                        ${desc ? `<div class="komo-link-desc">${escapeHtml(desc)}</div>` : ''}
+                    </div>
+                </a>`;
+            }
+            return outHtml;
+        }
+        window.formatRichMessageHtml = formatRichMessageHtml;
+
+        function hydratePendingLinkPreviews() {
+            const cards = document.querySelectorAll('.komo-link-card[data-preview-url]');
+            cards.forEach(card => {
+                const url = card.getAttribute('data-preview-url');
+                if (!url || _komoLinkPreviewCache.has(url) || card.dataset.lpLoading === '1') return;
+                card.dataset.lpLoading = '1';
+                fetch('/api/link-preview?url=' + encodeURIComponent(url))
+                    .then(r => r.ok ? r.json() : null)
+                    .then(data => {
+                        if (!data || !data.ok) return;
+                        _komoLinkPreviewCache.set(url, data);
+                        document.querySelectorAll('.komo-link-card[data-preview-url]').forEach(el => {
+                            if (el.getAttribute('data-preview-url') !== url) return;
+                            const body = el.querySelector('.komo-link-card-body');
+                            const oldImg = el.querySelector('.komo-link-card-img');
+                            if (data.image && !oldImg) {
+                                const img = document.createElement('img');
+                                img.src = data.image;
+                                img.alt = '';
+                                img.loading = 'lazy';
+                                img.className = 'komo-link-card-img';
+                                el.insertBefore(img, body);
+                            }
+                            const t = el.querySelector('.komo-link-title');
+                            const d = el.querySelector('.komo-link-desc');
+                            if (t && data.title) t.textContent = data.title;
+                            if (d && data.description) d.textContent = data.description;
+                        });
+                    })
+                    .catch(() => {});
+            });
+        }
+        window.hydratePendingLinkPreviews = hydratePendingLinkPreviews;
 
         function broadcastTyping() {
             if(!currentChatId || currentChatId === 'community') return;
@@ -14855,13 +15143,13 @@
             return { quality, fps };
         }
         function getVideoTargetDims(quality) {
-            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 2800000 };
-            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 1800000 };
-            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 900000 };
-            // 'auto': crisp 720p/540p with relay-safe bitrate — zero rainbow pixelation or stalls!
+            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 3000000 };
+            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 2200000 };
+            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 950000 };
+            // 'auto': razor-sharp 720p on strong Wi-Fi with adaptive ramp-down to 220kbps on weak networks
             return window.__KOMO_LOW_END__
-                ? { width: 640, height: 480, maxBitrate: 900000 }
-                : { width: 1280, height: 720, maxBitrate: 1600000 };
+                ? { width: 640, height: 480, maxBitrate: 1000000 }
+                : { width: 1280, height: 720, maxBitrate: 2100000 };
         }
         function setVideoQualityPref(q) {
             if (!['auto', '1080p', '720p', '480p'].includes(q)) return;
@@ -16818,6 +17106,7 @@
                 if (callKeepaliveGain) { callKeepaliveGain.disconnect(); callKeepaliveGain = null; }
                 if (callKeepaliveCtx) { callKeepaliveCtx.close().catch(() => {}); callKeepaliveCtx = null; }
             } catch (e) {}
+            if (typeof stopVoiceCallPip === 'function') stopVoiceCallPip();
             try {
                 if ('mediaSession' in navigator) {
                     navigator.mediaSession.playbackState = 'none';
@@ -16934,124 +17223,147 @@
             return `<div class="komo-cd-dp-stack ${sizeClass}">${items}${more}</div>`;
         }
 
-        function applyMiniBarSavedPosition() {
-            const pip = document.getElementById('voice-mini-pip');
-            if (!pip) return;
+        // ===== Real OS-Level Voice Call Picture-in-Picture (Canvas -> Video -> Browser PiP) =====
+        let _voicePipRaf = null;
+        let _voicePipStream = null;
+        let _voicePipImg = null;
+        let _voicePipImgSrc = '';
+
+        function _renderVoicePipCanvasFrame() {
+            const canvas = document.getElementById('voice-pip-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            const W = canvas.width, H = canvas.height;
+            const accent = getComputedStyle(document.documentElement).getPropertyValue('--komo-accent-bright').trim() || '#4ade80';
+            const g = ctx.createLinearGradient(0, 0, W, H);
+            g.addColorStop(0, '#0c1c14');
+            g.addColorStop(1, '#040706');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+
+            // Soft live glow
+            const rg = ctx.createRadialGradient(W * 0.5, H * 0.42, 8, W * 0.5, H * 0.42, 120);
+            rg.addColorStop(0, 'rgba(34,197,94,0.28)');
+            rg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = rg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Avatar circle
+            const dp = activeCallDp || '';
+            if (dp && dp !== _voicePipImgSrc && !dp.includes('svg+xml')) {
+                _voicePipImgSrc = dp;
+                const im = new Image();
+                im.crossOrigin = 'anonymous';
+                im.onload = () => { _voicePipImg = im; };
+                im.onerror = () => { _voicePipImg = null; };
+                im.src = dp;
+            }
+            const cx = W / 2, cy = 78, r = 40;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            if (_voicePipImg) {
+                ctx.drawImage(_voicePipImg, cx - r, cy - r, r * 2, r * 2);
+            } else {
+                ctx.fillStyle = '#15803d';
+                ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 34px system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(((activeCallPeerName || 'K').charAt(0) || 'K').toUpperCase(), cx, cy + 2);
+            }
+            ctx.restore();
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Name & Live timer
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 20px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText((activeCallPeerName || 'Voice Call').slice(0, 22), cx, 146);
+
+            ctx.fillStyle = accent;
+            ctx.font = '600 15px system-ui, sans-serif';
+            ctx.fillText(isMuted ? `Muted · ${activeCallStatusText || '0:00'}` : (activeCallStatusText || 'Live Call'), cx, 170);
+
+            // Animated voice waveform bars
+            const t = Date.now() * 0.006;
+            const barCount = 9;
+            for (let i = 0; i < barCount; i++) {
+                const amp = isMuted ? 4 : (6 + Math.abs(Math.sin(t + i * 0.7)) * 14);
+                const bx = cx - ((barCount - 1) * 10) / 2 + i * 10;
+                ctx.fillStyle = isMuted ? 'rgba(248,113,113,0.75)' : accent;
+                ctx.beginPath();
+                ctx.roundRect(bx - 2, 194 - amp / 2, 4, amp, 2);
+                ctx.fill();
+            }
+        }
+
+        async function startVoiceCallPip() {
+            const canvas = document.getElementById('voice-pip-canvas');
+            const vid = document.getElementById('voice-pip-video');
+            if (!canvas || !vid || !activeCallId) return false;
             try {
-                const raw = localStorage.getItem(VOICE_PIP_POS_KEY);
-                if (!raw) return;
-                const pos = JSON.parse(raw);
-                if (!pos || typeof pos.top !== 'number') return;
-                const h = pip.offsetHeight || 44;
-                const w = pip.offsetWidth || 200;
-                const nt = Math.max(54, Math.min(window.innerHeight - h - 16, pos.top));
-                pip.style.top = nt + 'px';
-                pip.style.bottom = 'auto';
-                if (pos.side === 'left') {
-                    pip.style.left = '12px';
-                    pip.style.right = 'auto';
-                } else {
-                    pip.style.left = Math.max(12, window.innerWidth - w - 12) + 'px';
-                    pip.style.right = 'auto';
+                _renderVoicePipCanvasFrame();
+                if (!_voicePipStream && typeof canvas.captureStream === 'function') {
+                    _voicePipStream = canvas.captureStream(12);
+                    vid.srcObject = _voicePipStream;
+                }
+                await vid.play().catch(() => {});
+                if (!_voicePipRaf) {
+                    const tick = () => {
+                        if (!activeCallId) { stopVoiceCallPip(); return; }
+                        _renderVoicePipCanvasFrame();
+                        _voicePipRaf = setTimeout(tick, 110);
+                    };
+                    tick();
+                }
+                if (typeof vid.requestPictureInPicture === 'function' && document.pictureInPictureElement !== vid) {
+                    await vid.requestPictureInPicture();
+                    return true;
                 }
             } catch (_) {}
+            return false;
         }
+        window.startVoiceCallPip = startVoiceCallPip;
 
-        function initMiniCallBarDrag() {
-            if (_voiceMiniPipDragInit) return;
-            const pip = document.getElementById('voice-mini-pip');
-            if (!pip) return;
-            _voiceMiniPipDragInit = true;
-            let drag = false, moved = false, sx = 0, sy = 0, sl = 0, st = 0;
-            pip.addEventListener('pointerdown', (e) => {
-                if (e.target && e.target.closest && e.target.closest('button')) return;
-                drag = true; moved = false;
-                pip.classList.remove('is-snapping');
-                const r = pip.getBoundingClientRect();
-                sx = e.clientX; sy = e.clientY; sl = r.left; st = r.top;
-                try { pip.setPointerCapture(e.pointerId); } catch (_) {}
-            });
-            pip.addEventListener('pointermove', (e) => {
-                if (!drag) return;
-                if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true;
-                const r = pip.getBoundingClientRect();
-                const nl = Math.max(8, Math.min(window.innerWidth - r.width - 8, sl + (e.clientX - sx)));
-                const nt = Math.max(54, Math.min(window.innerHeight - r.height - 14, st + (e.clientY - sy)));
-                pip.style.left = nl + 'px';
-                pip.style.top = nt + 'px';
-                pip.style.right = 'auto';
-                pip.style.bottom = 'auto';
-            });
-            const endDrag = (e) => {
-                if (!drag) return;
-                drag = false;
-                try { pip.releasePointerCapture(e.pointerId); } catch (_) {}
-                if (!moved) {
-                    if (e.type === 'pointerup') expandCallUI();
-                    return;
+        async function stopVoiceCallPip() {
+            if (_voicePipRaf) { clearTimeout(_voicePipRaf); _voicePipRaf = null; }
+            try {
+                const vid = document.getElementById('voice-pip-video');
+                if (document.pictureInPictureElement && document.pictureInPictureElement === vid) {
+                    await document.exitPictureInPicture().catch(() => {});
                 }
-                const r = pip.getBoundingClientRect();
-                const snapLeft = (r.left + r.width / 2) < (window.innerWidth / 2);
-                const targetLeft = snapLeft ? 12 : Math.max(12, window.innerWidth - r.width - 12);
-                const targetTop = Math.max(54, Math.min(window.innerHeight - r.height - 16, r.top));
-                pip.classList.add('is-snapping');
-                pip.style.left = targetLeft + 'px';
-                pip.style.top = targetTop + 'px';
-                pip.style.right = 'auto';
-                pip.style.bottom = 'auto';
-                try {
-                    localStorage.setItem(VOICE_PIP_POS_KEY, JSON.stringify({
-                        side: snapLeft ? 'left' : 'right',
-                        top: Math.round(targetTop)
-                    }));
-                } catch (_) {}
-            };
-            pip.addEventListener('pointerup', endDrag);
-            pip.addEventListener('pointercancel', endDrag);
+            } catch (_) {}
+            try {
+                if (_voicePipStream) { _voicePipStream.getTracks().forEach(t => t.stop()); _voicePipStream = null; }
+            } catch (_) {}
         }
+        window.stopVoiceCallPip = stopVoiceCallPip;
 
-        function syncVoiceMiniPip() {
-            const pip = document.getElementById('voice-mini-pip');
-            if (!pip) return;
-            const hasVideo = typeof _vidActiveCallId !== 'undefined' && Boolean(_vidActiveCallId);
-            const hasMeet = typeof meetJoined !== 'undefined' && Boolean(meetJoined);
-            const show = !hasVideo && !hasMeet && Boolean(isCallMinimized && (activeCallId || currentIncomingCall));
-            const wasHidden = pip.classList.contains('hidden');
-            pip.classList.toggle('hidden', !show);
-            if (!show) {
-                pip.classList.remove('komo-pop-in');
+        async function toggleVoiceCallPip() {
+            const vid = document.getElementById('voice-pip-video');
+            if (document.pictureInPictureElement && document.pictureInPictureElement === vid) {
+                await stopVoiceCallPip();
                 return;
             }
-            initMiniCallBarDrag();
-            if (wasHidden) {
-                applyMiniBarSavedPosition();
-                pip.classList.remove('komo-pop-in');
-                void pip.offsetWidth;
-                pip.classList.add('komo-pop-in');
+            const ok = await startVoiceCallPip();
+            if (!ok && typeof showToast === 'function') {
+                showToast('Voice PiP Ready', 'Browser blocks auto-PiP here — call stays alive in background!');
             }
-            const nameEl = document.getElementById('voice-mini-name');
-            const timerEl = document.getElementById('voice-mini-timer');
-            const avWrap = document.getElementById('voice-mini-avatar-wrap');
-            const muteBtn = document.getElementById('voice-mini-mute-btn');
-            const muteIcon = document.getElementById('voice-mini-mute-icon');
-            if (nameEl) nameEl.innerText = activeCallPeerName || 'Call';
-            if (timerEl) timerEl.innerText = activeCallStatusText || '0:00';
-            if (avWrap) {
-                const groupList = (activeCallMeta && Array.isArray(activeCallMeta.participants) && activeCallMeta.participants.length > 1)
-                    ? activeCallMeta.participants
-                    : [{ name: activeCallPeerName || 'K', dp: activeCallDp || '' }];
-                avWrap.innerHTML = groupList.length > 1
-                    ? renderCdAvatarStackHtml(groupList, 'is-sm', 3)
-                    : `<span class="w-[26px] h-[26px] rounded-full overflow-hidden border border-emerald-300/60 bg-emerald-700 flex items-center justify-center text-[11px] font-extrabold text-white shrink-0">${(activeCallDp && (typeof defaultDP === 'undefined' || activeCallDp !== defaultDP) && !String(activeCallDp).includes('svg+xml')) ? `<img src="${escapeHtml(activeCallDp)}" alt="" class="w-full h-full object-cover">` : escapeHtml(((activeCallPeerName || 'K').charAt(0) || 'K').toUpperCase())}</span>`;
-            }
-            if (muteIcon) muteIcon.setAttribute('icon', isMuted ? 'lucide:mic-off' : 'lucide:mic');
-            if (muteBtn) muteBtn.className = isMuted ? 'vmp-btn bg-red-500 text-white' : 'vmp-btn bg-white/15 text-white';
         }
+        window.toggleVoiceCallPip = toggleVoiceCallPip;
 
-        function syncMiniCallBar() {
-            syncDynamicIslandCall();
-            syncVoiceMiniPip();
-        }
+        function applyMiniBarSavedPosition() {}
+        function initMiniCallBarDrag() {}
+        function syncMiniCallBar() { syncDynamicIslandCall(); }
 
         function minimizeCallUI(fromPop = false) {
             if (!activeCallId && !currentIncomingCall) return;
@@ -17068,7 +17380,6 @@
                 }, 300);
             }
             syncDynamicIslandCall();
-            syncVoiceMiniPip();
             resumeCallAudioIfNeeded();
         }
 
@@ -17076,12 +17387,10 @@
             if (!activeCallId && !currentIncomingCall) {
                 isCallMinimized = false;
                 syncDynamicIslandCall();
-                syncVoiceMiniPip();
                 return;
             }
             isCallMinimized = false;
             syncDynamicIslandCall();
-            syncVoiceMiniPip();
             const ui = document.getElementById('call-ui');
             if (ui) {
                 ui.classList.remove('hidden');
@@ -17123,13 +17432,9 @@
                     const tStr = `${m}:${s.toString().padStart(2, '0')}`;
                     if (subMain) subMain.innerText = tStr;
                     activeCallStatusText = tStr;
-                    if (isCallMinimized) {
-                        const vTimer = document.getElementById('voice-mini-timer');
-                        if (vTimer) vTimer.innerText = tStr;
-                        if (!_diActiveToast) {
-                            const diSub = document.getElementById('di-call-sub');
-                            if (diSub) diSub.innerText = tStr;
-                        }
+                    if (isCallMinimized && !_diActiveToast) {
+                        const diSub = document.getElementById('di-call-sub');
+                        if (diSub) diSub.innerText = tStr;
                     }
                 }, 1000);
             }
@@ -17742,7 +18047,6 @@
             updateVoiceFocusButtonsUI();
             if (!_vidActiveCallId && !meetJoined) komoSetCallActiveState(false);
             syncDynamicIslandCall();
-            syncVoiceMiniPip();
             popNavLayer('call-screen', false);
             stopRingtonePlayback();
             stopCallQualityMonitor();
@@ -17899,6 +18203,10 @@
             document.getElementById('btn-msg-copy').classList.toggle('hidden', isDeleted || isRichHtml || !previewText);
             document.getElementById('btn-msg-edit').classList.toggle('hidden', !isMe || isDeleted || isRichHtml);
             document.getElementById('btn-msg-del-all').classList.toggle('hidden', !isMe || isDeleted);
+            const starLbl = document.getElementById('lbl-msg-star');
+            const starBtn = document.getElementById('btn-msg-star');
+            if (starBtn) starBtn.classList.toggle('hidden', isDeleted);
+            if (starLbl && typeof isMsgStarred === 'function') starLbl.innerText = isMsgStarred(mid) ? 'Remove Star' : 'Star Message';
 
             const modal = document.getElementById('msg-action-modal');
             const card = document.getElementById('msg-action-card');
@@ -24659,6 +24967,129 @@
         window.copyKomoVibeStatus = copyKomoVibeStatus;
         window.syncKomoComfortControls = syncKomoComfortControls;
         try { syncKomoComfortControls(); } catch (_) {}
+
+        // ===== Extra Pro Customization Controls + Starred Vault =====
+        function setKomoBubbleShape(shape) {
+            const safe = ['pill', 'classic', 'sharp', 'minimal'].includes(shape) ? shape : 'pill';
+            document.documentElement.setAttribute('data-komo-bubble', safe);
+            try { localStorage.setItem('komo_bubble_shape_v1', safe); } catch (_) {}
+            document.querySelectorAll('#bubble-shape-seg [data-bubble]').forEach(b => b.classList.toggle('active', b.getAttribute('data-bubble') === safe));
+            const lbl = document.getElementById('setting-bubble-label');
+            if (lbl) lbl.innerText = safe === 'pill' ? 'Soft' : safe === 'minimal' ? 'Flat' : safe.charAt(0).toUpperCase() + safe.slice(1);
+        }
+        function setKomoBlurDepth(val) {
+            const safe = ['crisp', 'glass', 'ultra'].includes(val) ? val : 'glass';
+            document.documentElement.setAttribute('data-komo-blur', safe);
+            try { localStorage.setItem('komo_blur_depth_v1', safe); } catch (_) {}
+            document.querySelectorAll('#blur-depth-seg [data-blur]').forEach(b => b.classList.toggle('active', b.getAttribute('data-blur') === safe));
+        }
+        function setKomoDensity(val) {
+            const safe = ['compact', 'cozy', 'roomy'].includes(val) ? val : 'cozy';
+            document.documentElement.setAttribute('data-komo-density', safe);
+            try { localStorage.setItem('komo_density_v1', safe); } catch (_) {}
+            document.querySelectorAll('#density-seg [data-density]').forEach(b => b.classList.toggle('active', b.getAttribute('data-density') === safe));
+        }
+        function setKomoMotion(val) {
+            const safe = ['buttery', 'snappy', 'calm'].includes(val) ? val : 'buttery';
+            document.documentElement.setAttribute('data-komo-motion', safe);
+            try { localStorage.setItem('komo_motion_v1', safe); } catch (_) {}
+            document.querySelectorAll('#motion-seg [data-motion]').forEach(b => b.classList.toggle('active', b.getAttribute('data-motion') === safe));
+        }
+        function setKomoGhostRead(enabled) {
+            try { localStorage.setItem('komo_ghost_read_v1', enabled ? '1' : '0'); } catch (_) {}
+            if (typeof showToast === 'function') showToast(enabled ? 'Whisper Mode On' : 'Whisper Mode Off', enabled ? 'Messages you read stay unseen.' : 'Read receipts restored.');
+        }
+        function initKomoExtraCustomization() {
+            try {
+                setKomoBubbleShape(localStorage.getItem('komo_bubble_shape_v1') || 'pill');
+                setKomoBlurDepth(localStorage.getItem('komo_blur_depth_v1') || 'glass');
+                setKomoDensity(localStorage.getItem('komo_density_v1') || 'cozy');
+                setKomoMotion(localStorage.getItem('komo_motion_v1') || 'buttery');
+                const g = document.getElementById('setting-ghost-read');
+                if (g) g.checked = localStorage.getItem('komo_ghost_read_v1') === '1';
+            } catch (_) {}
+        }
+        try { initKomoExtraCustomization(); } catch (_) {}
+        window.setKomoBubbleShape = setKomoBubbleShape;
+        window.setKomoBlurDepth = setKomoBlurDepth;
+        window.setKomoDensity = setKomoDensity;
+        window.setKomoMotion = setKomoMotion;
+        window.setKomoGhostRead = setKomoGhostRead;
+
+        const KOMO_STARRED_KEY = 'komo_starred_msgs_v1';
+        function _getStarredMsgs() {
+            try { const r = JSON.parse(localStorage.getItem(KOMO_STARRED_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch (_) { return []; }
+        }
+        function _saveStarredMsgs(list) {
+            try { localStorage.setItem(KOMO_STARRED_KEY, JSON.stringify(list.slice(0, 120))); } catch (_) {}
+        }
+        function isMsgStarred(id) {
+            return _getStarredMsgs().some(x => x.id === id);
+        }
+        function toggleStarSelectedMsg() {
+            const msg = typeof chatMsgs !== 'undefined' ? chatMsgs.find(m => m.id === selectedMsgId) : null;
+            if (!msg) return;
+            const list = _getStarredMsgs();
+            const idx = list.findIndex(x => x.id === msg.id);
+            if (idx >= 0) {
+                list.splice(idx, 1);
+                _saveStarredMsgs(list);
+                if (typeof showToast === 'function') showToast('Removed', 'Removed from Starred Vault.');
+            } else {
+                list.unshift({
+                    id: msg.id,
+                    text: stripHtmlToText(msg.text || '').slice(0, 500),
+                    senderName: (typeof customNames !== 'undefined' && customNames[msg.senderId]) || msg.senderName || 'Message',
+                    ts: msg.ts || Date.now()
+                });
+                _saveStarredMsgs(list);
+                if (typeof showToast === 'function') showToast('Starred!', 'Saved in your Starred Vault.', 'success');
+            }
+            if (typeof closeMsgMenu === 'function') closeMsgMenu();
+        }
+        function openStarredMsgsModal() {
+            const modal = document.getElementById('modal-starred-msgs');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            renderStarredMsgsList();
+        }
+        function closeStarredMsgsModal() {
+            const modal = document.getElementById('modal-starred-msgs');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function renderStarredMsgsList() {
+            const el = document.getElementById('starred-msgs-list');
+            if (!el) return;
+            const list = _getStarredMsgs();
+            if (!list.length) {
+                el.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">No starred messages yet. Long-press any message and tap Star!</p>';
+                return;
+            }
+            el.innerHTML = list.map(item => `
+                <div class="rounded-2xl p-3 bg-slate-100/80 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/10 space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-amber-600 dark:text-amber-300 truncate">${escapeHtml(item.senderName)}</span>
+                        <span class="text-[10px] text-slate-400 shrink-0">${new Date(item.ts).toLocaleDateString()}</span>
+                    </div>
+                    <p class="text-xs text-slate-800 dark:text-slate-100 break-words">${escapeHtml(item.text)}</p>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" onclick="removeStarredMsg('${escapeHtml(item.id)}')" class="text-[10.5px] font-bold text-red-500">Remove</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        function removeStarredMsg(id) {
+            _saveStarredMsgs(_getStarredMsgs().filter(x => x.id !== id));
+            renderStarredMsgsList();
+        }
+        window.isMsgStarred = isMsgStarred;
+        window.toggleStarSelectedMsg = toggleStarSelectedMsg;
+        window.openStarredMsgsModal = openStarredMsgsModal;
+        window.closeStarredMsgsModal = closeStarredMsgsModal;
+        window.removeStarredMsg = removeStarredMsg;
         function setDarkMode(enable) {
             document.documentElement.classList.toggle('dark', !!enable);
             try { localStorage.setItem('komo_theme', enable ? 'dark' : 'light'); } catch (e) {}

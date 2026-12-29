@@ -4076,6 +4076,133 @@ async function startServer() {
     return res.json({ ok: true });
   });
 
+  // SSRF-safe cached Link Preview metadata fetcher for theme-matched chat cards
+  const _linkPreviewCache = new Map<string, { ts: number; data: any }>();
+  const _isPrivateHost = (host: string): boolean => {
+    const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+    if (h === "::1" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80")) return true;
+    const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (m) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+    }
+    return false;
+  };
+  const _decodeHtmlEntities = (s: string): string =>
+    s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/gi, "'").trim();
+  const _extractMeta = (html: string, names: string[]): string => {
+    for (const name of names) {
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${esc}["'][^>]+content=["']([^"']{1,500})["']`, "i");
+      const re2 = new RegExp(`<meta[^>]+content=["']([^"']{1,500})["'][^>]+(?:property|name)=["']${esc}["']`, "i");
+      const m = html.match(re1) || html.match(re2);
+      if (m && m[1]) return _decodeHtmlEntities(m[1]);
+    }
+    return "";
+  };
+
+  app.get("/api/link-preview", async (req, res) => {
+    const rawUrl = String(req.query.url || "").trim().slice(0, 600);
+    if (!rawUrl) return res.status(400).json({ ok: false, error: "url required" });
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return res.status(400).json({ ok: false, error: "Invalid URL" });
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return res.status(400).json({ ok: false, error: "Unsupported protocol" });
+    }
+    if (_isPrivateHost(parsed.hostname)) {
+      return res.status(403).json({ ok: false, error: "Blocked host" });
+    }
+    const cacheKey = parsed.toString();
+    const cached = _linkPreviewCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 15 * 60 * 1000) {
+      return res.json(cached.data);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    try {
+      const upstream = await fetch(cacheKey, {
+        signal: ctrl.signal,
+        redirect: "follow",
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; KomoPreview/1.0)" },
+      });
+      clearTimeout(timer);
+      const finalUrl = new URL(upstream.url || cacheKey);
+      if (_isPrivateHost(finalUrl.hostname)) {
+        return res.status(403).json({ ok: false, error: "Blocked redirect" });
+      }
+      const ctype = (upstream.headers.get("content-type") || "").toLowerCase();
+      if (!ctype.includes("text/html") && !ctype.includes("application/xhtml")) {
+        const data = {
+          ok: true,
+          url: finalUrl.toString(),
+          domain: finalUrl.hostname.replace(/^www\./, ""),
+          title: finalUrl.hostname.replace(/^www\./, ""),
+          description: ctype ? ctype.split(";")[0] : "",
+          image: "",
+          favicon: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(finalUrl.hostname)}&sz=64`,
+        };
+        if (_linkPreviewCache.size > 200) _linkPreviewCache.delete(_linkPreviewCache.keys().next().value!);
+        _linkPreviewCache.set(cacheKey, { ts: Date.now(), data });
+        return res.json(data);
+      }
+      const reader = upstream.body?.getReader();
+      let html = "";
+      if (reader) {
+        const decoder = new TextDecoder("utf-8", { fatal: false });
+        let bytes = 0;
+        while (bytes < 160 * 1024) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          bytes += value.byteLength;
+          html += decoder.decode(value, { stream: true });
+          if (/<\/head>/i.test(html)) break;
+        }
+        try { await reader.cancel(); } catch {}
+      } else {
+        html = (await upstream.text()).slice(0, 160 * 1024);
+      }
+      const titleTagMatch = html.match(/<title[^>]*>([^<]{1,200})<\/title>/i);
+      const title = _extractMeta(html, ["og:title", "twitter:title"]) || (titleTagMatch ? _decodeHtmlEntities(titleTagMatch[1]) : "") || finalUrl.hostname.replace(/^www\./, "");
+      const description = _extractMeta(html, ["og:description", "twitter:description", "description"]).slice(0, 220);
+      let image = _extractMeta(html, ["og:image", "twitter:image"]);
+      if (image) {
+        try { image = new URL(image, finalUrl).toString(); } catch { image = ""; }
+        if (!/^https?:/i.test(image)) image = "";
+      }
+      const data = {
+        ok: true,
+        url: finalUrl.toString(),
+        domain: finalUrl.hostname.replace(/^www\./, ""),
+        title: title.slice(0, 140),
+        description,
+        image,
+        favicon: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(finalUrl.hostname)}&sz=64`,
+      };
+      if (_linkPreviewCache.size > 200) _linkPreviewCache.delete(_linkPreviewCache.keys().next().value!);
+      _linkPreviewCache.set(cacheKey, { ts: Date.now(), data });
+      return res.json(data);
+    } catch {
+      clearTimeout(timer);
+      return res.json({
+        ok: true,
+        url: parsed.toString(),
+        domain: parsed.hostname.replace(/^www\./, ""),
+        title: parsed.hostname.replace(/^www\./, ""),
+        description: "",
+        image: "",
+        favicon: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`,
+      });
+    }
+  });
+
   app.get("/api/users/nearby", (req, res) => {
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
