@@ -4108,6 +4108,84 @@
     <style id="komo-dynamic-theme-css"></style>
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
+      (function () {
+        var STORAGE_KEY = "komo_os_call_notifs_v1";
+        function loadMap() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+          } catch (_) {
+            return {};
+          }
+        }
+        function saveMap(map) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+          } catch (_) {}
+        }
+        window._osCallNotifIds = loadMap();
+        window._osClosedCallIds = window._osClosedCallIds || new Set();
+        window._trackOneSignalCallNotification = function (callId, notifId) {
+          if (!callId || !notifId) return;
+          var key = String(callId).trim();
+          var id = String(notifId).trim();
+          if (!key || !id) return;
+          var map = window._osCallNotifIds || {};
+          var list = Array.isArray(map[key]) ? map[key] : [];
+          if (list.indexOf(id) === -1) list.push(id);
+          map[key] = list.slice(-5);
+          window._osCallNotifIds = map;
+          saveMap(map);
+        };
+        window._dismissOneSignalCallNotification = function (callId, explicitNotifId) {
+          try {
+            if (navigator.vibrate) navigator.vibrate(0);
+          } catch (_) {}
+          var key = callId ? String(callId).trim() : "";
+          if (key && window._osClosedCallIds) window._osClosedCallIds.add(key);
+          var ids = [];
+          if (explicitNotifId) ids.push(String(explicitNotifId).trim());
+          var map = window._osCallNotifIds || loadMap();
+          if (key && Array.isArray(map[key])) {
+            ids = ids.concat(map[key]);
+            delete map[key];
+            window._osCallNotifIds = map;
+            saveMap(map);
+          }
+          var unique = Array.from(new Set(ids.filter(Boolean)));
+          if (unique.length && window.OneSignalDeferred && Array.isArray(window.OneSignalDeferred)) {
+            window.OneSignalDeferred.push(function (OneSignal) {
+              unique.forEach(function (id) {
+                try {
+                  if (OneSignal && OneSignal.Notifications && typeof OneSignal.Notifications.removeNotification === "function") {
+                    OneSignal.Notifications.removeNotification(id);
+                  }
+                } catch (_) {}
+              });
+            });
+          }
+          try {
+            if (key && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                regs.forEach(function (reg) {
+                  if (reg && reg.getNotifications) {
+                    reg.getNotifications().then(function (notifs) {
+                      notifs.forEach(function (n) {
+                        var nd = (n && n.data) || {};
+                        var nt = (n && n.tag) || "";
+                        if (nd.call_id === key || nd.callId === key || nt === "komo-call-" + key) {
+                          try { n.close(); } catch (_) {}
+                        }
+                      });
+                    }).catch(function () {});
+                  }
+                });
+              }).catch(function () {});
+            }
+          } catch (_) {}
+        };
+      })();
+
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       OneSignalDeferred.push(async function(OneSignal) {
         try {
@@ -4128,6 +4206,43 @@
             },
             serviceWorkerPath: "OneSignalSDKWorker.js",
           });
+          if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === "function") {
+            OneSignal.Notifications.addEventListener("foregroundWillDisplay", function (event) {
+              try {
+                var n = event && event.notification;
+                var d = (n && n.additionalData) || {};
+                var cid = String(d.call_id || d.callId || "").trim();
+                var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
+                var isCallNotif = d.kind === "call" || d.kind === "video_call" || d.kind === "group_call";
+                if (isCallNotif && cid) {
+                  if (window._osClosedCallIds && window._osClosedCallIds.has(cid)) {
+                    if (typeof event.preventDefault === "function") event.preventDefault();
+                    window._dismissOneSignalCallNotification(cid, nid);
+                    return;
+                  }
+                  if (nid) window._trackOneSignalCallNotification(cid, nid);
+                }
+              } catch (_) {}
+            });
+            OneSignal.Notifications.addEventListener("click", function (event) {
+              try {
+                var n = event && event.notification;
+                var d = (n && n.additionalData) || {};
+                var cid = String(d.call_id || d.callId || "").trim();
+                var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
+                if (cid && (d.kind === "call" || d.kind === "video_call" || d.kind === "group_call")) {
+                  if (typeof stopRingtonePlayback === "function") stopRingtonePlayback();
+                  window._dismissOneSignalCallNotification(cid, nid);
+                }
+              } catch (_) {}
+            });
+          }
+          try {
+            var openCallParam = new URLSearchParams(window.location.search).get("openCall");
+            if (openCallParam && openCallParam !== "active") {
+              window._dismissOneSignalCallNotification(openCallParam);
+            }
+          } catch (_) {}
         } catch (err) {
           console.warn("[OneSignal] Init skipped:", (err && err.message) || err);
         }
@@ -14815,6 +14930,7 @@
         // Stops playing active ringing sound loops instantly & click-free
         function stopRingtonePlayback() {
             callToneActiveMode = null;
+            try { if (navigator.vibrate) navigator.vibrate(0); } catch (_) {}
             if (callRingerTimeout) {
                 clearInterval(callRingerTimeout);
                 callRingerTimeout = null;
@@ -16204,6 +16320,7 @@
                             if (!pkt || !pkt.callId) return;
                             seenCallIds.add(pkt.callId);
                             sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: pkt.callId });
+                            if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(pkt.callId);
                             if (currentIncomingCall && currentIncomingCall.callId === pkt.callId && !activeCallId) {
                                 stopRingtonePlayback();
                                 currentIncomingCall = null;
@@ -16243,6 +16360,7 @@
             currentIncomingCall = null;
             stopRingtonePlayback();
             sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: inc.callId });
+            if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(inc.callId);
 
             // Verify caller hasn't already hung up before opening mic / WebRTC!
             const liveCheck = await verifyCallIsStillLive(inc.callId, 450);
@@ -16330,6 +16448,7 @@
             currentIncomingCall = null;
             stopRingtonePlayback();
             sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: inc.callId });
+            if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(inc.callId);
             emitRtcSignal(inc.callId, { type: 'declined' });
             gun.get(`${NS}_call_signals_${inc.callId}`).get('state').put({ status: 'declined', ts: Date.now() });
             gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(inc.callId).put({ status: 'declined' });
@@ -16599,6 +16718,7 @@
 
             if (callIdToClose) {
                 sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: callIdToClose });
+                if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(callIdToClose);
                 if (!fromRemote) {
                     emitRtcSignal(callIdToClose, { type: 'ended' });
                     gun.get(`${NS}_call_signals_${callIdToClose}`).get('state').put({
@@ -20672,6 +20792,7 @@
             const inc = _vidIncomingData;
             _vidIncomingData = null;
             sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: inc.callId });
+            if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(inc.callId);
             if (_vidIncomingCancelSub) { _vidIncomingCancelSub.off(); _vidIncomingCancelSub = null; }
             stopRingtonePlayback();
 
@@ -20764,6 +20885,7 @@
             if (_vidIncomingCancelSub) { _vidIncomingCancelSub.off(); _vidIncomingCancelSub = null; }
             if (_vidIncomingData) {
                 sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: _vidIncomingData.callId });
+                if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(_vidIncomingData.callId);
                 emitRtcSignal(_vidIncomingData.callId, { type: 'declined' });
                 gun.get(`${NS}_call_signals_${_vidIncomingData.callId}`).get('state').put({ status: 'declined', ts: Date.now() });
                 _vidIncomingData = null;
@@ -20928,6 +21050,8 @@
             if (_vidIceSub) { _vidIceSub.off(); _vidIceSub = null; }
             if (_vidIncomingCancelSub) { _vidIncomingCancelSub.off(); _vidIncomingCancelSub = null; }
             if (_vidActiveCallId) {
+                sendSwMessage({ type: 'CLOSE_CALL_NOTIFICATION', callId: _vidActiveCallId });
+                if (typeof window._dismissOneSignalCallNotification === 'function') window._dismissOneSignalCallNotification(_vidActiveCallId);
                 if (!fromRemote) {
                     emitRtcSignal(_vidActiveCallId, { type: 'ended' });
                     gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').put({ status: 'ended', ts: Date.now() });

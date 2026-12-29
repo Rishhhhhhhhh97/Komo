@@ -411,6 +411,126 @@ async function sendWebPushToUser(
 
 const ONESIGNAL_VOICE_CALL_CHANNEL_ID = "d2e2c264-4e4c-4084-8fca-e19b5969de52";
 const ONESIGNAL_VIDEO_CALL_CHANNEL_ID = "78ab956f-a390-4f5c-a917-d89754a3048c";
+const oneSignalCallNotifications = new Map<string, Array<{ id: string; userId: string; ts: number }>>();
+const cancelledOneSignalCallIds = new Map<string, number>();
+const sentMissedCallNotifIds = new Map<string, number>();
+const ONESIGNAL_CALL_TTL_MS = 10 * 60 * 1000;
+
+function getOneSignalConfig() {
+  const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || "").trim();
+  const appId = String(process.env.ONESIGNAL_APP_ID || "699c1640-1fe5-4912-b74f-5f7117bb3cf9").trim();
+  const authHeader = apiKey ? (apiKey.startsWith("os_v2_") ? `Key ${apiKey}` : `Basic ${apiKey}`) : "";
+  return { apiKey, appId, authHeader, configured: Boolean(apiKey && appId) };
+}
+
+function pruneOneSignalCallTracking() {
+  const now = Date.now();
+  for (const [k, list] of oneSignalCallNotifications.entries()) {
+    const fresh = list.filter((e) => now - e.ts < ONESIGNAL_CALL_TTL_MS);
+    if (fresh.length) oneSignalCallNotifications.set(k, fresh);
+    else oneSignalCallNotifications.delete(k);
+  }
+  for (const [k, ts] of cancelledOneSignalCallIds.entries()) {
+    if (now - ts > ONESIGNAL_CALL_TTL_MS) cancelledOneSignalCallIds.delete(k);
+  }
+  for (const [k, ts] of sentMissedCallNotifIds.entries()) {
+    if (now - ts > ONESIGNAL_CALL_TTL_MS) sentMissedCallNotifIds.delete(k);
+  }
+}
+
+async function deleteOneSignalNotificationById(notificationId: string): Promise<boolean> {
+  const cfg = getOneSignalConfig();
+  const cleanId = String(notificationId || "").trim();
+  if (!cfg.configured || !cleanId) return false;
+  try {
+    const r = await fetch(
+      `https://api.onesignal.com/notifications/${encodeURIComponent(cleanId)}?app_id=${encodeURIComponent(cfg.appId)}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: cfg.authHeader },
+      }
+    );
+    if (!r.ok && r.status !== 404) {
+      const errText = await r.text().catch(() => "");
+      console.warn("[OneSignal] Cancel rejected:", r.status, errText.slice(0, 160));
+    }
+    return r.ok;
+  } catch (err) {
+    console.warn("[OneSignal] Cancel network error:", err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
+async function cancelOneSignalCallNotifications(callId?: string): Promise<number> {
+  const callKey = String(callId || "").trim();
+  if (!callKey) return 0;
+  pruneOneSignalCallTracking();
+  cancelledOneSignalCallIds.set(callKey, Date.now());
+  const tracked = oneSignalCallNotifications.get(callKey) || [];
+  oneSignalCallNotifications.delete(callKey);
+  if (tracked.length === 0) return 0;
+  const results = await Promise.all(tracked.map((e) => deleteOneSignalNotificationById(e.id)));
+  return results.filter(Boolean).length;
+}
+
+async function sendMissedCallOneSignalNotification(
+  userId: string,
+  info: { callId: string; fromId?: string; fromName?: string; isVideo?: boolean }
+): Promise<void> {
+  const uid = String(userId || "").trim();
+  const callId = String(info.callId || "").trim();
+  if (!uid || !callId) return;
+  pruneOneSignalCallTracking();
+  if (sentMissedCallNotifIds.has(callId)) return;
+  sentMissedCallNotifIds.set(callId, Date.now());
+
+  // 1. Always cancel the active ringing call notification FIRST so ringing stops immediately.
+  await cancelOneSignalCallNotifications(callId);
+
+  // 2. Send a separate standard Missed Call notification WITHOUT either call channel ID or priority 10.
+  const cfg = getOneSignalConfig();
+  if (!cfg.configured) return;
+  const isVideo = Boolean(info.isVideo);
+  const callerLabel = String(info.fromName || "Someone").trim().slice(0, 60) || "Someone";
+  const missedPayload: Record<string, any> = {
+    app_id: cfg.appId,
+    target_channel: "push",
+    include_aliases: { external_id: [uid] },
+    collapse_id: `missed_${callId}`,
+    headings: { en: isVideo ? "Missed Video Call" : "Missed Voice Call" },
+    contents: {
+      en: isVideo ? `Missed video call from ${callerLabel}` : `Missed voice call from ${callerLabel}`,
+    },
+    url: info.fromId
+      ? `/?openChat=${encodeURIComponent(info.fromId)}&senderName=${encodeURIComponent(callerLabel)}`
+      : "/",
+    data: {
+      kind: "missed_call",
+      call_id: callId,
+      callId,
+      fromId: String(info.fromId || ""),
+      fromName: callerLabel,
+      isVideo,
+    },
+  };
+
+  try {
+    const r = await fetch("https://api.onesignal.com/notifications", {
+      method: "POST",
+      headers: {
+        Authorization: cfg.authHeader,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(missedPayload),
+    });
+    if (!r.ok) {
+      const errText = await r.text().catch(() => "");
+      console.warn("[OneSignal] Missed call send rejected:", r.status, errText.slice(0, 180));
+    }
+  } catch (err) {
+    console.warn("[OneSignal] Missed call send error:", err instanceof Error ? err.message : String(err));
+  }
+}
 
 async function sendOneSignalToUser(
   userId: string,
@@ -426,18 +546,26 @@ async function sendOneSignalToUser(
     isVideo?: boolean;
     clickUrl: string;
   }
-): Promise<{ sent: number; configured: boolean }> {
-  const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || "").trim();
-  const appId = String(process.env.ONESIGNAL_APP_ID || "699c1640-1fe5-4912-b74f-5f7117bb3cf9").trim();
-  if (!apiKey || !appId || payload.kind === "call_cancelled") {
-    return { sent: 0, configured: Boolean(apiKey && appId) };
+): Promise<{ sent: number; configured: boolean; notificationId?: string }> {
+  const cfg = getOneSignalConfig();
+  const callKey = String(payload.callId || payload.roomId || "").trim();
+  if (payload.kind === "call_cancelled") {
+    if (callKey) await cancelOneSignalCallNotifications(callKey);
+    return { sent: 0, configured: cfg.configured };
+  }
+  if (!cfg.configured) {
+    return { sent: 0, configured: false };
   }
 
   const isCall = payload.kind === "call" || payload.kind === "video_call" || payload.kind === "group_call";
   const isVideo = payload.kind === "video_call" || Boolean(payload.isVideo);
 
+  if (isCall && callKey && cancelledOneSignalCallIds.has(callKey)) {
+    return { sent: 0, configured: true };
+  }
+
   const oneSignalPayload: Record<string, any> = {
-    app_id: appId,
+    app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: [userId] },
     headings: { en: String(payload.title || "Kōmō").slice(0, 100) },
@@ -445,6 +573,7 @@ async function sendOneSignalToUser(
     url: payload.clickUrl,
     data: {
       kind: payload.kind,
+      call_id: callKey,
       callId: String(payload.callId || ""),
       roomId: String(payload.roomId || ""),
       groupId: String(payload.groupId || ""),
@@ -459,19 +588,34 @@ async function sendOneSignalToUser(
       ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID
       : ONESIGNAL_VOICE_CALL_CHANNEL_ID;
     oneSignalPayload.priority = 10;
+    if (callKey) oneSignalPayload.collapse_id = callKey;
   }
 
   try {
-    const authHeader = apiKey.startsWith("os_v2_") ? `Key ${apiKey}` : `Basic ${apiKey}`;
     const r = await fetch("https://api.onesignal.com/notifications", {
       method: "POST",
       headers: {
-        Authorization: authHeader,
+        Authorization: cfg.authHeader,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(oneSignalPayload),
     });
-    if (r.ok) return { sent: 1, configured: true };
+    if (r.ok) {
+      const resJson = (await r.json().catch(() => null)) as { id?: string } | null;
+      const notificationId = resJson?.id ? String(resJson.id).trim() : "";
+      if (isCall && callKey && notificationId) {
+        if (cancelledOneSignalCallIds.has(callKey)) {
+          // Call was already answered/declined/cancelled while POST was in flight — delete immediately.
+          void deleteOneSignalNotificationById(notificationId);
+          return { sent: 0, configured: true };
+        }
+        pruneOneSignalCallTracking();
+        const existing = oneSignalCallNotifications.get(callKey) || [];
+        existing.push({ id: notificationId, userId, ts: Date.now() });
+        oneSignalCallNotifications.set(callKey, existing);
+      }
+      return { sent: 1, configured: true, notificationId: notificationId || undefined };
+    }
     const errText = await r.text().catch(() => "");
     console.warn("[OneSignal] Send rejected:", r.status, errText.slice(0, 180));
     return { sent: 0, configured: true };
@@ -1732,7 +1876,10 @@ async function startServer() {
   }
   const userIdToSockets = new Map<string, Set<string>>();
   const activeCallUsers = new Map<string, { callId: string; mode: "audio" | "video" | "conference"; socketId: string; ts: number }>();
-  const ringingCalls = new Map<string, { toId: string; fromId: string; callerSocketId: string; ts: number }>();
+  const ringingCalls = new Map<
+    string,
+    { toId: string; fromId: string; fromName: string; isVideo: boolean; callerSocketId: string; ts: number }
+  >();
   const endedCallIds = new Map<string, number>();
   const CALL_ENDED_TTL_MS = 10 * 60 * 1000;
   function pruneEndedCalls() {
@@ -1906,7 +2053,14 @@ async function startServer() {
         if (typeof ack === "function") ack({ ok: false, delivered: 0, cancelled: true });
         return;
       }
-      ringingCalls.set(callId, { toId, fromId: callerId, callerSocketId: socket.id, ts: Date.now() });
+      ringingCalls.set(callId, {
+        toId,
+        fromId: callerId,
+        fromName: callerName,
+        isVideo: isVideoCall,
+        callerSocketId: socket.id,
+        ts: Date.now(),
+      });
 
       const delivered = emitToUser(toId, "call:incoming", {
         callId,
@@ -1957,6 +2111,10 @@ async function startServer() {
           socketId: socket.id,
           ts: Date.now(),
         });
+        if (cid && cid !== "active") {
+          ringingCalls.delete(cid);
+          void cancelOneSignalCallNotifications(cid);
+        }
       } else {
         const cur = activeCallUsers.get(uid);
         if (!cur || cur.socketId === socket.id || !cid || cur.callId === cid) {
@@ -1965,6 +2123,7 @@ async function startServer() {
         if (cid && cid !== "active") {
           ringingCalls.delete(cid);
           endedCallIds.set(cid, Date.now());
+          void cancelOneSignalCallNotifications(cid);
         }
       }
     });
@@ -1973,6 +2132,9 @@ async function startServer() {
       const toId = String(payload?.toId || "").trim().slice(0, 64);
       const callId = String(payload?.callId || "").trim().slice(0, 128);
       if (!toId || !callId) return;
+      ringingCalls.delete(callId);
+      endedCallIds.set(callId, Date.now());
+      void cancelOneSignalCallNotifications(callId);
       const mode: "audio" | "video" | "conference" =
         payload?.mode === "video" ? "video" : payload?.mode === "conference" ? "conference" : "audio";
       emitToUser(toId, "call:busy", { callId, toId: socketToUserId.get(socket.id) || "", mode, ts: Date.now() });
@@ -1981,16 +2143,29 @@ async function startServer() {
     socket.on("call:cancel", (payload: { toId?: string; callId?: string }) => {
       const toId = String(payload?.toId || "").trim().slice(0, 64);
       const callId = String(payload?.callId || "").trim().slice(0, 128);
+      const wasRinging = callId ? ringingCalls.get(callId) : undefined;
       if (callId) {
         ringingCalls.delete(callId);
         endedCallIds.set(callId, Date.now());
       }
       if (toId && callId) {
         emitToUser(toId, "call:cancelled", { callId });
+        if (wasRinging) {
+          void sendMissedCallOneSignalNotification(toId, {
+            callId,
+            fromId: wasRinging.fromId,
+            fromName: wasRinging.fromName,
+            isVideo: wasRinging.isVideo,
+          }).catch(() => {});
+        } else {
+          void cancelOneSignalCallNotifications(callId);
+        }
         void sendFcmV1ToUser(toId, {
           kind: "call_cancelled",
-          title: "Missed Call",
-          body: "Call ended",
+          title: wasRinging ? (wasRinging.isVideo ? "Missed Video Call" : "Missed Voice Call") : "Call Ended",
+          body: wasRinging
+            ? `${wasRinging.isVideo ? "Missed video call" : "Missed voice call"} from ${wasRinging.fromName || "Someone"}`
+            : "Call ended",
           callId,
         }).catch(() => {});
       }
@@ -2099,9 +2274,16 @@ async function startServer() {
       const callId = String(payload?.callId || "").trim().slice(0, 128);
       if (!callId || !payload?.signal) return;
       const sig = payload.signal;
-      if (sig.type === "ended" || sig.type === "declined") {
+      if (sig.type === "answer") {
+        ringingCalls.delete(callId);
+        void cancelOneSignalCallNotifications(callId);
+      } else if (sig.type === "ended" || sig.type === "declined") {
+        ringingCalls.delete(callId);
+        endedCallIds.set(callId, Date.now());
         rtcSignalBuffer.delete(callId);
-      } else if (sig.type === "ice" || sig.type === "offer" || sig.type === "answer") {
+        void cancelOneSignalCallNotifications(callId);
+      }
+      if (sig.type === "ice" || sig.type === "offer" || sig.type === "answer") {
         pruneRtcSignalBuffer();
         let buf = rtcSignalBuffer.get(callId);
         if (!buf) {
@@ -2386,10 +2568,16 @@ async function startServer() {
               ringingCalls.delete(cid);
               endedCallIds.set(cid, Date.now());
               emitToUser(cur.toId, "call:cancelled", { callId: cid });
+              void sendMissedCallOneSignalNotification(cur.toId, {
+                callId: cid,
+                fromId: cur.fromId,
+                fromName: cur.fromName,
+                isVideo: cur.isVideo,
+              }).catch(() => {});
               void sendFcmV1ToUser(cur.toId, {
                 kind: "call_cancelled",
-                title: "Missed Call",
-                body: "Call ended",
+                title: cur.isVideo ? "Missed Video Call" : "Missed Voice Call",
+                body: `${cur.isVideo ? "Missed video call" : "Missed voice call"} from ${cur.fromName || "Someone"}`,
                 callId: cid,
               }).catch(() => {});
             }
