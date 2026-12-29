@@ -3413,6 +3413,37 @@ async function startServer() {
     return res.json({ ok: true, linked: false });
   });
 
+  // ===== Global App Feature Flags (Admin Console Controlled — Drops defaults OFF) =====
+  const readAppFlags = () => {
+    const raw = store.get("komo_app_flags|global");
+    const doc = raw ? unwrapDoc(raw) : null;
+    return {
+      dropsEnabled: Boolean(doc && doc.dropsEnabled === true),
+      updatedAt: Number(doc?.updatedAt || 0),
+      updatedBy: String(doc?.updatedBy || ""),
+    };
+  };
+
+  app.get("/api/app-flags", (_req, res) => {
+    return res.json({ ok: true, ...readAppFlags() });
+  });
+
+  app.post("/api/admin/app-flags", (req, res) => {
+    try {
+      const current = readAppFlags();
+      const next = {
+        dropsEnabled: typeof req.body?.dropsEnabled === "boolean" ? req.body.dropsEnabled : current.dropsEnabled,
+        updatedAt: Date.now(),
+        updatedBy: String(req.body?.updatedBy || "admin").trim().slice(0, 64),
+      };
+      applyPut(io, ["komo_app_flags", "global"], next);
+      io.emit("app:flags", next);
+      return res.json({ ok: true, ...next });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Could not update app flags" });
+    }
+  });
+
   // ===== Shareable Call Link Room REST API =====
   app.post("/api/meet/create", (req, res) => {
     try {
