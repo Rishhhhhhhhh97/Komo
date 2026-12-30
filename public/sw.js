@@ -1,5 +1,21 @@
-// Kōmō Service Worker — instant Apple Emoji pack caching + WhatsApp-style stacked notifications & call alerts
+// Kōmō Service Worker — Instant App-Shell + Aggressive Local Caching (Cache-First / SWR)
+// + FCM-compatible stacked notifications & high-priority call alerts.
+const SHELL_CACHE = 'komo-shell-v3';
+const STATIC_CACHE = 'komo-static-v3';
+const MEDIA_CACHE = 'komo-media-v3';
 const EMOJI_CACHE = 'komo-apple-emojis-v1';
+const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE, EMOJI_CACHE]);
+
+const PRECACHE_URLS = [
+  '/',
+  '/manifest.json',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/apple-touch-icon.png',
+  '/sounds/slipping.mp3',
+  '/sounds/strict.mp3',
+];
+
 const _msgStacks = new Map();
 const MAX_STACK_LINES = 6;
 
@@ -12,7 +28,6 @@ async function showStackedMessageNotification(opts) {
 
   let entry = _msgStacks.get(tag);
   if (!entry) {
-    // Recover existing stacked lines if the Service Worker woke up fresh from sleep
     try {
       const existing = await self.registration.getNotifications({ tag });
       if (existing && existing.length > 0) {
@@ -55,44 +70,154 @@ async function showStackedMessageNotification(opts) {
       senderName,
       totalCount: entry.count,
       messages: entry.messages,
-      url: opts.url || (contactId && contactId !== 'chat' ? `/?openChat=${encodeURIComponent(contactId)}&senderName=${encodeURIComponent(senderName)}` : '/'),
+      url:
+        opts.url ||
+        (contactId && contactId !== 'chat'
+          ? `/?openChat=${encodeURIComponent(contactId)}&senderName=${encodeURIComponent(senderName)}`
+          : '/'),
     },
     actions: [{ action: 'open', title: 'Reply' }],
   });
 }
 
+async function cacheFirst(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(req);
+  if (cached) return cached;
+  try {
+    const res = await fetch(req);
+    if (res && (res.ok || res.type === 'opaque')) {
+      try { await cache.put(req, res.clone()); } catch (_) {}
+    }
+    return res;
+  } catch (err) {
+    return cached || Response.error();
+  }
+}
+
+async function staleWhileRevalidate(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(req);
+  const networkPromise = fetch(req)
+    .then((res) => {
+      if (res && (res.ok || res.type === 'opaque')) {
+        try { cache.put(req, res.clone()); } catch (_) {}
+      }
+      return res;
+    })
+    .catch(() => cached || Response.error());
+  return cached || networkPromise;
+}
+
 self.addEventListener('install', (event) => {
-  // Safe background install — do not violently interrupt in-progress calls.
-  // The app will prompt the user when ready, or auto-activate on fresh launch.
+  event.waitUntil(
+    caches.open(SHELL_CACHE).then((cache) =>
+      Promise.allSettled(
+        PRECACHE_URLS.map((u) =>
+          cache.add(new Request(u, { cache: 'reload' })).catch(() => {})
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('komo-apple-emojis-') && k !== EMOJI_CACHE).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('komo-') && !ACTIVE_CACHES.has(k))
+            .map((k) => caches.delete(k))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
-// Cache-first for exact iPhone (Apple) emoji pack PNGs so they render in 0ms on low-end devices & offline
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+
+  let parsed;
+  try {
+    parsed = new URL(req.url);
+  } catch (_) {
+    return;
+  }
+
   const url = req.url || '';
-  if (url.includes('emoji-datasource-apple') && url.endsWith('.png')) {
+  const path = parsed.pathname || '';
+  const sameOrigin = parsed.origin === self.location.origin;
+
+  // Never intercept Socket.IO, uploads, streaming downloads, or mutating/realtime APIs
+  if (
+    sameOrigin &&
+    (path.startsWith('/socket.io/') ||
+      path.startsWith('/api/files/') ||
+      path.startsWith('/api/music/download') ||
+      path.startsWith('/api/push/') ||
+      path.startsWith('/api/rtc-config') ||
+      path.startsWith('/api/admin/'))
+  ) {
+    return;
+  }
+
+  // 1. Apple emoji pack PNGs: Cache-First (0ms offline render)
+  if (url.includes('emoji-datasource-apple') && path.endsWith('.png')) {
+    event.respondWith(cacheFirst(req, EMOJI_CACHE));
+    return;
+  }
+
+  // 2. Audio ringtones/alerts, fonts, icons, and hashed Vite bundles: Cache-First
+  if (
+    (sameOrigin && (path.startsWith('/sounds/') || path.startsWith('/assets/') || /\.(?:woff2?|ttf|otf|eot|mp3|ogg|wav|ico)$/i.test(path))) ||
+    parsed.hostname.includes('fonts.gstatic.com') ||
+    parsed.hostname.includes('cdn.fontshare.com')
+  ) {
+    event.respondWith(cacheFirst(req, STATIC_CACHE));
+    return;
+  }
+
+  // 3. Album art proxy & static images: Cache-First for instant scrolling
+  if (
+    (sameOrigin && (path.startsWith('/api/music/artwork') || /\.(?:png|jpg|jpeg|webp|svg|avif)$/i.test(path)))
+  ) {
+    event.respondWith(cacheFirst(req, MEDIA_CACHE));
+    return;
+  }
+
+  // 4. App Shell navigations (instant <200ms open from disk, refresh silently in background)
+  if (req.mode === 'navigate' || (sameOrigin && (path === '/' || path === '/index.html'))) {
     event.respondWith(
-      caches.open(EMOJI_CACHE).then((cache) =>
-        cache.match(req).then((cached) => {
-          if (cached) return cached;
-          return fetch(req).then((res) => {
+      caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match('/');
+        const net = fetch(req)
+          .then((res) => {
             if (res && res.ok) {
-              try { cache.put(req, res.clone()); } catch (_) {}
+              try { cache.put('/', res.clone()); } catch (_) {}
             }
             return res;
-          }).catch(() => cached || Response.error());
-        })
-      )
+          })
+          .catch(() => cached || Response.error());
+        return cached || net;
+      })
     );
+    return;
+  }
+
+  // 5. User DPs, manifest, Google Fonts CSS, music search/lyrics metadata: Stale-While-Revalidate
+  if (
+    (sameOrigin &&
+      (path.startsWith('/api/dp/') ||
+        path === '/manifest.json' ||
+        path.startsWith('/api/music/search') ||
+        path.startsWith('/api/music/lyrics'))) ||
+    parsed.hostname.includes('fonts.googleapis.com') ||
+    parsed.hostname.includes('api.fontshare.com')
+  ) {
+    event.respondWith(staleWhileRevalidate(req, MEDIA_CACHE));
   }
 });
 
@@ -120,12 +245,12 @@ self.addEventListener('message', (event) => {
         isVideo,
         callId: data.callId || '',
         fromId: data.fromId || '',
-        url: `/?openCall=${encodeURIComponent(data.callId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
+        url: `/?openCall=${encodeURIComponent(data.callId || 'active')}&isVideo=${isVideo ? '1' : '0'}`,
       },
       actions: [
         { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
-        { action: 'decline', title: 'Decline' }
-      ]
+        { action: 'decline', title: 'Decline' },
+      ],
     };
     const fallbackOpts = {
       body: options.body,
@@ -144,7 +269,8 @@ self.addEventListener('message', (event) => {
     );
   } else if (data.type === 'CLOSE_CALL_NOTIFICATION') {
     event.waitUntil(
-      self.registration.getNotifications({ tag: 'komo-call-' + (data.callId || 'active') })
+      self.registration
+        .getNotifications({ tag: 'komo-call-' + (data.callId || 'active') })
         .then((list) => list.forEach((n) => n.close()))
     );
   } else if (data.type === 'SHOW_ONGOING_CALL_NOTIFICATION') {
@@ -163,17 +289,18 @@ self.addEventListener('message', (event) => {
           kind: 'ongoing_call',
           isVideo,
           callId: data.callId || '',
-          fromId: data.fromId || ''
+          fromId: data.fromId || '',
         },
         actions: [
           { action: 'return', title: 'Open Call' },
-          { action: 'hangup', title: 'End Call' }
-        ]
+          { action: 'hangup', title: 'End Call' },
+        ],
       })
     );
   } else if (data.type === 'CLOSE_ONGOING_CALL_NOTIFICATION') {
     event.waitUntil(
-      self.registration.getNotifications({ tag: 'komo-ongoing-call' })
+      self.registration
+        .getNotifications({ tag: 'komo-ongoing-call' })
         .then((list) => list.forEach((n) => n.close()))
     );
   } else if (data.type === 'SHOW_MSG_NOTIFICATION') {
@@ -213,7 +340,9 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const target = clients.find((c) => c.url && c.url.startsWith(self.location.origin) && 'focus' in c) || clients.find((c) => 'focus' in c);
+      const target =
+        clients.find((c) => c.url && c.url.startsWith(self.location.origin) && 'focus' in c) ||
+        clients.find((c) => 'focus' in c);
       if (target) {
         return target.focus().then(() => {
           target.postMessage({
@@ -226,7 +355,7 @@ self.addEventListener('notificationclick', (event) => {
             roomId: nData.roomId || '',
             groupId: nData.groupId || '',
             contactId: nData.contactId || nData.fromId || '',
-            senderName: nData.senderName || nData.fromName || ''
+            senderName: nData.senderName || nData.fromName || '',
           });
         });
       }
@@ -244,7 +373,6 @@ self.addEventListener('push', (event) => {
   }
   const kind = String(payload.kind || 'message').toLowerCase();
 
-  // Dismiss ringing notification automatically if caller hung up
   if ((kind === 'call_cancelled' || kind === 'call_ended') && payload.callId) {
     event.waitUntil(
       self.registration
@@ -294,12 +422,14 @@ self.addEventListener('push', (event) => {
       isGroupCall,
       contactId: payload.fromId || payload.contactId || '',
       senderName: payload.fromName || payload.title || '',
-      url: payload.url || `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}`
+      url:
+        payload.url ||
+        `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || 'active')}&isVideo=${isVideo ? '1' : '0'}`,
     },
     actions: [
       { action: 'accept', title: isVideo ? 'Answer Video' : 'Answer' },
-      { action: 'decline', title: 'Decline' }
-    ]
+      { action: 'decline', title: 'Decline' },
+    ],
   };
   event.waitUntil(
     self.registration.showNotification(title, pushCallOpts).catch(() =>
@@ -316,12 +446,3 @@ self.addEventListener('push', (event) => {
   );
 });
 
-self.addEventListener('pushsubscriptionchange', (event) => {
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      clients.forEach((client) => {
-        client.postMessage({ type: 'KOMO_FCM_TOKEN_REFRESH_NEEDED' });
-      });
-    })
-  );
-});

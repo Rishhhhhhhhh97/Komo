@@ -814,20 +814,137 @@
             background: rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.12);
         }
         .tab-item.active .nav-icon-wrap {
-            background: linear-gradient(155deg, rgba(255, 255, 255, 0.80) 0%, rgba(209, 250, 229, 0.32) 60%, rgba(255, 255, 255, 0.62) 100%);
-            border-color: rgba(255, 255, 255, 0.92);
-            box-shadow:
-                0 0 0 0.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.30),
-                0 6px 14px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22),
-                inset 0 1px 0 rgba(255, 255, 255, 0.96);
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
             color: var(--komo-accent, #16a34a);
-            transform: translate3d(0, -1px, 0);
+            transform: translate3d(0, -1px, 0) scale(1.04);
         }
         .tab-item.active .tab-label { color: var(--komo-accent, #16a34a); font-weight: 700; }
         .tab-item:not(.active) .tab-label { color: #475569; font-weight: 600; }
         .tab-icon { font-size: 22px; }
         .tab-icon-svg { width: 22px; height: 22px; display: block; }
         .tab-label { font-size: 10.5px; letter-spacing: -0.01em; font-weight: 600; margin-top: 2px; }
+
+        /* ===== Native Kotlin-Style Sliding Pager + Liquid Sliding Bottom Nav Pill ===== */
+        #komo-nav-row {
+            position: relative;
+            touch-action: pan-x;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        #komo-nav-row > .tab-item {
+            position: relative;
+            z-index: 1;
+            flex: 1 1 0%;
+        }
+        #komo-nav-active-pill {
+            position: absolute;
+            top: 2px;
+            left: 0;
+            width: 56px;
+            height: 36px;
+            border-radius: 999px;
+            pointer-events: none;
+            z-index: 0;
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(209, 250, 229, 0.36) 60%, rgba(255, 255, 255, 0.68) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.92);
+            box-shadow:
+                0 0 0 0.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.32),
+                0 6px 16px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.24),
+                inset 0 1px 0 rgba(255, 255, 255, 0.96);
+            transform: translate3d(0, 0, 0);
+            will-change: transform, width;
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            opacity: 0;
+        }
+        html.dark #komo-nav-active-pill {
+            background: linear-gradient(155deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.24) 0%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.14) 100%);
+            border-color: rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.36);
+            box-shadow:
+                0 0 16px -4px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.34),
+                inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+        html.komo-pager-dragging #komo-nav-active-pill {
+            transition: none !important;
+        }
+        html.dark .tab-item.active .nav-icon-wrap {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        #komo-pager-viewport {
+            width: 100%;
+            overflow: hidden;
+            touch-action: pan-y;
+            -webkit-transform: translateZ(0);
+        }
+        #komo-pager-track {
+            display: flex;
+            width: 100%;
+            align-items: flex-start;
+            transform: translate3d(0%, 0, 0);
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        #komo-pager-track.pager-animating {
+            transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #komo-pager-track > .tab-content {
+            flex: 0 0 100%;
+            width: 100%;
+            min-width: 100%;
+            box-sizing: border-box;
+            contain: layout style;
+            transition: opacity 0.24s ease;
+        }
+        #komo-pager-track > .tab-content[data-pager-inactive="true"] {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+        html.komo-pager-dragging #komo-pager-track {
+            transition: none !important;
+        }
+        html.komo-pager-dragging #komo-pager-track > .tab-content {
+            opacity: 0.94;
+            transition: none !important;
+        }
+        html.komo-pager-dragging .glass-row,
+        html.komo-pager-dragging .glass-card {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        #komo-pager-track > .tab-content.pager-pane-idle {
+            visibility: hidden;
+            height: 0;
+            overflow: hidden;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            margin: 0 !important;
+        }
+        /* Native 120Hz smooth touch scroll & press responsiveness */
+        .content-area {
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: auto;
+            overscroll-behavior-x: none;
+        }
+        .tab-item {
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .tab-item:active {
+            transform: scale(0.92);
+        }
+        .nav-icon-wrap {
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #komo-pager-track.pager-animating,
+            #komo-nav-active-pill {
+                transition: none !important;
+            }
+        }
         /* Hide Drops everywhere until Admin explicitly enables it in Admin Console */
         body:not(.drops-enabled) #tab-drops,
         body:not(.drops-enabled) #komo-snap-rail-section {
@@ -2388,13 +2505,18 @@
         html.dark .tab-item:not(.active) .nav-icon-wrap {
             color: #cbd5e1 !important;
         }
-        html.dark .tab-item.active .nav-icon-wrap {
+        html.dark #komo-nav-active-pill {
             background: linear-gradient(150deg, rgba(24, 44, 31, 0.64) 0%, rgba(12, 24, 17, 0.44) 100%) !important;
             border-color: rgba(255, 255, 255, 0.22) !important;
             box-shadow:
                 0 0 0 1px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.28),
                 0 6px 16px rgba(0, 0, 0, 0.50),
                 inset 0 1px 1px rgba(255, 255, 255, 0.20) !important;
+        }
+        html.dark .tab-item.active .nav-icon-wrap {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
             color: #4ade80 !important;
         }
         html.dark .tab-item.active .tab-label { color: #4ade80 !important; }
@@ -5098,69 +5220,258 @@
             });
           } catch (_) {}
         };
-      })();
 
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          var host = window.location.hostname || "";
-          // Skip OneSignal init inside AI Studio preview iframe (*.run.app) to prevent domain-mismatch errors;
-          // runs normally on your production domain (e.g. komochat.tech).
-          if (host.endsWith(".run.app") || host === "localhost" || host === "127.0.0.1") {
-            return;
-          }
-          await OneSignal.init({
-            appId: "699c1640-1fe5-4912-b74f-5f7117bb3cf9",
-            notifyButton: {
-              enable: false,
-            },
-            autoResubscribe: false,
-            serviceWorkerParam: {
-              scope: "/push/onesignal/",
-            },
-            serviceWorkerPath: "OneSignalSDKWorker.js",
-          });
-          if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === "function") {
-            OneSignal.Notifications.addEventListener("foregroundWillDisplay", function (event) {
-              try {
-                var n = event && event.notification;
-                var d = (n && n.additionalData) || {};
-                var cid = String(d.call_id || d.callId || "").trim();
-                var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
-                var isCallNotif = d.kind === "call" || d.kind === "video_call" || d.kind === "group_call";
-                if (isCallNotif && cid) {
-                  if (window._osClosedCallIds && window._osClosedCallIds.has(cid)) {
-                    if (typeof event.preventDefault === "function") event.preventDefault();
-                    window._dismissOneSignalCallNotification(cid, nid);
-                    return;
-                  }
-                  if (nid) window._trackOneSignalCallNotification(cid, nid);
-                }
-              } catch (_) {}
-            });
-            OneSignal.Notifications.addEventListener("click", function (event) {
-              try {
-                var n = event && event.notification;
-                var d = (n && n.additionalData) || {};
-                var cid = String(d.call_id || d.callId || "").trim();
-                var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
-                if (cid && (d.kind === "call" || d.kind === "video_call" || d.kind === "group_call")) {
-                  if (typeof stopRingtonePlayback === "function") stopRingtonePlayback();
-                  window._dismissOneSignalCallNotification(cid, nid);
-                }
-              } catch (_) {}
-            });
-          }
-          try {
-            var openCallParam = new URLSearchParams(window.location.search).get("openCall");
-            if (openCallParam && openCallParam !== "active") {
-              window._dismissOneSignalCallNotification(openCallParam);
+        // Clean OneSignal-backed KomoPush adapter (zero clashing FCM/auto-VAPID subscriptions)
+        function getActiveOneSignalSub() {
+          return new Promise(function (resolve) {
+            if (!window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred) || isLocalPreviewHost()) {
+              return resolve({ subscribed: false, id: "" });
             }
-          } catch (_) {}
-        } catch (err) {
-          console.warn("[OneSignal] Init skipped:", (err && err.message) || err);
+            var settled = false;
+            var timer = setTimeout(function () {
+              if (!settled) { settled = true; resolve({ subscribed: false, id: "" }); }
+            }, 1200);
+            window.OneSignalDeferred.push(function (OneSignal) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              try {
+                var sub = OneSignal && OneSignal.User && OneSignal.User.PushSubscription;
+                resolve({
+                  subscribed: Boolean(sub && sub.optedIn),
+                  id: sub && sub.id ? String(sub.id) : ""
+                });
+              } catch (_) {
+                resolve({ subscribed: false, id: "" });
+              }
+            });
+          });
         }
-      });
+        window.KomoPush = {
+          isAndroidWebView: function () {
+            var ua = navigator.userAgent || "";
+            return /\bwv\b/i.test(ua) || (/Android/i.test(ua) && /Version\/[\d.]+/i.test(ua) && !/Chrome\/[\d.]+\s+Mobile\s+Safari/i.test(ua));
+          },
+          syncExistingTokenIfGranted: async function (userId) {
+            if (userId && typeof window._komoOneSignalLogin === "function") {
+              await window._komoOneSignalLogin(userId);
+            }
+            return null;
+          },
+          requestPermissionAndRegister: async function (userId) {
+            if (!("Notification" in window)) {
+              return { ok: false, permission: "unsupported", reason: "Notifications are not supported on this browser." };
+            }
+            var perm = Notification.permission;
+            if (perm === "default") {
+              try { perm = await Notification.requestPermission(); } catch (_) { perm = Notification.permission; }
+            }
+            if (perm !== "granted") {
+              return { ok: false, permission: perm, reason: "Allow notifications in your browser or device settings to receive OneSignal alerts." };
+            }
+            if (userId && typeof window._komoOneSignalLogin === "function") {
+              await window._komoOneSignalLogin(userId);
+            }
+            if (!isLocalPreviewHost() && window.OneSignalDeferred && Array.isArray(window.OneSignalDeferred)) {
+              window.OneSignalDeferred.push(async function (OneSignal) {
+                try {
+                  if (OneSignal && OneSignal.User && OneSignal.User.PushSubscription && typeof OneSignal.User.PushSubscription.optIn === "function") {
+                    await OneSignal.User.PushSubscription.optIn();
+                  }
+                } catch (_) {}
+              });
+            }
+            var sub = await getActiveOneSignalSub();
+            return { ok: true, permission: perm, token: sub.id || "" };
+          },
+          unregisterPushToken: async function () {
+            if (typeof window._komoOneSignalLogout === "function") window._komoOneSignalLogout();
+          },
+          sendTestNotification: async function (kind) {
+            var uid = (window.currentUser && window.currentUser.shortId) || "";
+            if (uid && !isLocalPreviewHost()) {
+              try {
+                var r = await fetch("/api/push/test", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ userId: uid, kind: kind === "call" ? "call" : "message" })
+                });
+                var j = await r.json().catch(function () { return null; });
+                if (r.ok && j && j.ok && j.sent > 0) {
+                  return { ok: true, via: "OneSignal", detail: "Test push sent via OneSignal (" + (kind === "call" ? "strict.mp3" : "slipping.mp3") + ")." };
+                }
+              } catch (_) {}
+            }
+            if (typeof window.sendSwMessage === "function" && "Notification" in window && Notification.permission === "granted") {
+              window.sendSwMessage({
+                type: kind === "call" ? "SHOW_CALL_NOTIFICATION" : "SHOW_MSG_NOTIFICATION",
+                title: kind === "call" ? "Kōmō Test Video Call" : "Kōmō Test Message",
+                body: kind === "call" ? "Tap Answer or Decline to test call actions." : "OneSignal alerts & sounds are ready!",
+                isVideo: kind === "call",
+                callId: "test-" + Date.now(),
+                contactId: uid || "test",
+                icon: "/pwa-192x192.png"
+              });
+              return { ok: true, via: "Local Preview", detail: "Shown locally (OneSignal remote push activates on komochat.tech)." };
+            }
+            return { ok: false, via: "Blocked", detail: "Tap Enable first to allow OneSignal notifications." };
+          },
+          getDiagnostics: async function () {
+            var sub = await getActiveOneSignalSub();
+            var swReg = window.komoSwReg || null;
+            return {
+              permission: "Notification" in window ? Notification.permission : "unsupported",
+              swRegistered: Boolean(swReg && (swReg.active || swReg.installing || swReg.waiting)),
+              pushReady: true,
+              webPushSubscribed: sub.subscribed,
+              webPushReady: true,
+              fcmTokenPresent: Boolean(sub.id),
+              fcmTokenMasked: sub.id ? (sub.id.slice(0, 10) + "…" + sub.id.slice(-4)) : "",
+              vapidConfigured: false,
+              httpV1Configured: false,
+              isWebView: window.KomoPush.isAndroidWebView(),
+              hasNativeBridge: Boolean(window.Android || window.AndroidInterface || window.ReactNativeWebView),
+              bridgeName: window.Android ? "Android" : window.AndroidInterface ? "AndroidInterface" : "None",
+              pollingActive: false,
+              lastError: "",
+              lastSyncedAt: Date.now()
+            };
+          },
+          getToken: function () { return ""; }
+        };
+
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function (OneSignal) {
+          try {
+            if (isLocalPreviewHost()) {
+              return;
+            }
+            await OneSignal.init({
+              appId: "699c1640-1fe5-4912-b74f-5f7117bb3cf9",
+              notifyButton: {
+                enable: false,
+              },
+              autoResubscribe: false,
+              serviceWorkerParam: {
+                scope: "/push/onesignal/",
+              },
+              serviceWorkerPath: "OneSignalSDKWorker.js",
+            });
+            if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === "function") {
+              OneSignal.Notifications.addEventListener("foregroundWillDisplay", function (event) {
+                try {
+                  var n = event && event.notification;
+                  var d = (n && n.additionalData) || {};
+                  var cid = String(d.call_id || d.callId || "").trim();
+                  var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
+                  var isCallNotif = d.kind === "call" || d.kind === "video_call" || d.kind === "group_call";
+                  if (isCallNotif && cid) {
+                    if (window._osClosedCallIds && window._osClosedCallIds.has(cid)) {
+                      if (typeof event.preventDefault === "function") event.preventDefault();
+                      window._dismissOneSignalCallNotification(cid, nid);
+                      return;
+                    }
+                    if (nid) window._trackOneSignalCallNotification(cid, nid);
+                  }
+                } catch (_) {}
+              });
+              OneSignal.Notifications.addEventListener("click", function (event) {
+                try {
+                  var n = event && event.notification;
+                  var d = (n && n.additionalData) || {};
+                  var cid = String(d.call_id || d.callId || "").trim();
+                  var nid = n && (n.notificationId || n.id) ? String(n.notificationId || n.id).trim() : "";
+                  if (cid && (d.kind === "call" || d.kind === "video_call" || d.kind === "group_call")) {
+                    if (typeof stopRingtonePlayback === "function") stopRingtonePlayback();
+                    window._dismissOneSignalCallNotification(cid, nid);
+                  }
+                } catch (_) {}
+              });
+            }
+            try {
+              var openCallParam = new URLSearchParams(window.location.search).get("openCall");
+              if (openCallParam && openCallParam !== "active") {
+                window._dismissOneSignalCallNotification(openCallParam);
+              }
+            } catch (_) {}
+          } catch (err) {
+            console.warn("[OneSignal] Init skipped:", (err && err.message) || err);
+          }
+        });
+
+
+        // Lightweight IndexedDB instant-boot cache for recent chats, contacts & music library
+        var FAST_DB_NAME = "komo_fast_cache_v1";
+        var FAST_STORE = "snapshots";
+        var _fastDbPromise = null;
+        function openFastDb() {
+          if (_fastDbPromise) return _fastDbPromise;
+          _fastDbPromise = new Promise(function (resolve) {
+            if (typeof indexedDB === "undefined") return resolve(null);
+            try {
+              var req = indexedDB.open(FAST_DB_NAME, 1);
+              req.onupgradeneeded = function () {
+                var db = req.result;
+                if (!db.objectStoreNames.contains(FAST_STORE)) {
+                  db.createObjectStore(FAST_STORE);
+                }
+              };
+              req.onsuccess = function () { resolve(req.result); };
+              req.onerror = function () { resolve(null); };
+            } catch (_) {
+              resolve(null);
+            }
+          });
+          return _fastDbPromise;
+        }
+        window.komoFastCache = {
+          get: function (key) {
+            return openFastDb().then(function (db) {
+              if (!db) return null;
+              return new Promise(function (resolve) {
+                try {
+                  var tx = db.transaction(FAST_STORE, "readonly");
+                  var r = tx.objectStore(FAST_STORE).get(String(key));
+                  r.onsuccess = function () { resolve(r.result === undefined ? null : r.result); };
+                  r.onerror = function () { resolve(null); };
+                } catch (_) {
+                  resolve(null);
+                }
+              });
+            });
+          },
+          set: function (key, value) {
+            return openFastDb().then(function (db) {
+              if (!db) return false;
+              return new Promise(function (resolve) {
+                try {
+                  var tx = db.transaction(FAST_STORE, "readwrite");
+                  tx.objectStore(FAST_STORE).put(value, String(key));
+                  tx.oncomplete = function () { resolve(true); };
+                  tx.onerror = function () { resolve(false); };
+                } catch (_) {
+                  resolve(false);
+                }
+              });
+            });
+          },
+          remove: function (key) {
+            return openFastDb().then(function (db) {
+              if (!db) return false;
+              return new Promise(function (resolve) {
+                try {
+                  var tx = db.transaction(FAST_STORE, "readwrite");
+                  tx.objectStore(FAST_STORE).delete(String(key));
+                  tx.oncomplete = function () { resolve(true); };
+                  tx.onerror = function () { resolve(false); };
+                } catch (_) {
+                  resolve(false);
+                }
+              });
+            });
+          }
+        };
+      })();
     </script>
 </head>
 <body>
@@ -6515,7 +6826,7 @@
                         <iconify-icon icon="lucide:chevron-right" class="text-slate-400 text-xl shrink-0"></iconify-icon>
                     </button>
 
-                    <div class="p-5 flex justify-between items-center gap-4">
+                    <div id="setting-admin-link-row" class="p-5 flex justify-between items-center gap-4">
                         <div class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer" onclick="toggleAdminLinkAccount()">
                             <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
                                 <iconify-icon icon="lucide:shield-check" class="text-xl"></iconify-icon>
@@ -6592,8 +6903,10 @@
         <!-- Content Area -->
         <main class="content-area hide-scroll">
             <div class="komo-inner">
-                <!-- CHATS TAB (Fluid Liquid Glass Sheet, zero boxy clutter) -->
-                <div id="content-chats" class="tab-content space-y-3.5">
+                <div id="komo-pager-viewport">
+                    <div id="komo-pager-track">
+                        <!-- CHATS TAB (Fluid Liquid Glass Sheet, zero boxy clutter) -->
+                        <div id="content-chats" class="tab-content space-y-3.5">
                     <!-- Notification Permission Prompt Banner (asks cleanly on user tap so calls & messages always alert) -->
                     <div id="komo-notif-banner" class="hidden glass-card-static rounded-2xl px-3.5 py-2.5 flex items-center gap-3 border border-emerald-500/30 bg-emerald-500/[0.09]">
                         <span class="w-9 h-9 rounded-xl bg-emerald-500/18 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -6621,7 +6934,7 @@
                 </div>
 
                 <!-- CONTACTS TAB (Liquid Glass Emerald-Blur Dock + Unified Sheet) -->
-                <div id="content-contacts" class="tab-content hidden space-y-4">
+                <div id="content-contacts" class="tab-content space-y-4" data-pager-inactive="true" aria-hidden="true">
                     <!-- Circular Liquid Glass Action Dock -->
                     <div class="komo-dock-scroller hide-scroll fade-in-up stagger-1">
                         <button type="button" class="komo-dock-btn" onclick="openFindUsersModal()">
@@ -6680,7 +6993,7 @@
                 </div>
 
                 <!-- ME TAB -->
-                <div id="content-me" class="tab-content hidden space-y-4">
+                <div id="content-me" class="tab-content space-y-4" data-pager-inactive="true" aria-hidden="true">
                     <!-- Profile Card -->
                     <div class="glass-card rounded-3xl p-5 flex items-center gap-4 cursor-pointer interactive-card" onclick="document.getElementById('upload-dp').click()">
                         <div class="relative shrink-0">
@@ -6814,13 +7127,16 @@
                         Log Out
                     </button>
                 </div>
+                    </div>
+                </div>
             </div>
         </main>
 
-        <!-- Bottom Navigation (Clean 4-tab bar with instant Drops Camera!) -->
+        <!-- Bottom Navigation (Clean 4-tab bar with draggable liquid pill & instant Drops Camera!) -->
         <nav class="tab-bar glass-nav rounded-t-3xl">
-            <div class="flex justify-around items-center max-w-md mx-auto">
-                <button class="tab-item active flex flex-col items-center nav-btn" id="tab-chats" onclick="setTab('chats')">
+            <div id="komo-nav-row" class="flex justify-around items-center max-w-md mx-auto">
+                <span id="komo-nav-active-pill" aria-hidden="true"></span>
+                <button class="tab-item active flex flex-col items-center nav-btn" id="tab-chats" onclick="if(!window.__komoNavJustDragged) setTab('chats')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:message-4-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:message-4-line" class="tab-icon inactive-icon"></iconify-icon>
@@ -6841,14 +7157,14 @@
                     </div>
                     <span class="tab-label">Drops</span>
                 </button>
-                <button class="tab-item flex flex-col items-center nav-btn" id="tab-contacts" onclick="setTab('contacts')">
+                <button class="tab-item flex flex-col items-center nav-btn" id="tab-contacts" onclick="if(!window.__komoNavJustDragged) setTab('contacts')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:contacts-3-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:contacts-3-line" class="tab-icon inactive-icon"></iconify-icon>
                     </div>
                     <span class="tab-label">Contacts</span>
                 </button>
-                <button class="tab-item flex flex-col items-center nav-btn" id="tab-me" onclick="setTab('me')">
+                <button class="tab-item flex flex-col items-center nav-btn" id="tab-me" onclick="if(!window.__komoNavJustDragged) setTab('me')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:user-4-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:user-4-line" class="tab-icon inactive-icon"></iconify-icon>
@@ -9286,7 +9602,7 @@
                         if (res.ok && res.permission === 'granted') {
                             localStorage.setItem('komo_bg_alerts', '1');
                             await registerKomoServiceWorker();
-                            showCentralPopup('Alerts Enabled!', res.token ? 'FCM push & background call ringing are active.' : (res.reason || 'Incoming calls & messages will now alert you even in another tab.'), 'success');
+                            showCentralPopup('Alerts Enabled!', res.token ? 'OneSignal push & background call ringing are active.' : (res.reason || 'Incoming calls & messages will now alert you even in another tab.'), 'success');
                         } else {
                             localStorage.setItem('komo_bg_alerts', '0');
                             showCentralPopup('Permission Needed', res.reason || 'Allow notifications in your browser or Android app settings to receive call alerts.', 'error');
@@ -9323,8 +9639,8 @@
                 const d = await window.KomoPush.getDiagnostics();
                 const parts = [];
                 parts.push(d.permission === 'granted' ? 'Allowed' : d.permission === 'denied' ? 'Blocked' : d.permission === 'unsupported' ? 'WebView Mode' : 'Tap Enable');
-                if (d.webPushSubscribed) parts.push('Auto Push Active');
-                else if (d.fcmTokenPresent) parts.push('APK Token Ready');
+                if (d.webPushSubscribed) parts.push('OneSignal Active');
+                else if (d.fcmTokenPresent) parts.push('OneSignal Ready');
                 else if (d.swRegistered) parts.push('Ready');
                 if (d.isWebView) parts.push(d.hasNativeBridge ? `APK (${d.bridgeName})` : 'APK WebView');
                 line.innerText = parts.join(' · ');
@@ -9333,7 +9649,7 @@
                 }
                 if (detail) {
                     const tips = [];
-                    if (d.webPushSubscribed) tips.push('Background call & message push is live automatically (no Firebase keys needed).');
+                    if (d.webPushSubscribed) tips.push('OneSignal background call & message push is live (strict.mp3 / slipping.mp3).');
                     else if (d.lastError) tips.push(d.lastError);
                     if (tips.length) {
                         detail.innerText = tips.join(' · ');
@@ -11714,44 +12030,120 @@
             }
         }
 
-        // TABS
-        function _setTabInternal(id) {
-            if (id === 'music') { launchMusicWorld(); return; }
-            _activeTabId = id;
-            ['chats','contacts','me'].forEach(t => {
-                const c = document.getElementById('content-'+t);
-                const tb = document.getElementById('tab-'+t);
-                if (c) c.classList.add('hidden');
-                if (tb) {
-                    tb.classList.remove('active');
-                    const ai = tb.querySelector('.active-icon');
-                    const ii = tb.querySelector('.inactive-icon');
-                    if (ai) ai.classList.add('hidden');
-                    if (ii) ii.classList.remove('hidden');
+        // ===== Native Kotlin-Style Sliding Horizontal Pager + Draggable Nav Pill =====
+        const KOMO_PAGER_TABS = ['chats', 'contacts', 'me'];
+        const _komoTabScrollY = { chats: 0, contacts: 0, me: 0 };
+        let _komoPagerIdleTimer = null;
+        window.__komoNavJustDragged = false;
+
+        function getKomoNavPillTargets() {
+            const row = document.getElementById('komo-nav-row');
+            if (!row) return [];
+            const rowRect = row.getBoundingClientRect();
+            return KOMO_PAGER_TABS.map((t) => {
+                const btn = document.getElementById('tab-' + t);
+                if (!btn) return null;
+                const iconWrap = btn.querySelector('.nav-icon-wrap') || btn;
+                const r = iconWrap.getBoundingClientRect();
+                const w = Math.max(48, Math.round(r.width + 6));
+                const x = (r.left - rowRect.left) + (r.width - w) * 0.5;
+                const y = (r.top - rowRect.top) + (r.height - 36) * 0.5;
+                return { id: t, btn, x, y, w };
+            }).filter(Boolean);
+        }
+
+        function positionKomoNavPill(progressIdx) {
+            const pill = document.getElementById('komo-nav-active-pill');
+            const targets = getKomoNavPillTargets();
+            if (!pill || targets.length < 2) return;
+            const maxIdx = targets.length - 1;
+            const clamped = Math.max(0, Math.min(maxIdx, progressIdx));
+            const i0 = Math.floor(clamped);
+            const i1 = Math.min(maxIdx, i0 + 1);
+            const frac = clamped - i0;
+            const a = targets[i0];
+            const b = targets[i1];
+            const x = a.x + (b.x - a.x) * frac;
+            const y = a.y + (b.y - a.y) * frac;
+            const w = a.w + (b.w - a.w) * frac;
+            pill.style.width = `${w.toFixed(1)}px`;
+            pill.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+            pill.style.opacity = '1';
+        }
+        window.positionKomoNavPill = positionKomoNavPill;
+
+        function setKomoPagerTrackPosition(progressIdx, animate) {
+            const track = document.getElementById('komo-pager-track');
+            if (!track) return;
+            if (animate) track.classList.add('pager-animating');
+            else track.classList.remove('pager-animating');
+            track.style.transform = `translate3d(${(-progressIdx * 100).toFixed(3)}%, 0, 0)`;
+        }
+
+        function syncKomoPagerIdlePanes(activeId, revealAll) {
+            KOMO_PAGER_TABS.forEach((t) => {
+                const c = document.getElementById('content-' + t);
+                if (!c) return;
+                const isActive = t === activeId;
+                c.classList.remove('hidden');
+                if (revealAll || isActive) {
+                    c.classList.remove('pager-pane-idle');
+                } else {
+                    c.classList.add('pager-pane-idle');
                 }
+                c.setAttribute('data-pager-inactive', isActive ? 'false' : 'true');
+                c.setAttribute('aria-hidden', isActive ? 'false' : 'true');
             });
-            const pane = document.getElementById('content-'+id);
-            if (pane) {
-                pane.classList.remove('hidden', 'tab-pane-enter');
-                if (!window.__KOMO_LOW_END__) {
-                    void pane.offsetWidth;
-                    pane.classList.add('tab-pane-enter');
-                }
-                const mainScroll = pane.closest('main');
-                if (mainScroll) mainScroll.scrollTop = 0;
+        }
+
+        // TABS
+        function _setTabInternal(id, opts) {
+            if (id === 'music') { launchMusicWorld(); return; }
+            const idx = KOMO_PAGER_TABS.indexOf(id);
+            if (idx < 0) return;
+            const prevId = _activeTabId;
+            const animate = !(opts && opts.instant);
+            const mainScroll = document.querySelector('#view-main > main.content-area');
+            if (mainScroll && prevId && prevId !== id && KOMO_PAGER_TABS.includes(prevId)) {
+                _komoTabScrollY[prevId] = mainScroll.scrollTop || 0;
             }
-            const activeTab = document.getElementById('tab-'+id);
-            if (activeTab) {
-                activeTab.classList.add('active');
-                const ai = activeTab.querySelector('.active-icon');
-                const ii = activeTab.querySelector('.inactive-icon');
-                if (ai) ai.classList.remove('hidden');
-                if (ii) ii.classList.add('hidden');
+            _activeTabId = id;
+
+            // Keep all 3 pages visible during the smooth glide, then collapse inactive height cleanly
+            clearTimeout(_komoPagerIdleTimer);
+            syncKomoPagerIdlePanes(id, animate);
+
+            KOMO_PAGER_TABS.forEach((t) => {
+                const tb = document.getElementById('tab-' + t);
+                if (!tb) return;
+                const isActive = t === id;
+                tb.classList.toggle('active', isActive);
+                const ai = tb.querySelector('.active-icon');
+                const ii = tb.querySelector('.inactive-icon');
+                if (ai) ai.classList.toggle('hidden', !isActive);
+                if (ii) ii.classList.toggle('hidden', isActive);
+            });
+
+            // Glide the HorizontalPager track + liquid nav pill in lockstep
+            setKomoPagerTrackPosition(idx, animate);
+            requestAnimationFrame(() => positionKomoNavPill(idx));
+
+            if (animate) {
+                _komoPagerIdleTimer = setTimeout(() => {
+                    if (!document.documentElement.classList.contains('komo-pager-dragging')) {
+                        syncKomoPagerIdlePanes(_activeTabId, false);
+                    }
+                }, 380);
+            }
+
+            if (mainScroll && prevId !== id) {
+                const savedY = _komoTabScrollY[id] || 0;
+                mainScroll.scrollTop = savedY;
             }
 
             const titleEl = document.getElementById('main-header-title');
             if (titleEl) titleEl.innerText = 'komo';
-            
+
             if (id === 'chats') {
                 renderChats();
             } else if (id === 'contacts') {
@@ -11761,6 +12153,186 @@
                 syncMeTabUI();
             }
         }
+
+        // Initialize 1:1 Finger-Tracking Swipe Pager & Bottom Nav Bar Drag-to-Slide
+        (function initKomoNativePager() {
+            const bind = () => {
+                const viewport = document.getElementById('komo-pager-viewport');
+                const navRow = document.getElementById('komo-nav-row');
+                if (!viewport || !navRow || viewport.dataset.pagerBound === '1') return;
+                viewport.dataset.pagerBound = '1';
+
+                const maxIdx = KOMO_PAGER_TABS.length - 1;
+                const finishDragState = () => {
+                    document.documentElement.classList.remove('komo-pager-dragging');
+                    window.dispatchEvent(new Event('komo-pager-idle'));
+                };
+
+                // 1) Bottom nav bar drag-to-slide (drag thumb across Chats / Contacts / Me!)
+                let navDragging = false;
+                let navPointerId = null;
+                let navStartX = 0;
+                let navMoved = false;
+                let navLastTargetIdx = 0;
+                let navTargets = [];
+
+                const computeNavProgress = (clientX) => {
+                    const rowRect = navRow.getBoundingClientRect();
+                    const localX = clientX - rowRect.left;
+                    if (navTargets.length < 2) return 0;
+                    const centers = navTargets.map((t) => t.x + t.w * 0.5);
+                    if (localX <= centers[0]) return 0;
+                    if (localX >= centers[centers.length - 1]) return maxIdx;
+                    for (let i = 0; i < centers.length - 1; i++) {
+                        if (localX >= centers[i] && localX <= centers[i + 1]) {
+                            const span = Math.max(1, centers[i + 1] - centers[i]);
+                            return i + (localX - centers[i]) / span;
+                        }
+                    }
+                    return 0;
+                };
+
+                navRow.addEventListener('pointerdown', (e) => {
+                    if (e.button !== undefined && e.button !== 0) return;
+                    navTargets = getKomoNavPillTargets();
+                    if (navTargets.length < 2) return;
+                    navDragging = true;
+                    navPointerId = e.pointerId;
+                    navStartX = e.clientX;
+                    navMoved = false;
+                    navLastTargetIdx = Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId));
+                    window.__komoNavJustDragged = false;
+                }, { passive: true });
+
+                navRow.addEventListener('pointermove', (e) => {
+                    if (!navDragging || e.pointerId !== navPointerId) return;
+                    const dx = e.clientX - navStartX;
+                    if (!navMoved) {
+                        if (Math.abs(dx) < 9) return;
+                        navMoved = true;
+                        window.__komoNavJustDragged = true;
+                        clearTimeout(_komoPagerIdleTimer);
+                        syncKomoPagerIdlePanes(_activeTabId, true);
+                        document.documentElement.classList.add('komo-pager-dragging');
+                        try { navRow.setPointerCapture(navPointerId); } catch (_) {}
+                    }
+                    const prog = computeNavProgress(e.clientX);
+                    positionKomoNavPill(prog);
+                    setKomoPagerTrackPosition(prog, false);
+                    const snapped = Math.max(0, Math.min(maxIdx, Math.round(prog)));
+                    if (snapped !== navLastTargetIdx) {
+                        navLastTargetIdx = snapped;
+                        if (typeof komoHaptic === 'function') komoHaptic('tap');
+                    }
+                }, { passive: true });
+
+                const endNavDrag = (e) => {
+                    if (!navDragging || (e && e.pointerId !== undefined && e.pointerId !== navPointerId)) return;
+                    navDragging = false;
+                    const wasMoved = navMoved;
+                    navMoved = false;
+                    if (wasMoved) {
+                        finishDragState();
+                        const nextId = KOMO_PAGER_TABS[navLastTargetIdx] || _activeTabId;
+                        setTab(nextId);
+                        setTimeout(() => { window.__komoNavJustDragged = false; }, 120);
+                    }
+                };
+                navRow.addEventListener('pointerup', endNavDrag, { passive: true });
+                navRow.addEventListener('pointercancel', endNavDrag, { passive: true });
+
+                // 2) Full-screen horizontal swipe between Chats / Contacts / Me (Kotlin HorizontalPager feel)
+                let pActive = false;
+                let pLocked = null; // null | 'h' | 'v'
+                let pStartX = 0;
+                let pStartY = 0;
+                let pStartIdx = 0;
+                let pLastX = 0;
+                let pLastT = 0;
+                let pVelX = 0;
+                let pWidth = 1;
+
+                viewport.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) return;
+                    const tgt = e.target;
+                    if (tgt && tgt.closest && tgt.closest('input, textarea, select, .komo-dock-scroller, #status-strip-list, [data-no-pager]')) {
+                        return;
+                    }
+                    pActive = true;
+                    pLocked = null;
+                    pStartX = pLastX = e.touches[0].clientX;
+                    pStartY = e.touches[0].clientY;
+                    pLastT = performance.now();
+                    pVelX = 0;
+                    pStartIdx = Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId));
+                    pWidth = Math.max(1, viewport.getBoundingClientRect().width);
+                }, { passive: true });
+
+                viewport.addEventListener('touchmove', (e) => {
+                    if (!pActive || e.touches.length !== 1) return;
+                    const cx = e.touches[0].clientX;
+                    const cy = e.touches[0].clientY;
+                    const dx = cx - pStartX;
+                    const dy = cy - pStartY;
+
+                    if (!pLocked) {
+                        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+                            pLocked = 'h';
+                            clearTimeout(_komoPagerIdleTimer);
+                            syncKomoPagerIdlePanes(_activeTabId, true);
+                            document.documentElement.classList.add('komo-pager-dragging');
+                        } else {
+                            pLocked = 'v';
+                            pActive = false;
+                            return;
+                        }
+                    }
+                    if (pLocked !== 'h') return;
+
+                    const now = performance.now();
+                    const dt = Math.max(1, now - pLastT);
+                    pVelX = (cx - pLastX) / dt;
+                    pLastX = cx;
+                    pLastT = now;
+
+                    let prog = pStartIdx - (dx / pWidth);
+                    if (prog < 0) prog *= 0.28;
+                    else if (prog > maxIdx) prog = maxIdx + (prog - maxIdx) * 0.28;
+
+                    setKomoPagerTrackPosition(prog, false);
+                    positionKomoNavPill(prog);
+                }, { passive: true });
+
+                const endPagerSwipe = () => {
+                    if (!pActive) return;
+                    pActive = false;
+                    if (pLocked !== 'h') return;
+                    pLocked = null;
+                    const dx = pLastX - pStartX;
+                    const frac = dx / pWidth;
+                    let targetIdx = pStartIdx;
+                    if (pVelX < -0.35 || frac < -0.22) targetIdx = Math.min(maxIdx, pStartIdx + 1);
+                    else if (pVelX > 0.35 || frac > 0.22) targetIdx = Math.max(0, pStartIdx - 1);
+                    finishDragState();
+                    if (targetIdx !== pStartIdx && typeof komoHaptic === 'function') komoHaptic('tap');
+                    setTab(KOMO_PAGER_TABS[targetIdx]);
+                };
+                viewport.addEventListener('touchend', endPagerSwipe, { passive: true });
+                viewport.addEventListener('touchcancel', endPagerSwipe, { passive: true });
+
+                // Re-align pill cleanly whenever layout resizes or Drops tab toggles
+                window.addEventListener('resize', () => {
+                    requestAnimationFrame(() => positionKomoNavPill(Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId))));
+                }, { passive: true });
+                setTimeout(() => {
+                    syncKomoPagerIdlePanes(_activeTabId, false);
+                    positionKomoNavPill(Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId)));
+                }, 120);
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+            else bind();
+        })();
 
         function syncMeTabUI() {
             if (!currentUser) return;
@@ -14756,9 +15328,36 @@
             });
         }
 
+        // Strict @rishabh Admin access helper & headers
+        function isRishabhAdminUser() {
+            const u = (typeof currentUser !== 'undefined' && currentUser && currentUser.username)
+                ? String(currentUser.username).trim().toLowerCase()
+                : '';
+            return u === 'rishabh';
+        }
+        function getKomoAdminHeaders(extra) {
+            const base = Object.assign({}, extra || {});
+            try {
+                if (typeof currentUser !== 'undefined' && currentUser) {
+                    if (currentUser.username) base['X-Komo-Username'] = String(currentUser.username);
+                    if (currentUser.shortId) base['X-Komo-ShortId'] = String(currentUser.shortId);
+                }
+            } catch (_) {}
+            return base;
+        }
+        window.getKomoAdminHeaders = getKomoAdminHeaders;
+        window.isRishabhAdminUser = isRishabhAdminUser;
+
         // Permanent Admin Link Engine (persists across reloads & app updates until manually unlinked)
         let _myAdminLinked = false;
         function renderAdminLinkUI() {
+            const isRishabh = isRishabhAdminUser();
+            const meCard = document.getElementById('me-admin-link-card');
+            const setRow = document.getElementById('setting-admin-link-row');
+            if (meCard) meCard.classList.toggle('hidden', !isRishabh);
+            if (setRow) setRow.classList.toggle('hidden', !isRishabh);
+            if (!isRishabh) return;
+
             const linked = !!_myAdminLinked;
             const meStatus = document.getElementById('me-admin-link-status');
             const meBadge = document.getElementById('me-admin-linked-badge');
@@ -14796,6 +15395,11 @@
 
         async function syncMyAdminLinkStatus() {
             if (!currentUser || !currentUser.shortId) return;
+            if (!isRishabhAdminUser()) {
+                _myAdminLinked = false;
+                renderAdminLinkUI();
+                return;
+            }
             const cacheKey = 'komo_admin_linked_' + currentUser.shortId;
             let localFlag = false;
             try {
@@ -14806,7 +15410,9 @@
                 renderAdminLinkUI();
             }
             try {
-                const res = await fetch(`/api/admin/link?shortId=${encodeURIComponent(currentUser.shortId)}`);
+                const res = await fetch(`/api/admin/link?shortId=${encodeURIComponent(currentUser.shortId)}`, {
+                    headers: getKomoAdminHeaders()
+                });
                 const j = await res.json();
                 if (j && j.ok && j.linked) {
                     _myAdminLinked = true;
@@ -14817,7 +15423,7 @@
                     // Self-heal server admin link if container restarted and client vault remembered it
                     const healRes = await fetch('/api/admin/link', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: getKomoAdminHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({
                             shortId: currentUser.shortId,
                             username: currentUser.username,
@@ -14837,6 +15443,10 @@
         }
 
         function handleMeAdminCardTap() {
+            if (!isRishabhAdminUser()) {
+                showToast('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             if (_myAdminLinked) {
                 openLinkedAdminConsole();
             } else {
@@ -14845,6 +15455,10 @@
         }
 
         function openLinkedAdminConsole() {
+            if (!isRishabhAdminUser()) {
+                showToast('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             if (_myAdminLinked) {
                 openAdminDashboard();
                 showToast('Opened linked Admin Console.', 'success');
@@ -14855,13 +15469,25 @@
 
         function toggleAdminLinkAccount() {
             if (!currentUser || !currentUser.shortId) return;
+            if (!isRishabhAdminUser()) {
+                showToast('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             const sid = currentUser.shortId;
             const cacheKey = 'komo_admin_linked_' + sid;
             if (_myAdminLinked) {
                 showConfirm('Unlink Admin Console from this account? You can re-link anytime with Admin credentials.', true, async (ok) => {
                     if (!ok) return;
                     try {
-                        await fetch(`/api/admin/link?shortId=${encodeURIComponent(sid)}`, { method: 'DELETE' });
+                        const res = await fetch(`/api/admin/link?shortId=${encodeURIComponent(sid)}`, {
+                            method: 'DELETE',
+                            headers: getKomoAdminHeaders()
+                        });
+                        if (!res.ok) {
+                            const errJ = await res.json().catch(() => ({}));
+                            showToast('Unlink Error', errJ.error || `Request failed (${res.status})`, 'error');
+                            return;
+                        }
                     } catch (e) {}
                     _myAdminLinked = false;
                     try { localStorage.removeItem(cacheKey); } catch (e) {}
@@ -14885,7 +15511,7 @@
                 try {
                     const res = await fetch('/api/admin/link', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: getKomoAdminHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({
                             shortId: sid,
                             username: currentUser.username,
@@ -14893,14 +15519,14 @@
                         })
                     });
                     const j = await res.json();
-                    if (j && j.ok) {
+                    if (res.ok && j && j.ok) {
                         _myAdminLinked = true;
                         try { localStorage.setItem(cacheKey, '1'); } catch (e) {}
                         await komoVault.put('kv', cacheKey, true);
                         renderAdminLinkUI();
                         showCentralPopup('Admin Linked!', 'This account now has permanent Admin Console access.', 'success');
                     } else {
-                        showCentralPopup('Link Failed', (j && j.error) || 'Could not link account.', 'error');
+                        showCentralPopup('Link Failed', (j && j.error) || `Could not link account (${res.status}).`, 'error');
                     }
                 } catch (e) {
                     showCentralPopup('Link Failed', 'Network error while linking Admin Console.', 'error');
@@ -14910,6 +15536,10 @@
 
         // Admin Engine
         function showAdminAuth() {
+            if (!isRishabhAdminUser()) {
+                showToast('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             document.getElementById('modal-admin-auth').classList.remove('hidden');
             document.getElementById('modal-admin-auth').classList.add('flex');
             pushNavLayer('modal-admin-auth', () => closeAdminAuth(true));
@@ -14923,6 +15553,11 @@
         }
         
         function executeAdminAuth() {
+            if (!isRishabhAdminUser()) {
+                closeAdminAuth();
+                showCentralPopup('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             const u = document.getElementById('admin-user').value.toLowerCase().trim();
             const p = document.getElementById('admin-pin').value.trim();
             
@@ -14933,7 +15568,7 @@
             const isValidPassword = pHash === '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b5f00a08' || 
                                     pHash === '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
             
-            if ((u === 'admin' && (p === 'admin' || p === '1234')) || (isAdminUser && isValidPassword)) {
+            if (((u === 'admin' || u === 'rishabh') && (p === 'admin' || p === '1234')) || (isAdminUser && isValidPassword)) {
                 closeAdminAuth();
                 openAdminDashboard();
                 showCentralPopup('Success', 'Entered Administrative Dashboard', 'success');
@@ -15149,8 +15784,18 @@
             const empty = document.getElementById('db-empty-state');
             try {
                 // 1. Immediately fetch server users without blocking on IndexedDB
-                const res = await fetch(`/api/admin/users?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, { cache: 'no-store' });
+                const res = await fetch(`/api/admin/users?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: getKomoAdminHeaders()
+                });
                 const j = await res.json().catch(() => null);
+                if (!res.ok) {
+                    showToast('Admin Error', (j && j.error) || `Failed to load users (${res.status})`, 'error');
+                    if (empty && !document.querySelector('#admin-users-list [id^="adm-"]')) {
+                        empty.innerText = (j && j.error) || `Unauthorized (${res.status})`;
+                    }
+                    return;
+                }
                 if (j && j.ok && Array.isArray(j.users)) {
                     const validIds = new Set(j.users.map(u => 'adm-' + u.shortId));
                     if (currentUser && currentUser.shortId) validIds.add('adm-' + currentUser.shortId);
@@ -15189,7 +15834,10 @@
                         new Promise(r => setTimeout(() => r(0), 2200))
                     ]);
                     if (restored > 0) {
-                        const r2 = await fetch(`/api/admin/users?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, { cache: 'no-store' });
+                        const r2 = await fetch(`/api/admin/users?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, {
+                            cache: 'no-store',
+                            headers: getKomoAdminHeaders()
+                        });
                         const j2 = await r2.json().catch(() => null);
                         if (j2 && j2.ok && Array.isArray(j2.users)) {
                             j2.users.forEach(u => upsertAdminUserCard(u, u.shortId));
@@ -15198,6 +15846,7 @@
                     }
                 }
             } catch (e) {
+                showToast('Admin Error', (e && e.message) || 'Network error loading users.', 'error');
                 if (empty && !document.querySelector('#admin-users-list [id^="adm-"]')) {
                     empty.innerText = 'Could not load users right now. Tap Sync Devices or Refresh.';
                 }
@@ -15205,6 +15854,10 @@
         }
 
         function openAdminDashboard() {
+            if (!isRishabhAdminUser()) {
+                showToast('Access Denied', 'Admin Console is restricted to @rishabh.', 'error');
+                return;
+            }
             const view = document.getElementById('view-admin');
             view.classList.remove('hidden');
             view.classList.add('flex');
@@ -15358,9 +16011,15 @@
                 `;
             }
             try {
-                const res = await fetch(`/api/admin/graph?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`);
-                const data = await res.json();
-                if (!data || !data.ok) throw new Error((data && data.error) || 'Failed to fetch graph');
+                const res = await fetch(`/api/admin/graph?ns=${encodeURIComponent(NS)}&_t=${Date.now()}`, {
+                    headers: getKomoAdminHeaders()
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data || !data.ok) {
+                    const msg = (data && data.error) || `Failed to fetch graph (${res.status})`;
+                    showToast('Admin Error', msg, 'error');
+                    throw new Error(msg);
+                }
                 _adminGraphData = data;
 
                 const sel = document.getElementById('admin-tree-root-select');
@@ -15715,7 +16374,7 @@
                         gun.get(`${NS}_users`).get(uKey).put({ _explicitDelete: true }),
                         gun.get(`${NS}_bans`).get(uKey).put({ _explicitDelete: true }),
                         gun.get(`${NS}_enterprise_requests`).get(uKey).put({ _explicitDelete: true }),
-                        fetch(`/api/admin/link?shortId=${encodeURIComponent(sid)}`, { method: 'DELETE' }).catch(() => {})
+                        fetch(`/api/admin/link?shortId=${encodeURIComponent(sid)}`, { method: 'DELETE', headers: getKomoAdminHeaders() }).catch(() => {})
                     ]);
                 } catch (e) {}
                 const el = document.getElementById('adm-' + sid);
@@ -17020,29 +17679,29 @@
             try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
             if (ctx.state === 'suspended') ctx.resume().catch(() => {});
             const src = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
-            // High-pass removes AC hum, fan noise, table rumble (<150 Hz)
+            // High-pass removes AC hum, fan noise, table rumble (<120 Hz)
             const hp = ctx.createBiquadFilter();
             hp.type = 'highpass';
-            hp.frequency.value = 150;
-            hp.Q.value = 0.8;
-            // Low-pass trims hiss, keyboard clicks & harsh echo (>3800 Hz)
+            hp.frequency.value = 120;
+            hp.Q.value = 0.7;
+            // Low-pass trims high-frequency hiss & harshness (>7500 Hz) while preserving crisp speech clarity
             const lp = ctx.createBiquadFilter();
             lp.type = 'lowpass';
-            lp.frequency.value = 3800;
+            lp.frequency.value = 7500;
             lp.Q.value = 0.7;
-            // Presence boost focuses on close human speech fundamentals
+            // Gentle presence boost focuses on natural human speech fundamentals
             const eq = ctx.createBiquadFilter();
             eq.type = 'peaking';
-            eq.frequency.value = 1600;
-            eq.Q.value = 1.1;
-            eq.gain.value = 3.5;
-            // Tight compressor suppresses feedback spikes & distant voices
+            eq.frequency.value = 1800;
+            eq.Q.value = 0.9;
+            eq.gain.value = 2.5;
+            // Gentle compressor levels volume smoothly without pumping
             const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -26;
-            comp.knee.value = 12;
-            comp.ratio.value = 6;
-            comp.attack.value = 0.003;
-            comp.release.value = 0.14;
+            comp.threshold.value = -24;
+            comp.knee.value = 18;
+            comp.ratio.value = 4;
+            comp.attack.value = 0.005;
+            comp.release.value = 0.16;
             const dest = ctx.createMediaStreamDestination();
             src.connect(hp);
             hp.connect(lp);
@@ -24669,8 +25328,15 @@
             const box = document.getElementById('admin-device-logins-list');
             if (!box) return;
             try {
-                const res = await fetch('/api/admin/device-logins?_t=' + Date.now(), { cache: 'no-store' });
-                const json = await res.json();
+                const res = await fetch('/api/admin/device-logins?_t=' + Date.now(), {
+                    cache: 'no-store',
+                    headers: getKomoAdminHeaders()
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok) {
+                    box.innerHTML = `<p class="text-[11px] text-red-500 py-1">${escapeHtml((json && json.error) || `Unauthorized (${res.status})`)}</p>`;
+                    return;
+                }
                 const list = Array.isArray(json?.logins) ? json.logins : [];
                 if (list.length === 0) {
                     box.innerHTML = '<p class="text-[11px] text-slate-400 py-1">No logins recorded since server started.</p>';
@@ -24699,14 +25365,14 @@
                 try {
                     const res = await fetch('/api/admin/broadcast', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: getKomoAdminHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ ns: NS, message: text })
                     });
-                    const json = await res.json();
-                    if (json && json.ok) {
+                    const json = await res.json().catch(() => null);
+                    if (res.ok && json && json.ok) {
                         showToast('Broadcast Sent!', 'Posted to Community as Kōmō Official', 'success');
                     } else {
-                        showToast('Failed', json?.error || 'Could not send broadcast', 'error');
+                        showToast('Failed', json?.error || `Could not send broadcast (${res.status})`, 'error');
                     }
                 } catch {
                     showToast('Failed', 'Network error while broadcasting', 'error');
@@ -24802,11 +25468,14 @@
             }
             try {
                 const cacheRestored = await rehydrateCachedContactsAndGroups(true);
-                const res = await fetch('/api/admin/refresh-vault', { method: 'POST' });
-                const json = await res.json();
+                const res = await fetch('/api/admin/refresh-vault', {
+                    method: 'POST',
+                    headers: getKomoAdminHeaders()
+                });
+                const json = await res.json().catch(() => null);
                 await loadAdminUsersSnapshot();
                 await refreshAdminCloudStatus();
-                if (json && json.ok) {
+                if (res.ok && json && json.ok) {
                     showCentralPopup(
                         'Vault Synced',
                         cacheRestored > 0
@@ -24815,7 +25484,7 @@
                         'success'
                     );
                 } else {
-                    showToast('Sync Notice', (json && json.error) || 'Could not refresh vault.');
+                    showToast('Sync Notice', (json && json.error) || `Could not refresh vault (${res.status}).`, 'error');
                 }
             } catch (e) {
                 showToast('Sync Error', 'Could not sync device vault.');
@@ -25364,13 +26033,18 @@
                         0 10px 26px -6px rgba(${ar}, ${ag}, ${ab}, 0.36),
                         inset 0 1.5px 0 rgba(255, 255, 255, 0.48) !important;
                 }
-                .tab-item.active .nav-icon-wrap {
+                #komo-nav-active-pill {
                     background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(${br}, ${bg}, ${bb}, 0.28) 100%) !important;
                     border-color: rgba(${br}, ${bg}, ${bb}, 0.48) !important;
                     box-shadow:
                         0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.22),
                         0 0 20px 2px rgba(${br}, ${bg}, ${bb}, 0.34),
                         inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+                }
+                .tab-item.active .nav-icon-wrap {
+                    background: transparent !important;
+                    border-color: transparent !important;
+                    box-shadow: none !important;
                     color: ${pal.accent} !important;
                 }
                 .tab-item.active .tab-label, .admin-trigger, .glass-btn:hover, .komo-dock-orb {
@@ -25447,13 +26121,18 @@
                 html.dark .tab-item.active .tab-label, html.dark .glass-btn:hover {
                     color: ${darkTextAccent} !important;
                 }
-                html.dark .tab-item.active .nav-icon-wrap {
+                html.dark #komo-nav-active-pill {
                     background: linear-gradient(155deg, rgba(22, 44, 30, 0.56) 0%, rgba(12, 24, 17, 0.42) 100%) !important;
                     border-color: rgba(${br}, ${bg}, ${bb}, 0.48) !important;
                     box-shadow:
                         0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.24),
                         0 0 20px 3px rgba(${br}, ${bg}, ${bb}, 0.36),
                         inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+                }
+                html.dark .tab-item.active .nav-icon-wrap {
+                    background: transparent !important;
+                    border-color: transparent !important;
+                    box-shadow: none !important;
                     color: ${darkTextAccent} !important;
                 }
                 html.dark .glass-panel, html.dark .glass-nav, html.dark .glass-card, html.dark .glass-card-static,
@@ -27323,7 +28002,19 @@
                     setTimeout(() => target.classList.remove('gf-bump'), 420);
                 }, { passive: true });
             })();
-            if (!window.launchMusicWorld) window.launchMusicWorld = () => {};
+            if (!window.launchMusicWorld) {
+                window.launchMusicWorld = async () => {
+                    if (typeof window.__mountKomoMusic === 'function') {
+                        const prev = window.launchMusicWorld;
+                        try {
+                            await window.__mountKomoMusic();
+                            if (typeof window.launchMusicWorld === 'function' && window.launchMusicWorld !== prev) {
+                                window.launchMusicWorld();
+                            }
+                        } catch (_) {}
+                    }
+                };
+            }
 
             // ===== Original Liquid Emerald Domain-Warped FBM Wallpaper (Theme-Reactive Light & Dark) =====
             const fsSource = `
@@ -27672,8 +28363,10 @@
 
                 const worldOpen = document.body.classList.contains('km-world-open');
                 const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
+                const isScrolling = document.documentElement.classList.contains('komo-scrolling');
+                const isSwiping = document.documentElement.classList.contains('komo-pager-dragging');
                 const perfMode = document.documentElement.getAttribute('data-komo-perf') || 'auto';
-                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen && !snapOpen) {
+                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen && !snapOpen && !isScrolling && !isSwiping) {
                     if (perfMode === 'cool') {
                         clearTimeout(window.__komoBgTimer);
                         window.__komoBgTimer = setTimeout(() => {
@@ -27682,7 +28375,6 @@
                             } else rafId = null;
                         }, 34);
                     } else {
-                        // Analytical 2-layer silk shader runs smoothly at native 60/120Hz without stopping on scroll!
                         rafId = requestAnimationFrame(render);
                     }
                 } else {
@@ -27694,8 +28386,9 @@
                 const worldOpen = document.body.classList.contains('km-world-open');
                 const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
                 const hidden = document.visibilityState !== 'visible';
+                const busy = document.documentElement.classList.contains('komo-scrolling') || document.documentElement.classList.contains('komo-pager-dragging');
                 document.documentElement.classList.toggle('komo-app-hidden', hidden);
-                if (worldOpen || snapOpen || hidden) {
+                if (worldOpen || snapOpen || hidden || busy) {
                     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
                     clearTimeout(window.__komoBgTimer);
                     return;
@@ -27709,8 +28402,9 @@
             document.addEventListener('visibilitychange', syncWallpaperLoop);
             window.addEventListener('km-world-toggle', syncWallpaperLoop);
             window.addEventListener('komo-snap-toggle', syncWallpaperLoop);
+            window.addEventListener('komo-pager-idle', syncWallpaperLoop);
 
-            // Pause expensive blurs briefly during active touch scroll for locked 120Hz scrolling
+            // Pause expensive blurs & WebGL redraws during active touch scroll for locked 120Hz native smoothness
             let _scrollEndTimer = null;
             document.addEventListener('scroll', () => {
                 if (!document.documentElement.classList.contains('komo-scrolling')) {
@@ -27719,7 +28413,8 @@
                 clearTimeout(_scrollEndTimer);
                 _scrollEndTimer = setTimeout(() => {
                     document.documentElement.classList.remove('komo-scrolling');
-                }, 130);
+                    syncWallpaperLoop();
+                }, 140);
             }, { passive: true, capture: true });
 
             if (!document.body.classList.contains('km-world-open')) {
@@ -27728,7 +28423,6 @@
         })();
     </script>
     <script type="module" src="/src/music/mount.tsx"></script>
-    <script type="module" src="/src/push/fcmClient.ts"></script>
     <script type="module" src="/src/snap/cameraKit.ts"></script>
     <!-- ===== Full-Screen Zero-Lag GPU-Native Drops Camera Studio ===== -->
     <div id="snap-screen-flash" class="snap-screen-flash"></div>
@@ -28967,11 +29661,11 @@
                     const u = _getActiveSnapUser();
                     const res = await fetch('/api/admin/app-flags', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: getKomoAdminHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ dropsEnabled: on, updatedBy: u?.username || 'admin' }),
                     });
                     const json = await res.json().catch(() => null);
-                    if (!res.ok || !json || !json.ok) throw new Error(json?.error || 'Failed to update');
+                    if (!res.ok || !json || !json.ok) throw new Error(json?.error || `Failed to update (${res.status})`);
                     window.__applyKomoAppFlags(json);
                     if (typeof showToast === 'function') {
                         showToast(on ? 'Drops Enabled' : 'Drops Hidden', on ? 'Drops tab is now live for everyone.' : 'Drops is now hidden from all users.', 'success');
@@ -29761,6 +30455,437 @@
                     } catch (_) {}
                 } else if (_snapPolls > 30) clearInterval(_snapBoot);
             }, 600);
+        })();
+    </script>
+
+    <!-- Kōmō Fluid Motion, iOS Liquid-Glass Pop-In/Pop-Out Menus, Double-Tap Heart & Edge Lighting Engine -->
+    <style id="komo-motion-upgrade-css">
+        :root {
+            --komo-spring-bounce: cubic-bezier(0.32, 1.38, 0.45, 1);
+            --komo-spring-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+            --komo-spring-out: cubic-bezier(0.4, 0, 1, 1);
+            --el-color: #FFD60A;
+            --el-color-soft: #FFF3A3;
+            --el-opacity: 0.85;
+            --el-width: 4px;
+            --el-glow: 18px;
+        }
+
+        /* 1. Pebble Bounce-In / Bounce-Out Tactile Physics Everywhere */
+        .bouncy-tap,
+        .glass-btn,
+        .chat-send-btn,
+        .theme-swatch-btn,
+        .glass-row {
+            transition:
+                transform 0.32s var(--komo-spring-bounce),
+                box-shadow 0.24s var(--komo-spring-smooth),
+                background-color 0.2s ease,
+                opacity 0.2s ease !important;
+            will-change: transform;
+        }
+        .bouncy-tap:active,
+        .glass-btn:active,
+        .chat-send-btn:active,
+        .theme-swatch-btn:active {
+            transform: scale(0.92) !important;
+            transition: transform 0.1s var(--komo-spring-out) !important;
+        }
+        .glass-row:active {
+            transform: scale(0.975) !important;
+            transition: transform 0.1s var(--komo-spring-out) !important;
+        }
+
+        /* 2. Message Bubble Smooth Spring Pop-In */
+        @keyframes komoBubblePopIn {
+            0% {
+                opacity: 0;
+                transform: translate3d(0, 14px, 0) scale(0.92);
+            }
+            65% {
+                opacity: 1;
+                transform: translate3d(0, -2px, 0) scale(1.015);
+            }
+            100% {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+        }
+        #chat-messages [data-mid] {
+            animation: komoBubblePopIn 0.34s var(--komo-spring-bounce) both;
+            transform-origin: bottom center;
+        }
+
+        /* 3. iOS Home-Screen Liquid-Glass Pop-In / Pop-Out Context Menu Upgrade */
+        #msg-action-modal {
+            backdrop-filter: blur(22px) saturate(165%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+            transition: opacity 0.24s var(--komo-spring-smooth) !important;
+        }
+        #msg-action-card {
+            backdrop-filter: blur(30px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            transition:
+                transform 0.38s var(--komo-spring-bounce),
+                opacity 0.24s var(--komo-spring-smooth) !important;
+        }
+        #msg-action-modal:not(.opacity-0) #msg-action-card {
+            transform: translate3d(0, 0, 0) scale(1) !important;
+            opacity: 1 !important;
+        }
+        #msg-action-modal.opacity-0 #msg-action-card {
+            transform: translate3d(0, 22px, 0) scale(0.84) !important;
+            opacity: 0 !important;
+            transition:
+                transform 0.18s var(--komo-spring-out),
+                opacity 0.16s ease !important;
+        }
+        @keyframes komoReactionPop {
+            0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.4); }
+            70% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.18); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        #msg-action-modal:not(.opacity-0) #msg-action-reactions button {
+            animation: komoReactionPop 0.38s var(--komo-spring-bounce) both;
+        }
+        #msg-action-reactions button:nth-child(1) { animation-delay: 20ms; }
+        #msg-action-reactions button:nth-child(2) { animation-delay: 55ms; }
+        #msg-action-reactions button:nth-child(3) { animation-delay: 90ms; }
+        #msg-action-reactions button:nth-child(4) { animation-delay: 125ms; }
+        #msg-action-reactions button:nth-child(5) { animation-delay: 160ms; }
+        #msg-action-reactions button:nth-child(6) { animation-delay: 195ms; }
+        #msg-action-reactions button:nth-child(7) { animation-delay: 230ms; }
+        #msg-action-reactions button:hover {
+            transform: scale(1.28) translate3d(0, -3px, 0);
+        }
+
+        /* 4. Reusable Chat Row Liquid-Glass Hold Menu */
+        #komo-chat-hold-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99960;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(0, 0, 0, 0.38);
+            backdrop-filter: blur(22px) saturate(160%);
+            -webkit-backdrop-filter: blur(22px) saturate(160%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.24s var(--komo-spring-smooth);
+        }
+        #komo-chat-hold-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .komo-hold-stack {
+            width: 100%;
+            max-width: 310px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transform: scale(0.84) translate3d(0, 18px, 0);
+            opacity: 0;
+            transition:
+                transform 0.4s var(--komo-spring-bounce),
+                opacity 0.22s var(--komo-spring-smooth);
+        }
+        #komo-chat-hold-overlay.open .komo-hold-stack {
+            transform: scale(1) translate3d(0, 0, 0);
+            opacity: 1;
+        }
+        .komo-hold-preview {
+            border-radius: 24px;
+            padding: 14px 16px;
+            background: rgba(20, 20, 24, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .komo-hold-menu {
+            border-radius: 24px;
+            overflow: hidden;
+            background: rgba(24, 24, 28, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 52px rgba(0, 0, 0, 0.46);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+        }
+        .komo-hold-action {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #f4f4f5;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.2s var(--komo-spring-bounce);
+        }
+        .komo-hold-action:last-child { border-bottom: none; }
+        .komo-hold-action:active { background: rgba(255, 255, 255, 0.1); transform: scale(0.98); }
+        .komo-hold-action.danger { color: #fb7185; }
+
+        /* 5. Double-Tap Heart Burst Animation */
+        @keyframes komoHeartBurst {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.25) rotate(-12deg); }
+            35% { opacity: 1; transform: translate(-50%, -58%) scale(1.38) rotate(6deg); }
+            68% { opacity: 1; transform: translate(-50%, -66%) scale(1.05) rotate(-3deg); }
+            100% { opacity: 0; transform: translate(-50%, -105%) scale(1.45) rotate(0deg); }
+        }
+        @keyframes komoHeartRing {
+            0% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.3); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+        }
+        .komo-heart-burst {
+            position: fixed;
+            z-index: 99980;
+            font-size: 46px;
+            line-height: 1;
+            pointer-events: none;
+            filter: drop-shadow(0 10px 22px rgba(244, 63, 94, 0.45));
+            animation: komoHeartBurst 0.78s var(--komo-spring-bounce) forwards;
+        }
+        .komo-heart-ring {
+            position: fixed;
+            z-index: 99979;
+            width: 58px;
+            height: 58px;
+            border-radius: 999px;
+            border: 2.5px solid rgba(244, 63, 94, 0.7);
+            pointer-events: none;
+            animation: komoHeartRing 0.56s var(--komo-spring-smooth) forwards;
+        }
+
+        /* 6. Camera-Centric Dynamic Island Smooth Spring Upgrade */
+        #komo-dynamic-island {
+            transition:
+                width 0.44s var(--komo-spring-bounce),
+                height 0.42s var(--komo-spring-bounce),
+                border-radius 0.36s var(--komo-spring-smooth),
+                transform 0.42s var(--komo-spring-bounce),
+                box-shadow 0.3s ease !important;
+        }
+
+        /* 7. Incoming Call Screen Breathing Halo Animation */
+        @keyframes komoCallHaloPulse {
+            0% { transform: scale(0.95); opacity: 0.65; }
+            60% { transform: scale(1.22); opacity: 0.14; }
+            100% { transform: scale(1.36); opacity: 0; }
+        }
+        #call-ui:not(.hidden) #call-dp,
+        #video-call-ui:not(.hidden) #vid-peer-dp {
+            box-shadow: 0 0 0 0 rgba(207, 213, 164, 0.32);
+            animation: komoAvatarBreath 2.4s ease-in-out infinite;
+        }
+        @keyframes komoAvatarBreath {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        /* 8. Floating In-Call Live Reaction Burst */
+        @keyframes komoFloatCallReaction {
+            0% { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.45); }
+            22% { opacity: 1; transform: translate3d(-10px, -40px, 0) scale(1.18); }
+            60% { opacity: 1; transform: translate3d(12px, -130px, 0) scale(1.0); }
+            100% { opacity: 0; transform: translate3d(-6px, -230px, 0) scale(0.75); }
+        }
+        .komo-call-reaction-float {
+            position: fixed;
+            bottom: 120px;
+            z-index: 99985;
+            font-size: 38px;
+            pointer-events: none;
+            animation: komoFloatCallReaction 1.65s var(--komo-spring-smooth) forwards;
+        }
+
+        /* Respect Low-End Mode & Reduced Motion */
+        html.komo-low-end #chat-messages [data-mid],
+        html.komo-low-end #msg-action-modal:not(.opacity-0) #msg-action-reactions button,
+        html.komo-low-end #call-ui:not(.hidden) #call-dp,
+        html.komo-low-end #video-call-ui:not(.hidden) #vid-peer-dp {
+            animation: none !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #chat-messages [data-mid],
+            #msg-action-modal:not(.opacity-0) #msg-action-reactions button,
+            #call-ui:not(.hidden) #call-dp,
+            #video-call-ui:not(.hidden) #vid-peer-dp {
+                animation: none !important;
+            }
+        }
+    </style>
+
+    <div id="komo-chat-hold-overlay" aria-hidden="true" onclick="if(event.target===this) window.closeKomoChatHoldMenu()">
+        <div class="komo-hold-stack" id="komo-hold-stack">
+            <div class="komo-hold-preview" id="komo-hold-preview"></div>
+            <div class="komo-hold-menu" id="komo-hold-menu"></div>
+        </div>
+    </div>
+
+    <script id="komo-motion-upgrade-js">
+        (function () {
+            // Double-Tap Heart Burst Animation on any message bubble
+            let lastTapTs = 0;
+            let lastTapMid = '';
+            document.addEventListener('click', function (ev) {
+                const bubble = ev.target && ev.target.closest ? ev.target.closest('#chat-messages [data-mid]') : null;
+                if (!bubble) return;
+                const mid = bubble.getAttribute('data-mid') || '';
+                const now = Date.now();
+                if (mid && mid === lastTapMid && now - lastTapTs < 320) {
+                    lastTapTs = 0;
+                    lastTapMid = '';
+                    spawnHeartBurst(ev.clientX, ev.clientY);
+                    try { navigator.vibrate && navigator.vibrate([12, 30, 16]); } catch (_) {}
+                    if (typeof window.selectedMsgId !== 'undefined') window.selectedMsgId = mid;
+                    if (typeof selectedMsgId !== 'undefined') selectedMsgId = mid;
+                    if (typeof sendReaction === 'function') {
+                        try { sendReaction('❤️'); } catch (_) {}
+                    }
+                } else {
+                    lastTapTs = now;
+                    lastTapMid = mid;
+                }
+            }, true);
+
+            function spawnHeartBurst(x, y) {
+                const ring = document.createElement('div');
+                ring.className = 'komo-heart-ring';
+                ring.style.left = `${x}px`;
+                ring.style.top = `${y}px`;
+                const heart = document.createElement('div');
+                heart.className = 'komo-heart-burst';
+                heart.textContent = '❤️';
+                heart.style.left = `${x}px`;
+                heart.style.top = `${y}px`;
+                document.body.appendChild(ring);
+                document.body.appendChild(heart);
+                setTimeout(() => { ring.remove(); heart.remove(); }, 820);
+            }
+
+            // Floating Live In-Call Reaction Burst helper
+            window.triggerCallReactionBurst = function (emoji) {
+                const em = emoji || '❤️';
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const el = document.createElement('div');
+                        el.className = 'komo-call-reaction-float';
+                        el.textContent = em;
+                        el.style.left = `${42 + Math.random() * 26}%`;
+                        document.body.appendChild(el);
+                        setTimeout(() => el.remove(), 1700);
+                    }, i * 110);
+                }
+            };
+
+            // iOS Liquid-Glass Long-Press Hold Menu on Chat List Rows
+            let holdTimer = null;
+            let holdStartX = 0;
+            let holdStartY = 0;
+            let holdTriggered = false;
+
+            function extractChatRowInfo(row) {
+                const oc = row.getAttribute('onclick') || '';
+                const m = oc.match(/openChat\('([^']+)',\s*'([^']*)'\)/);
+                if (!m) return null;
+                const titleEl = row.querySelector('h3, h4, .font-bold');
+                const imgEl = row.querySelector('img');
+                return {
+                    id: m[1],
+                    name: m[2] || (titleEl ? titleEl.textContent.trim() : 'Chat'),
+                    avatar: imgEl ? imgEl.getAttribute('src') : '',
+                };
+            }
+
+            window.openKomoChatHoldMenu = function (info) {
+                const ov = document.getElementById('komo-chat-hold-overlay');
+                const preview = document.getElementById('komo-hold-preview');
+                const menu = document.getElementById('komo-hold-menu');
+                if (!ov || !preview || !menu || !info) return;
+
+                try { navigator.vibrate && navigator.vibrate(18); } catch (_) {}
+                const safeName = info.name.replace(/[<>&"]/g, '');
+                preview.innerHTML = info.avatar
+                    ? `<img src="${info.avatar}" alt="" style="width:42px;height:42px;border-radius:999px;object-fit:cover;flex-shrink:0;"><div><div style="font-weight:700;font-size:15px;">${safeName}</div><div style="font-size:11.5px;opacity:0.65;">Quick Actions</div></div>`
+                    : `<div style="width:42px;height:42px;border-radius:999px;background:#27272a;display:flex;align-items:center;justify-content:center;font-weight:800;">${safeName.slice(0,1).toUpperCase()}</div><div><div style="font-weight:700;font-size:15px;">${safeName}</div><div style="font-size:11.5px;opacity:0.65;">Quick Actions</div></div>`;
+
+                const actions = [
+                    { label: 'Open Chat', icon: 'lucide:message-circle', run: () => typeof openChat === 'function' && openChat(info.id, info.name) },
+                    { label: 'Voice Call', icon: 'lucide:phone', run: () => { if (typeof openChat === 'function') openChat(info.id, info.name); setTimeout(() => typeof initiateCall === 'function' && initiateCall('audio'), 360); } },
+                    { label: 'Video Call', icon: 'lucide:video', run: () => { if (typeof openChat === 'function') openChat(info.id, info.name); setTimeout(() => typeof initiateCall === 'function' && initiateCall('video'), 360); } },
+                    { label: 'Block Contact', icon: 'lucide:shield-ban', danger: true, run: () => { if (typeof blockContactById === 'function') blockContactById(info.id); } },
+                ];
+
+                menu.innerHTML = '';
+                actions.forEach(a => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'komo-hold-action' + (a.danger ? ' danger' : '');
+                    b.innerHTML = `<span>${a.label}</span><iconify-icon icon="${a.icon}" style="font-size:17px;opacity:0.85;"></iconify-icon>`;
+                    b.onclick = () => { window.closeKomoChatHoldMenu(); setTimeout(a.run, 140); };
+                    menu.appendChild(b);
+                });
+
+                ov.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => ov.classList.add('open'));
+            };
+
+            window.closeKomoChatHoldMenu = function () {
+                const ov = document.getElementById('komo-chat-hold-overlay');
+                if (!ov) return;
+                ov.classList.remove('open');
+                ov.setAttribute('aria-hidden', 'true');
+            };
+
+            document.addEventListener('pointerdown', function (ev) {
+                const row = ev.target && ev.target.closest ? ev.target.closest('.glass-row[onclick^="openChat("]') : null;
+                if (!row) return;
+                if (ev.target.closest('button')) return;
+                const info = extractChatRowInfo(row);
+                if (!info) return;
+                holdTriggered = false;
+                holdStartX = ev.clientX;
+                holdStartY = ev.clientY;
+                clearTimeout(holdTimer);
+                holdTimer = setTimeout(() => {
+                    holdTriggered = true;
+                    window.openKomoChatHoldMenu(info);
+                }, 460);
+            }, true);
+
+            document.addEventListener('pointermove', function (ev) {
+                if (!holdTimer) return;
+                if (Math.hypot(ev.clientX - holdStartX, ev.clientY - holdStartY) > 12) {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                }
+            }, true);
+
+            ['pointerup', 'pointercancel'].forEach(evtName => {
+                document.addEventListener(evtName, function () {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                }, true);
+            });
+
+            document.addEventListener('click', function (ev) {
+                if (holdTriggered) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    holdTriggered = false;
+                }
+            }, true);
+
         })();
     </script>
 </body>

@@ -764,7 +764,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
                   )}
 
                   {!lyricsLoading && lyrics?.hasSynced && lyrics.synced.length > 0 && (
-                    <div className="space-y-5 py-14">
+                    <div className="space-y-5 py-20 px-1">
                       {lyrics.synced.map((line, i) => {
                         const dist = activeLyricIdx < 0 ? 1 : Math.abs(i - activeLyricIdx);
                         const isActive = dist === 0;
@@ -775,12 +775,15 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = (props) => {
                             ref={isActive ? activeLyricRef : undefined}
                             type="button"
                             onClick={() => onSeek(line.timeMs / 1000)}
-                            className={`mw-lyric-btn block w-full text-left leading-[1.28] tracking-tight transition-all duration-200 origin-left ${
+                            data-active={isActive ? 'true' : undefined}
+                            data-near={isNear ? 'true' : undefined}
+                            data-far={!isActive && !isNear ? 'true' : undefined}
+                            className={`mw-lyric-btn block w-full text-center leading-[1.3] tracking-tight origin-center ${
                               isActive
-                                ? 'text-[24px] sm:text-[26px] font-bold text-white'
+                                ? 'text-[23px] sm:text-[26px] font-bold text-white'
                                 : isNear
-                                  ? 'text-[20px] font-semibold text-white/45 hover:text-white/75'
-                                  : 'text-[18px] font-semibold text-white/25 hover:text-white/55'
+                                  ? 'text-[19px] font-semibold text-white/60 hover:text-white/85'
+                                  : 'text-[17px] font-semibold text-white/35 hover:text-white/60'
                             }`}
                           >
                             {line.text}

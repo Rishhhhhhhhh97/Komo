@@ -159,16 +159,86 @@
   transform: scale(0.96);
 }
 
+/* Crisp iPhone Pebble Bounce-In / Bounce-Out Motion for Kōmō Music */
+@keyframes mwPebblePopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.94);
+  }
+  66% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+#music-world-root .mw-track-row {
+  animation: mwPebblePopIn 0.36s cubic-bezier(0.32, 1.38, 0.45, 1) both;
+  transition: transform 0.28s cubic-bezier(0.32, 1.38, 0.45, 1), background 0.16s ease, border-color 0.16s ease;
+}
+#music-world-root .mw-track-row:active {
+  transform: scale(0.955);
+  transition: transform 0.1s cubic-bezier(0.4, 0, 1, 1);
+}
+
+#music-world-root .mw-btn-core {
+  transition: transform 0.28s cubic-bezier(0.32, 1.38, 0.45, 1), background 0.16s ease, opacity 0.16s ease;
+}
+#music-world-root .mw-btn-core:active {
+  transform: scale(0.88);
+  transition: transform 0.09s cubic-bezier(0.4, 0, 1, 1);
+}
+
+#music-world-root .mw-lyric-line {
+  transition: transform 0.34s cubic-bezier(0.32, 1.38, 0.45, 1), opacity 0.26s ease, color 0.26s ease;
+}
+
+/* Spotify-style GPU-only synced lyrics glow & spring scaling */
+#music-world-root .mw-lyric-btn {
+  transform: translate3d(0, 0, 0) scale(0.95);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+  will-change: transform, opacity;
+}
+#music-world-root .mw-lyric-btn[data-active="true"] {
+  transform: translate3d(0, 0, 0) scale(1.05);
+  opacity: 1;
+  text-shadow: 0 0 24px rgba(52, 211, 153, 0.36), 0 2px 12px rgba(255, 255, 255, 0.22);
+}
+#music-world-root .mw-lyric-btn[data-near="true"] {
+  transform: translate3d(0, 0, 0) scale(0.985);
+  opacity: 0.56;
+}
+#music-world-root .mw-lyric-btn[data-far="true"] {
+  transform: translate3d(0, 0, 0) scale(0.94);
+  opacity: 0.28;
+}
+#music-world-root .mw-lyric-btn:active {
+  transform: translate3d(0, 0, 0) scale(0.96);
+}
+
 html.komo-low-end .mw-spin-slow,
 html.komo-low-end .mw-eq-bar,
-html.komo-low-end .mw-skeleton {
+html.komo-low-end .mw-skeleton,
+html.komo-low-end .mw-track-row {
   animation: none !important;
+}
+html.komo-low-end #music-world-root .mw-lyric-btn[data-active="true"] {
+  text-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mw-spin-slow,
   .mw-eq-bar,
-  .mw-skeleton {
+  .mw-skeleton,
+  .mw-track-row {
     animation: none !important;
   }
+  #music-world-root .mw-lyric-btn {
+    transition: opacity 0.18s ease !important;
+    transform: none !important;
+  }
 }
+

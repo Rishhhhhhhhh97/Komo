@@ -720,37 +720,49 @@ async function sendFcmV1ToUser(
     data: payload.extraData,
   });
 
-  // 2. Send zero-key encrypted standard Web Push + optional OneSignal push (if ONESIGNAL_REST_API_KEY is set)
-  const [wpRes] = await Promise.all([
-    sendWebPushToUser(uid, {
-      kind: payload.kind,
-      title: payload.title,
-      body: payload.body,
-      callId: payload.callId,
-      roomId: payload.roomId,
-      groupId: payload.groupId,
-      fromId: payload.fromId,
-      fromName: payload.fromName,
-      isVideo,
-      icon: payload.icon,
-      clickUrl,
-      explicitSubscription: payload.explicitSubscription,
-    }),
-    sendOneSignalToUser(uid, {
-      kind: payload.kind,
-      title: payload.title,
-      body: payload.body,
-      callId: payload.callId,
-      roomId: payload.roomId,
-      groupId: payload.groupId,
-      fromId: payload.fromId,
-      fromName: payload.fromName,
-      isVideo,
-      clickUrl,
-    }),
-  ]);
+  // 2. Primary push delivery: OneSignal (single source of truth when configured — prevents double pushes)
+  const osRes = await sendOneSignalToUser(uid, {
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    callId: payload.callId,
+    roomId: payload.roomId,
+    groupId: payload.groupId,
+    fromId: payload.fromId,
+    fromName: payload.fromName,
+    isVideo,
+    clickUrl,
+  });
 
-  // 3. Optional FCM HTTP v1 (only runs if a Firebase Service Account is configured later)
+  if (osRes.configured) {
+    return {
+      ok: true,
+      sent: osRes.sent,
+      failed: 0,
+      webPushSent: 0,
+      webPushReady: false,
+      httpV1Configured: false,
+      queued: true,
+    };
+  }
+
+  // Fallback only when ONESIGNAL_REST_API_KEY is not configured in the environment
+  const wpRes = await sendWebPushToUser(uid, {
+    kind: payload.kind,
+    title: payload.title,
+    body: payload.body,
+    callId: payload.callId,
+    roomId: payload.roomId,
+    groupId: payload.groupId,
+    fromId: payload.fromId,
+    fromName: payload.fromName,
+    isVideo,
+    icon: payload.icon,
+    clickUrl,
+    explicitSubscription: payload.explicitSubscription,
+  });
+
+  // 3. Optional FCM HTTP v1 fallback (only runs if OneSignal is unset AND a Firebase Service Account is configured)
   const accessToken = await getFcmAccessToken();
   if (!accessToken) {
     return {
@@ -1844,32 +1856,151 @@ async function startServer() {
   });
 
   const PORT = Number(process.env.PORT) || 3000;
-  // Lightweight gzip compression for JSON/API responses to cut multi-user bandwidth
+  // High-efficiency Brotli + gzip compression for API JSON & static text assets
   app.use((req, res, next) => {
     const acceptEnc = String(req.headers["accept-encoding"] || "");
-    if (!acceptEnc.includes("gzip") || (!req.path.startsWith("/api/") && req.path !== "/")) {
-      return next();
-    }
+    const wantsBr = acceptEnc.includes("br");
+    const wantsGzip = acceptEnc.includes("gzip");
+    if (!wantsBr && !wantsGzip) return next();
+
+    const encodePayload = (buf: Buffer, done: (enc: string, out: Buffer) => void, fail: () => void) => {
+      if (wantsBr && typeof zlib.brotliCompress === "function") {
+        zlib.brotliCompress(
+          buf,
+          { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } },
+          (err, out) => {
+            if (!err && out) return done("br", out);
+            if (wantsGzip) {
+              zlib.gzip(buf, (gzErr, gzOut) => {
+                if (!gzErr && gzOut) return done("gzip", gzOut);
+                fail();
+              });
+            } else {
+              fail();
+            }
+          }
+        );
+      } else if (wantsGzip) {
+        zlib.gzip(buf, (err, out) => {
+          if (!err && out) return done("gzip", out);
+          fail();
+        });
+      } else {
+        fail();
+      }
+    };
+
     const origJson = res.json.bind(res);
     res.json = ((body: any) => {
       try {
+        if (res.headersSent || res.getHeader("Content-Encoding")) return origJson(body);
         const raw = JSON.stringify(body);
-        if (raw.length < 1024) {
+        if (!raw || raw.length < 1024) {
           return origJson(body);
         }
-        zlib.gzip(Buffer.from(raw, "utf8"), (err, compressed) => {
-          if (err || !compressed) return origJson(body);
-          if (res.headersSent) return;
-          res.setHeader("Content-Type", "application/json; charset=utf-8");
-          res.setHeader("Content-Encoding", "gzip");
-          res.setHeader("Vary", "Accept-Encoding");
-          res.send(compressed);
-        });
+        encodePayload(
+          Buffer.from(raw, "utf8"),
+          (enc, compressed) => {
+            if (res.headersSent) return;
+            res.setHeader("Content-Type", "application/json; charset=utf-8");
+            res.setHeader("Content-Encoding", enc);
+            res.setHeader("Vary", "Accept-Encoding");
+            res.send(compressed);
+          },
+          () => {
+            if (!res.headersSent) origJson(body);
+          }
+        );
         return res;
       } catch {
         return origJson(body);
       }
     }) as any;
+
+    const isCompressiblePath =
+      req.method === "GET" &&
+      (req.path === "/" ||
+        /\.(?:html|js|mjs|cjs|css|svg|json|webmanifest|txt|xml)$/i.test(req.path));
+    if (isCompressiblePath) {
+      const origSend = res.send.bind(res);
+      const chunks: Buffer[] = [];
+      const origWrite = res.write.bind(res);
+      const origEnd = res.end.bind(res);
+
+      const shouldSkipCompression = () => {
+        if (res.headersSent || res.getHeader("Content-Encoding")) return true;
+        const ct = String(res.getHeader("Content-Type") || "");
+        if (ct && !/(?:text\/|javascript|json|svg\+xml|manifest)/i.test(ct)) return true;
+        return false;
+      };
+
+      res.send = ((body?: any) => {
+        if (shouldSkipCompression() || body == null) return origSend(body);
+        const buf = Buffer.isBuffer(body)
+          ? body
+          : typeof body === "string"
+            ? Buffer.from(body, "utf8")
+            : null;
+        if (!buf || buf.length < 1024) return origSend(body);
+        encodePayload(
+          buf,
+          (enc, compressed) => {
+            if (res.headersSent) return;
+            res.setHeader("Content-Encoding", enc);
+            res.setHeader("Vary", "Accept-Encoding");
+            res.removeHeader("Content-Length");
+            origSend(compressed);
+          },
+          () => {
+            if (!res.headersSent) origSend(body);
+          }
+        );
+        return res;
+      }) as any;
+
+      res.write = ((chunk: any, enc?: any, cb?: any) => {
+        if (shouldSkipCompression()) return origWrite(chunk, enc, cb);
+        if (chunk != null) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof enc === "string" ? (enc as BufferEncoding) : "utf8"));
+        }
+        if (typeof enc === "function") enc();
+        else if (typeof cb === "function") cb();
+        return true;
+      }) as any;
+
+      res.end = ((chunk?: any, enc?: any, cb?: any) => {
+        if (shouldSkipCompression() && chunks.length === 0) return origEnd(chunk, enc, cb);
+        if (chunk != null && typeof chunk !== "function") {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof enc === "string" ? (enc as BufferEncoding) : "utf8"));
+        }
+        const callback = typeof chunk === "function" ? chunk : typeof enc === "function" ? enc : cb;
+        const full = Buffer.concat(chunks);
+        if (full.length < 1024 || res.getHeader("Content-Encoding")) {
+          res.write = origWrite;
+          res.end = origEnd;
+          return origEnd(full, callback);
+        }
+        encodePayload(
+          full,
+          (encoding, compressed) => {
+            res.write = origWrite;
+            res.end = origEnd;
+            if (res.headersSent) return;
+            res.setHeader("Content-Encoding", encoding);
+            res.setHeader("Vary", "Accept-Encoding");
+            res.removeHeader("Content-Length");
+            origEnd(compressed, callback);
+          },
+          () => {
+            res.write = origWrite;
+            res.end = origEnd;
+            if (!res.headersSent) origEnd(full, callback);
+          }
+        );
+        return res;
+      }) as any;
+    }
+
     next();
   });
   app.use(express.json({ limit: "25mb" }));
@@ -3083,8 +3214,55 @@ async function startServer() {
     }
   });
 
+  // Strict case-insensitive @rishabh Admin authorization middleware
+  function resolveAdminIdentity(req: express.Request): { ok: boolean; username: string; shortId: string } {
+    const hdrUser = String(req.headers["x-komo-username"] || "").trim();
+    const hdrSid = String(req.headers["x-komo-shortid"] || "").trim();
+    const qUser = String(req.query.adminUsername || req.body?.adminUsername || "").trim();
+    const qSid = String(req.query.adminShortId || req.body?.adminShortId || "").trim();
+    const claimedUser = hdrUser || qUser;
+    const claimedSid = hdrSid || qSid;
+    const ns = String(req.query.ns || req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+
+    let resolvedUsername = "";
+    const resolvedSid = claimedSid;
+
+    if (claimedSid) {
+      const reg = store.get(`${ns}_registry|${claimedSid}`);
+      const regKey = reg ? String(unwrapDoc(reg) || "") : "";
+      let userDoc = regKey ? store.get(`${ns}_users|${regKey}`) : undefined;
+      if (!userDoc) {
+        for (const [id, doc] of store.entries()) {
+          if (id.includes("_users|") && doc && String(doc.shortId || "").trim() === claimedSid) {
+            userDoc = doc;
+            break;
+          }
+        }
+      }
+      if (userDoc) {
+        resolvedUsername = String(unwrapDoc(userDoc)?.username || "").trim();
+      }
+    }
+
+    const userMatches = !claimedUser || claimedUser.toLowerCase() === resolvedUsername.toLowerCase();
+    const ok = Boolean(claimedSid && resolvedUsername.toLowerCase() === "rishabh" && userMatches);
+    return { ok, username: resolvedUsername, shortId: resolvedSid };
+  }
+
+  function requireRishabhAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+    const check = resolveAdminIdentity(req);
+    if (!check.ok) {
+      return res.status(403).json({
+        ok: false,
+        error: "Forbidden: Admin Console access is restricted to @rishabh.",
+      });
+    }
+    (req as any).komoAdmin = check;
+    return next();
+  }
+
   // ===== Ephemeral RAM-Only Device Login Log (NEVER saved in DB) =====
-  app.get("/api/admin/device-logins", (_req, res) => {
+  app.get("/api/admin/device-logins", requireRishabhAdmin, (_req, res) => {
     return res.json({
       ok: true,
       ephemeralRamOnly: true,
@@ -3093,7 +3271,7 @@ async function startServer() {
   });
 
   // ===== Admin Broadcast Official Notice =====
-  app.post("/api/admin/broadcast", (req, res) => {
+  app.post("/api/admin/broadcast", requireRishabhAdmin, (req, res) => {
     try {
       const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
       const text = String(req.body?.message || req.body?.text || "").trim().slice(0, 1200);
@@ -3121,7 +3299,7 @@ async function startServer() {
   });
 
   // ===== Authoritative Admin Users & Permanent Admin Link API =====
-  app.get("/api/admin/users", (req, res) => {
+  app.get("/api/admin/users", requireRishabhAdmin, (req, res) => {
     try {
       const nsFilter = String(req.query.ns || "").trim();
       const dedupedAll = collectDeduplicatedUsers(nsFilter || undefined);
@@ -3171,7 +3349,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/admin/graph", (req, res) => {
+  app.get("/api/admin/graph", requireRishabhAdmin, (req, res) => {
     try {
       const ns = String(req.query.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
 
@@ -3365,7 +3543,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/admin/link", (req, res) => {
+  app.get("/api/admin/link", requireRishabhAdmin, (req, res) => {
     const sid = String(req.query.shortId || "").trim();
     if (!sid) {
       const links: any[] = [];
@@ -3384,7 +3562,7 @@ async function startServer() {
     });
   });
 
-  app.post("/api/admin/link", (req, res) => {
+  app.post("/api/admin/link", requireRishabhAdmin, (req, res) => {
     try {
       const shortId = String(req.body?.shortId || "").trim().slice(0, 64);
       const username = String(req.body?.username || "").trim().slice(0, 64);
@@ -3406,7 +3584,7 @@ async function startServer() {
     }
   });
 
-  app.delete("/api/admin/link", (req, res) => {
+  app.delete("/api/admin/link", requireRishabhAdmin, (req, res) => {
     const shortId = String(req.query.shortId || req.body?.shortId || "").trim().slice(0, 64);
     if (!shortId) return res.status(400).json({ ok: false, error: "shortId required" });
     applyPut(io, ["komo_admin_links", shortId], { _explicitDelete: true });
@@ -3428,7 +3606,7 @@ async function startServer() {
     return res.json({ ok: true, ...readAppFlags() });
   });
 
-  app.post("/api/admin/app-flags", (req, res) => {
+  app.post("/api/admin/app-flags", requireRishabhAdmin, (req, res) => {
     try {
       const current = readAppFlags();
       const next = {
@@ -3817,7 +3995,7 @@ async function startServer() {
     });
   });
 
-  app.post("/api/admin/refresh-vault", (_req, res) => {
+  app.post("/api/admin/refresh-vault", requireRishabhAdmin, (_req, res) => {
     try {
       repairIncompleteUsers();
       flushDatabaseNow();
@@ -4473,22 +4651,25 @@ async function startServer() {
           ? `Sent a Snap · Scored ${gameScore} in ${filterName}!`
           : (caption ? `Snap: ${caption.slice(0, 60)}` : `Sent you a Snap (${filterName})`);
         const streakSuffix = count > 0 ? ` · 🔥 ${count}` : "";
-        sendWebPushToUser(toSid, {
+        // Fire push via OneSignal (fall back to Web Push only if OneSignal is not configured)
+        const osSnapRes = await sendOneSignalToUser(toSid, {
           kind: "message",
           title: `${fromName}${streakSuffix}`,
           body: notifBody,
           fromId: fromSid,
           fromName,
           clickUrl: "/?openSnaps=1",
-        }).catch(() => {});
-        sendOneSignalToUser(toSid, {
-          kind: "message",
-          title: `${fromName}${streakSuffix}`,
-          body: notifBody,
-          fromId: fromSid,
-          fromName,
-          clickUrl: "/?openSnaps=1",
-        }).catch(() => {});
+        }).catch(() => ({ configured: false, sent: 0 }));
+        if (!osSnapRes.configured) {
+          sendWebPushToUser(toSid, {
+            kind: "message",
+            title: `${fromName}${streakSuffix}`,
+            body: notifBody,
+            fromId: fromSid,
+            fromName,
+            clickUrl: "/?openSnaps=1",
+          }).catch(() => {});
+        }
       }
 
       return res.json({
@@ -4655,8 +4836,55 @@ async function startServer() {
     try {
       const pathArr = sanitizePath(req.body?.path);
       if (!pathArr) return res.status(400).json({ ok: false, error: "Invalid path" });
+      const prevId = pathArr.join("|");
+      const prevDoc = store.get(prevId);
       const result = applyPut(io, pathArr, req.body?.data);
       const autoAccepted = autoAcceptOfficialRequestIfNeeded(io, pathArr, req.body?.data);
+
+      // Broadcast contact_deleted / contact_blocked socket events for instant cross-device sync
+      try {
+        if (pathArr.length === 2 && pathArr[0].endsWith("_users") && req.body?.data && typeof req.body.data === "object") {
+          const safeArr = (val: any): string[] => {
+            if (Array.isArray(val)) return val.map((v) => String(v || "").trim()).filter(Boolean);
+            if (typeof val === "string") {
+              try {
+                const parsed = JSON.parse(val || "[]");
+                return Array.isArray(parsed) ? parsed.map((v) => String(v || "").trim()).filter(Boolean) : [];
+              } catch {
+                return [];
+              }
+            }
+            return [];
+          };
+          const updated = unwrapDoc(store.get(prevId));
+          const actorSid = String(updated?.shortId || "").trim();
+          const prevData = prevDoc ? unwrapDoc(prevDoc) : {};
+          if (actorSid && "deleted" in req.body.data) {
+            const oldDel = new Set(safeArr(prevData?.deleted));
+            const newDel = safeArr(updated?.deleted);
+            for (const targetSid of newDel) {
+              if (!oldDel.has(targetSid)) {
+                io.emit("contact_deleted", { actorId: actorSid, targetId: targetSid, ts: Date.now() });
+              }
+            }
+          }
+          if (actorSid && "blocked" in req.body.data) {
+            const oldBlk = new Set(safeArr(prevData?.blocked));
+            const newBlk = new Set(safeArr(updated?.blocked));
+            for (const targetSid of newBlk) {
+              if (!oldBlk.has(targetSid)) {
+                io.emit("contact_blocked", { actorId: actorSid, targetId: targetSid, blocked: true, ts: Date.now() });
+              }
+            }
+            for (const targetSid of oldBlk) {
+              if (!newBlk.has(targetSid)) {
+                io.emit("contact_blocked", { actorId: actorSid, targetId: targetSid, blocked: false, ts: Date.now() });
+              }
+            }
+          }
+        }
+      } catch {}
+
       return res.json({ ok: true, id: result.id, key: result.key, autoAccepted });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Failed to save node" });
@@ -5551,7 +5779,6 @@ async function startServer() {
         (req.path === "/" ||
           req.path.endsWith(".html") ||
           req.path === "/sw.js" ||
-          req.path === "/firebase-messaging-sw.js" ||
           req.path === "/OneSignalSDKWorker.js" ||
           req.path === "/manifest.json")
       ) {
@@ -5583,9 +5810,27 @@ async function startServer() {
     const distPath = path.join(process.cwd(), "dist");
     app.use(
       express.static(distPath, {
+        etag: true,
+        lastModified: true,
         setHeaders: (res, filePath) => {
-          if (filePath.endsWith(".html")) {
+          const norm = filePath.replace(/\\/g, "/");
+          if (
+            norm.endsWith(".html") ||
+            norm.endsWith("/sw.js") ||
+            norm.endsWith("/OneSignalSDKWorker.js") ||
+            norm.endsWith("/manifest.json")
+          ) {
             res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+            res.setHeader("Pragma", "no-cache");
+            res.setHeader("Expires", "0");
+          } else if (
+            norm.includes("/assets/") ||
+            norm.includes("/sounds/") ||
+            /\.(?:woff2?|ttf|otf|png|jpe?g|webp|gif|svg|ico|mp3|ogg|m4a)$/i.test(norm)
+          ) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else {
+            res.setHeader("Cache-Control", "public, max-age=3600");
           }
         },
       })
