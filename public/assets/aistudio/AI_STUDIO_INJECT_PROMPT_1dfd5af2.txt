@@ -1,0 +1,40 @@
+ROLE: Principal Full-Stack Engineer (Node.js / Socket.IO / WebRTC / React / Vanilla HTML).
+TASK: Inject these exact upgraded files from this folder directly into the Kōmō (https://komochat.tech) production web + VPS codebase WITHOUT modifying auth, encryption, existing contacts, or unrelated routes.
+
+FILES INCLUDED (preserve exact paths):
+1. server.ts
+   - Tightened Socket.IO heartbeat (pingInterval: 15000, pingTimeout: 10000)
+   - Multi-device user room broadcasts (socket.join("user:" + shortId))
+   - Added "presence:ping" -> broadcasts "presence:update" ({ shortId, online, device, lastSeen })
+   - Added "call:ringing_ack" relay so caller transitions CALLING -> RINGING only after real callee ACK
+   - Added "call:answered_elsewhere" + sibling cancel when one device accepts a call
+2. index.html
+   - Settings > Customization panel (localStorage "komo_customization_v1", zero-flash boot):
+     * Appearance Theme: Default Clean | Liquid Glass | OLED Midnight
+     * Blur Intensity Slider (12px–40px driving --komo-blur-px)
+     * Mood-Adaptive Chat Aura toggle (strictly OFF by default)
+     * Kinetic Message Vibes toggle (strictly OFF by default; Slam / Whisper / Neon Glow composer pills)
+   - Global Audio Focus bridge (window.KomoAudioFocus inside komoSetCallActiveState)
+   - Full-screen iPhone Liquid Glass #call-ui (backdrop-filter: blur(45px) saturate(180%), specular 1px top/left borders, spring button press)
+   - Explicit 6-state WebRTC Call State Machine (setKomoCallPhase: calling | ringing | connecting | connected | offline | conference) + background alert dispatch pill + active speaker pill
+   - High-quality video encoding default updated to 2.5 Mbps @ 30fps (maintain-framerate)
+   - Structured JSON conference_invite payload replacing raw text/HTML invites in inviteContactToMeet()
+   - 15s Socket.IO presence:ping heartbeat + call:ringing_ack + call:answered_elsewhere listeners
+3. src/music/audioFocusManager.ts (NEW)
+   - Centralized Call <-> Music Audio Focus arbitration singleton (window.KomoAudioFocus)
+   - Saves wasPlayingBeforeCall + playback time, immediately pauses music & ducks visualizers on call start/ring, restores playback with 400ms linear volume fade-in ONLY if music was playing before call
+4. src/music/audioEffectsEngine.ts (NEW)
+   - Zero-API Web Audio API 3-way filter DSP (Normal | Slowed + Reverb | 8D Bass) with CORS-safe fallback
+5. src/music/MusicWorldApp.tsx
+   - Connects audio element to audioFocusManager & KomoMusicEffectsEngine (crossOrigin = "anonymous")
+   - Persists filter mode in localStorage ("komo_music_filter_mode_v1")
+6. src/music/MusicComponents.tsx
+   - Adds Apple Liquid Glass 3-way segmented filter toggle inside FullScreenPlayer
+7. src/music/music.css
+   - Adds Liquid Glass filter styles + html.komo-audio-focus-call visualizer ducking
+
+SAFETY RULES:
+- Never hardcode ONESIGNAL_REST_API_KEY or SNAP_CAMERA_KIT_API_TOKEN.
+- Never alter database namespace NS = "wechat_clone_base_v2" or auth pinHash logic.
+- After injecting all 7 files, run:
+  cd /home/komochat/htdocs/komochat.tech && npm run lint && npm run build && pm2 restart komochat

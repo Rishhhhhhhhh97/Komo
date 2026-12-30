@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+#music-world-root {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #f8fafc;
+}
+
+/* Lock icon, button & logo vertical centering (prevents Tailwind v3 CDN vs v4 cascade shift) */
+#music-world-root svg {
+  display: block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+#music-world-root header {
+  min-height: 58px;
+}
+#music-world-root header h1,
+#music-world-root header h2,
+#music-world-root header p {
+  margin: 0;
+  line-height: 1.15;
+}
+#music-world-root .mw-btn-core {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+#music-world-root .mw-btn-core > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+#music-world-root nav button span {
+  line-height: 1;
+}
+
+.mw-hide-scroll {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.mw-hide-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes mwSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.mw-spin-slow {
+  animation: mwSpinSlow 16s linear infinite;
+}
+.mw-spin-paused {
+  animation-play-state: paused;
+}
+
+@keyframes mwShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.mw-skeleton {
+  background: linear-gradient(
+    90deg,
+    #0e0e0e 25%,
+    #1c1c1c 50%,
+    #0e0e0e 75%
+  );
+  background-size: 200% 100%;
+  animation: mwShimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes mwEqBounce {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.mw-eq-bar {
+  width: 2.5px;
+  height: 13px;
+  border-radius: 999px;
+  background: #34d399;
+  transform-origin: bottom;
+  animation: mwEqBounce 0.78s ease-in-out infinite;
+}
+.mw-eq-bar:nth-child(2) { animation-delay: 0.16s; }
+.mw-eq-bar:nth-child(3) { animation-delay: 0.32s; }
+
+/* Pure Matte AMOLED Track Rows (zero blur, zero glass) */
+.mw-track-row {
+  background: #0b0b0b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 68px;
+}
+.mw-track-row:active {
+  transform: scale(0.975);
+  background: #141414;
+}
+.mw-track-row-active {
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* Crisp matte range scrubber */
+.mw-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #242424;
+  outline: none;
+  cursor: pointer;
+}
+.mw-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: none;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.mw-scrubber:active::-webkit-slider-thumb {
+  transform: scale(1.24);
+}
+.mw-scrubber::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: none;
+}
+
+/* High-contrast crisp white/silver synchronized lyrics */
+.mw-lyric-line {
+  transition: transform 0.26s ease, opacity 0.24s ease, color 0.24s ease;
+  transform-origin: left center;
+}
+.mw-lyric-active {
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1.03);
+}
+.mw-lyric-near {
+  color: #d4d4d8;
+  opacity: 0.6;
+  transform: scale(0.985);
+}
+.mw-lyric-far {
+  color: #71717a;
+  opacity: 0.34;
+  transform: scale(0.96);
+}
+
+/* Apple-Style Liquid Glass 3-Way Audio Filter Segmented Control */
+.mw-filter-seg {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top-color: rgba(255, 255, 255, 0.22);
+  border-left-color: rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(var(--komo-blur-px, 24px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--komo-blur-px, 24px)) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+.mw-filter-pill {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, color 0.18s ease, box-shadow 0.2s ease;
+}
+.mw-filter-pill:active {
+  transform: scale(0.94);
+}
+.mw-filter-pill-active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* Global Audio Focus: immediately duck/freeze music visualizers while any call holds focus */
+html.komo-audio-focus-call .mw-eq-bar,
+html.komo-audio-focus-call .mw-spin-slow,
+html.komo-audio-focus-call #di-music-wave span {
+  animation-play-state: paused !important;
+  opacity: 0.28 !important;
+}
+
+html.komo-low-end .mw-spin-slow,
+html.komo-low-end .mw-eq-bar,
+html.komo-low-end .mw-skeleton {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mw-spin-slow,
+  .mw-eq-bar,
+  .mw-skeleton {
+    animation: none !important;
+  }
+}
