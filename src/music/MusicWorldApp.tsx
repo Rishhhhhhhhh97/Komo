@@ -198,27 +198,44 @@ function notifyAndroidMusicMetadata(
             durationMs: number,
             isPlaying: boolean
           ) => void;
+          onMusicPlay?: (
+            title: string,
+            artist: string,
+            coverImageUrl: string,
+            durationMs: number
+          ) => void;
+          onMusicPause?: () => void;
         };
       }
     ).AndroidBridge;
-    if (!bridge || typeof bridge.updateMusicMetadata !== 'function') return;
+    if (!bridge) return;
     if (!track) {
-      bridge.updateMusicMetadata('', '', '', 0, false);
+      if (typeof bridge.updateMusicMetadata === 'function') {
+        bridge.updateMusicMetadata('', '', '', 0, false);
+      }
+      if (typeof bridge.onMusicPause === 'function') {
+        bridge.onMusicPause();
+      }
       return;
     }
+    const title = track.title || 'Unknown Track';
+    const artist = track.artist || 'Komo Music';
     const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
     const durSec =
       audio && Number.isFinite(audio.duration) && audio.duration > 0
         ? audio.duration
         : track.durationSec || 0;
     const durationMs = Math.max(0, Math.round(durSec * 1000));
-    bridge.updateMusicMetadata(
-      track.title || 'Unknown Track',
-      track.artist || 'Komo Music',
-      coverImageUrl,
-      durationMs,
-      isPlaying
-    );
+    if (typeof bridge.updateMusicMetadata === 'function') {
+      bridge.updateMusicMetadata(title, artist, coverImageUrl, durationMs, isPlaying);
+    }
+    if (isPlaying) {
+      if (typeof bridge.onMusicPlay === 'function') {
+        bridge.onMusicPlay(title, artist, coverImageUrl, durationMs);
+      }
+    } else if (typeof bridge.onMusicPause === 'function') {
+      bridge.onMusicPause();
+    }
   } catch {
     // ignore on non-Android clients
   }

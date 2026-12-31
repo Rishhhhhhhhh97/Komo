@@ -411,6 +411,7 @@ async function sendWebPushToUser(
 
 const ONESIGNAL_VOICE_CALL_CHANNEL_ID = "d2e2c264-4e4c-4084-8fca-e19b5969de52";
 const ONESIGNAL_VIDEO_CALL_CHANNEL_ID = "78ab956f-a390-4f5c-a917-d89754a3048c";
+const ONESIGNAL_MESSAGES_CHANNEL_ID = "komo_messages_default";
 const oneSignalCallNotifications = new Map<string, Array<{ id: string; userId: string; ts: number }>>();
 const cancelledOneSignalCallIds = new Map<string, number>();
 const sentMissedCallNotifIds = new Map<string, number>();
@@ -419,8 +420,41 @@ const ONESIGNAL_CALL_TTL_MS = 10 * 60 * 1000;
 function getOneSignalConfig() {
   const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || "").trim();
   const appId = String(process.env.ONESIGNAL_APP_ID || "699c1640-1fe5-4912-b74f-5f7117bb3cf9").trim();
-  const authHeader = apiKey ? (apiKey.startsWith("os_v2_") ? `Key ${apiKey}` : `Basic ${apiKey}`) : "";
-  return { apiKey, appId, authHeader, configured: Boolean(apiKey && appId) };
+  const authHeader = apiKey ? `Key ${apiKey}` : "";
+  const fallbackAuthHeader = apiKey ? `Basic ${apiKey}` : "";
+  return { apiKey, appId, authHeader, fallbackAuthHeader, configured: Boolean(apiKey && appId) };
+}
+
+async function fetchOneSignalWithAuthFallback(
+  url: string,
+  init: { method: "POST" | "DELETE"; body?: string },
+  cfg: ReturnType<typeof getOneSignalConfig>
+): Promise<Response> {
+  const baseHeaders: Record<string, string> = {
+    Authorization: cfg.authHeader,
+  };
+  if (init.body !== undefined) {
+    baseHeaders["Content-Type"] = "application/json; charset=utf-8";
+  }
+  let r = await fetch(url, {
+    method: init.method,
+    headers: baseHeaders,
+    body: init.body,
+  });
+  if ((r.status === 401 || r.status === 403) && cfg.fallbackAuthHeader && cfg.fallbackAuthHeader !== cfg.authHeader) {
+    const retryHeaders: Record<string, string> = {
+      Authorization: cfg.fallbackAuthHeader,
+    };
+    if (init.body !== undefined) {
+      retryHeaders["Content-Type"] = "application/json; charset=utf-8";
+    }
+    r = await fetch(url, {
+      method: init.method,
+      headers: retryHeaders,
+      body: init.body,
+    });
+  }
+  return r;
 }
 
 function toOpaqueOneSignalExternalId(userId: string): string {
@@ -464,12 +498,10 @@ async function deleteOneSignalNotificationById(notificationId: string): Promise<
   const cleanId = String(notificationId || "").trim();
   if (!cfg.configured || !cleanId) return false;
   try {
-    const r = await fetch(
+    const r = await fetchOneSignalWithAuthFallback(
       `https://api.onesignal.com/notifications/${encodeURIComponent(cleanId)}?app_id=${encodeURIComponent(cfg.appId)}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: cfg.authHeader },
-      }
+      { method: "DELETE" },
+      cfg
     );
     if (!r.ok && r.status !== 404) {
       const errText = await r.text().catch(() => "");
@@ -494,6 +526,39 @@ async function cancelOneSignalCallNotifications(callId?: string): Promise<number
   return results.filter(Boolean).length;
 }
 
+async function sendOneSignalCallEndedPush(userId: string, callId?: string): Promise<void> {
+  const cfg = getOneSignalConfig();
+  const externalIds = buildOneSignalExternalIds(userId);
+  const callKey = String(callId || "").trim();
+  if (!cfg.configured || externalIds.length === 0 || !callKey) return;
+  const endedPayload: Record<string, any> = {
+    app_id: cfg.appId,
+    target_channel: "push",
+    include_aliases: { external_id: externalIds },
+    content_available: true,
+    priority: 10,
+    ttl: 30,
+    data: {
+      type: "call_ended",
+      callId: callKey,
+      call_id: callKey,
+    },
+  };
+  try {
+    const r = await fetchOneSignalWithAuthFallback(
+      "https://api.onesignal.com/notifications",
+      { method: "POST", body: JSON.stringify(endedPayload) },
+      cfg
+    );
+    if (!r.ok) {
+      const errText = await r.text().catch(() => "");
+      console.warn("[OneSignal] Call ended silent push rejected:", r.status, errText.slice(0, 160));
+    }
+  } catch (err) {
+    console.warn("[OneSignal] Call ended silent push error:", err instanceof Error ? err.message : String(err));
+  }
+}
+
 async function sendMissedCallOneSignalNotification(
   userId: string,
   info: { callId: string; fromId?: string; fromName?: string; isVideo?: boolean }
@@ -505,8 +570,9 @@ async function sendMissedCallOneSignalNotification(
   if (sentMissedCallNotifIds.has(callId)) return;
   sentMissedCallNotifIds.set(callId, Date.now());
 
-  // 1. Always cancel the active ringing call notification FIRST so ringing stops immediately.
+  // 1. Always cancel the active ringing call notification and send silent call_ended push FIRST so Android stops ringing immediately.
   await cancelOneSignalCallNotifications(callId);
+  await sendOneSignalCallEndedPush(uid, callId);
 
   // 2. Send a separate standard Missed Call notification WITHOUT either call channel ID or priority 10.
   const cfg = getOneSignalConfig();
@@ -518,6 +584,7 @@ async function sendMissedCallOneSignalNotification(
     app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: externalIds },
+    android_channel_id: ONESIGNAL_MESSAGES_CHANNEL_ID,
     collapse_id: `missed_${callId}`,
     headings: { en: isVideo ? "Missed Video Call" : "Missed Voice Call" },
     contents: {
@@ -537,14 +604,11 @@ async function sendMissedCallOneSignalNotification(
   };
 
   try {
-    const r = await fetch("https://api.onesignal.com/notifications", {
-      method: "POST",
-      headers: {
-        Authorization: cfg.authHeader,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(missedPayload),
-    });
+    const r = await fetchOneSignalWithAuthFallback(
+      "https://api.onesignal.com/notifications",
+      { method: "POST", body: JSON.stringify(missedPayload) },
+      cfg
+    );
     if (!r.ok) {
       const errText = await r.text().catch(() => "");
       console.warn("[OneSignal] Missed call send rejected:", r.status, errText.slice(0, 180));
@@ -563,6 +627,7 @@ async function sendOneSignalToUser(
     callId?: string;
     roomId?: string;
     groupId?: string;
+    chatId?: string;
     fromId?: string;
     fromName?: string;
     callerAvatar?: string;
@@ -573,7 +638,10 @@ async function sendOneSignalToUser(
   const cfg = getOneSignalConfig();
   const callKey = String(payload.callId || payload.roomId || "").trim();
   if (payload.kind === "call_cancelled") {
-    if (callKey) await cancelOneSignalCallNotifications(callKey);
+    if (callKey) {
+      await cancelOneSignalCallNotifications(callKey);
+      await sendOneSignalCallEndedPush(userId, callKey);
+    }
     return { sent: 0, configured: cfg.configured };
   }
   if (!cfg.configured) {
@@ -596,12 +664,13 @@ async function sendOneSignalToUser(
   const safeCallerName = String(payload.fromName || payload.title || "Komo User").trim().slice(0, 64);
   const safeCallerAvatar = sanitizeOneSignalAvatar(payload.callerAvatar, baseOrigin);
   const callType = isVideo ? "video_call" : "voice_call";
+  const chatId = String(payload.chatId || payload.groupId || payload.fromId || "").trim();
 
   const safeHeading = isCall
-    ? (isVideo ? `${safeCallerName} · Video Call` : `${safeCallerName} · Voice Call`)
-    : (String(payload.title || "").trim().slice(0, 80) || "New Message");
+    ? safeCallerName
+    : (safeCallerName || "New Message");
   const safeContent = isCall
-    ? (isVideo ? "Incoming video call on Komo" : "Incoming voice call on Komo")
+    ? (isVideo ? "Incoming Video Call..." : "Incoming Voice Call...")
     : (String(payload.body || "").trim().slice(0, 160) || "You have a new message on Komo");
 
   const callOpenUrl = `${baseOrigin}/?openCall=${encodeURIComponent(callKey || "active")}&isVideo=${isVideo ? "1" : "0"}`;
@@ -609,6 +678,9 @@ async function sendOneSignalToUser(
     app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: externalIds },
+    android_channel_id: isCall
+      ? (isVideo ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID : ONESIGNAL_VOICE_CALL_CHANNEL_ID)
+      : ONESIGNAL_MESSAGES_CHANNEL_ID,
     headings: { en: safeHeading },
     contents: { en: safeContent },
     url: isCall ? callOpenUrl : `${baseOrigin}/`,
@@ -629,7 +701,9 @@ async function sendOneSignalToUser(
         }
       : {
           type: "message",
-          kind: payload.kind,
+          kind: "message",
+          senderName: safeCallerName,
+          chatId,
           fromId: String(payload.fromId || ""),
           fromName: safeCallerName,
           sound: "slipping.mp3",
@@ -641,11 +715,8 @@ async function sendOneSignalToUser(
   }
 
   if (isCall) {
-    oneSignalPayload.android_channel_id = isVideo
-      ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID
-      : ONESIGNAL_VOICE_CALL_CHANNEL_ID;
     oneSignalPayload.priority = 10;
-    oneSignalPayload.ttl = 45;
+    oneSignalPayload.ttl = 30;
     oneSignalPayload.android_visibility = 1;
     oneSignalPayload.android_sound = "strict";
     if (callKey) {
@@ -663,14 +734,11 @@ async function sendOneSignalToUser(
   }
 
   try {
-    const r = await fetch("https://api.onesignal.com/notifications", {
-      method: "POST",
-      headers: {
-        Authorization: cfg.authHeader,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(oneSignalPayload),
-    });
+    const r = await fetchOneSignalWithAuthFallback(
+      "https://api.onesignal.com/notifications",
+      { method: "POST", body: JSON.stringify(oneSignalPayload) },
+      cfg
+    );
     if (r.ok) {
       const resJson = (await r.json().catch(() => null)) as { id?: string } | null;
       const notificationId = resJson?.id ? String(resJson.id).trim() : "";
@@ -705,6 +773,7 @@ async function sendFcmV1ToUser(
     callId?: string;
     roomId?: string;
     groupId?: string;
+    chatId?: string;
     fromId?: string;
     fromName?: string;
     callerAvatar?: string;
@@ -767,6 +836,7 @@ async function sendFcmV1ToUser(
     callId: payload.callId,
     roomId: payload.roomId,
     groupId: payload.groupId,
+    chatId: payload.chatId,
     fromId: payload.fromId,
     fromName: payload.fromName,
     callerAvatar: payload.callerAvatar || payload.icon,
@@ -3834,12 +3904,15 @@ async function startServer() {
       callId: req.body?.callId ? String(req.body.callId).slice(0, 128) : undefined,
       roomId: req.body?.roomId ? String(req.body.roomId).slice(0, 128) : undefined,
       groupId: req.body?.groupId ? String(req.body.groupId).slice(0, 64) : undefined,
+      chatId: req.body?.chatId ? String(req.body.chatId).slice(0, 128) : undefined,
       fromId: req.body?.fromId ? String(req.body.fromId).slice(0, 64) : undefined,
-      fromName: req.body?.callerName
-        ? String(req.body.callerName).slice(0, 60)
-        : req.body?.fromName
-          ? String(req.body.fromName).slice(0, 60)
-          : undefined,
+      fromName: req.body?.senderName
+        ? String(req.body.senderName).slice(0, 60)
+        : req.body?.callerName
+          ? String(req.body.callerName).slice(0, 60)
+          : req.body?.fromName
+            ? String(req.body.fromName).slice(0, 60)
+            : undefined,
       callerAvatar: req.body?.callerAvatar ? String(req.body.callerAvatar).slice(0, 2048) : undefined,
       isVideo: Boolean(req.body?.isVideo || kind === "video_call"),
     });

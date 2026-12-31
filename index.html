@@ -3261,7 +3261,7 @@
             transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, opacity 0.16s ease;
         }
         .di-ctrl-btn iconify-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
-        .di-ctrl-btn:active { transform: scale(0.94); }
+        .di-ctrl-btn:active { transform: scale(0.95); }
         .di-ctrl-btn.is-active { background: #ffffff; color: #0b0d12; }
         .di-ctrl-btn.is-muted { background: #ef4444; border-color: rgba(248, 113, 113, 0.4); color: #ffffff; }
         .mini-wave {
@@ -5438,11 +5438,11 @@
         window._komoOneSignalLogin = async function (rawUserId) {
           try {
             if (!rawUserId || isLocalPreviewHost()) return;
-            var extId = await hashOpaqueId(rawUserId);
-            if (!extId || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
+            var directUid = String(rawUserId).trim();
+            if (!directUid || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
             window.OneSignalDeferred.push(async function (OneSignal) {
               try {
-                if (OneSignal && typeof OneSignal.login === "function") await OneSignal.login(extId);
+                if (OneSignal && typeof OneSignal.login === "function") await OneSignal.login(directUid);
               } catch (_) {}
             });
           } catch (_) {}
@@ -8693,9 +8693,14 @@
                 </div>
                 <p id="vid-top-timer" class="text-[11px] text-white/80 tabular-nums mt-0.5">0:00</p>
             </div>
-            <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Flip camera">
-                <iconify-icon icon="lucide:switch-camera" class="text-lg"></iconify-icon>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="vid-top-pip-btn" onclick="triggerVideoCallPip()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Picture-in-Picture" title="Picture-in-Picture">
+                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-lg"></iconify-icon>
+                </button>
+                <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Flip camera">
+                    <iconify-icon icon="lucide:switch-camera" class="text-lg"></iconify-icon>
+                </button>
+            </div>
         </div>
 
         <!-- Incoming Video Call Controls -->
@@ -10814,6 +10819,44 @@
         });
         window.addEventListener('load', () => {
             if (typeof currentUser !== 'undefined' && currentUser) notifyAndroidBridgeLogin(currentUser);
+        });
+
+        function notifyAndroidCallStarted(peerName, isVideo) {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.onCallStarted === 'function') {
+                    window.AndroidBridge.onCallStarted(String(peerName || 'Contact'), Boolean(isVideo));
+                }
+            } catch (_) {}
+        }
+        function notifyAndroidCallAnswered() {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.onCallAnswered === 'function') {
+                    window.AndroidBridge.onCallAnswered();
+                }
+            } catch (_) {}
+        }
+        function notifyAndroidCallEnded() {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.onCallEnded === 'function') {
+                    window.AndroidBridge.onCallEnded();
+                }
+            } catch (_) {}
+        }
+        function triggerVideoCallPip() {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.enterPiP === 'function') {
+                    window.AndroidBridge.enterPiP();
+                    return;
+                }
+            } catch (_) {}
+            if (typeof minimizeVideoCall === 'function') minimizeVideoCall(false);
+        }
+        window.triggerVideoCallPip = triggerVideoCallPip;
+        window.addEventListener('komo:pip-change', (ev) => {
+            try {
+                const inPip = Boolean(ev && ev.detail);
+                document.documentElement.classList.toggle('komo-native-pip', inPip);
+            } catch (_) {}
         });
 
         function checkNativeAnswerCallParam() {
@@ -15775,6 +15818,28 @@
             if (replyPayload) outPayload.replyTo = JSON.stringify(replyPayload);
             gun.get(nodeName).set(outPayload);
 
+            if (currentChatId && currentChatId !== 'community' && !isGroupChatId(currentChatId)) {
+                try {
+                    const previewText = typeof formatKomoPreviewText === 'function'
+                        ? formatKomoPreviewText(plainText)
+                        : String(plainText || 'New message').slice(0, 120);
+                    fetch('/api/push/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            toId: currentChatId,
+                            kind: 'message',
+                            title: currentUser.username || 'New Message',
+                            body: previewText,
+                            fromId: currentUser.shortId,
+                            fromName: currentUser.username || 'Komo User',
+                            senderName: currentUser.username || 'Komo User',
+                            chatId: currentChatId
+                        })
+                    }).catch(() => {});
+                } catch (_) {}
+            }
+
             if (replyingToMsg) cancelReplyMsg();
             setChatInputText('');
         }
@@ -18917,32 +18982,10 @@
                 }
             } catch (e) {}
 
-            // 3. Rich MediaSession metadata + multi-size artwork (works reliably on OnePlus lock screen & notification shade!)
+            // 3. Determine active call mode (do NOT overwrite Komo Music MediaSession metadata during calls)
             const isMeet = Boolean(typeof meetJoined !== 'undefined' && meetJoined);
             const isVid = !isMeet && Boolean(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId);
             const modeLabel = isMeet ? 'Conference Call' : (isVid ? 'Video Call' : 'Voice Call');
-            try {
-                if ('mediaSession' in navigator) {
-                    if (typeof MediaMetadata === 'function') {
-                        navigator.mediaSession.metadata = new MediaMetadata({
-                            title: `${peerName || 'Contact'} · ${modeLabel}`,
-                            artist: (meta && meta.enterpriseName) ? meta.enterpriseName : 'Kōmō Call',
-                            album: 'Kōmō · Active in Background',
-                            artwork: _buildCallMediaArtwork(dp)
-                        });
-                    }
-                    navigator.mediaSession.playbackState = 'playing';
-                    const endActive = () => {
-                        if (typeof meetJoined !== 'undefined' && meetJoined) leaveMeetRoom(false);
-                        else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) endVideoCall(false);
-                        else endCall(false);
-                    };
-                    try { navigator.mediaSession.setActionHandler('hangup', endActive); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('stop', endActive); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('pause', () => { resumeCallAudioIfNeeded(); }); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('play', () => resumeCallAudioIfNeeded()); } catch (e) {}
-                }
-            } catch (e) {}
 
             // 4. Native Android WebView / Capacitor Foreground Service hook (no-op on web/PWA)
             try {
@@ -19001,16 +19044,6 @@
                 if (callKeepaliveCtx) { callKeepaliveCtx.close().catch(() => {}); callKeepaliveCtx = null; }
             } catch (e) {}
             if (typeof stopVoiceCallPip === 'function') stopVoiceCallPip();
-            try {
-                if ('mediaSession' in navigator) {
-                    navigator.mediaSession.playbackState = 'none';
-                    navigator.mediaSession.metadata = null;
-                    try { navigator.mediaSession.setActionHandler('hangup', null); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('stop', null); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('pause', null); } catch (e) {}
-                    try { navigator.mediaSession.setActionHandler('play', null); } catch (e) {}
-                }
-            } catch (e) {}
             if (!_hasAnyLiveCall() && typeof window.komoRestoreMusicMediaSession === 'function') {
                 try { window.komoRestoreMusicMediaSession(); } catch (e) {}
             }
@@ -19243,6 +19276,12 @@
         window.stopVoiceCallPip = stopVoiceCallPip;
 
         async function toggleVoiceCallPip() {
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.enterPiP === 'function') {
+                    window.AndroidBridge.enterPiP();
+                    return;
+                }
+            } catch (_) {}
             const vid = document.getElementById('voice-pip-video');
             if (document.pictureInPictureElement && document.pictureInPictureElement === vid) {
                 await stopVoiceCallPip();
@@ -19516,6 +19555,7 @@
                 return;
             }
             showCallScreen(displayName, resolvedDp, 'Incoming voice call...', true, meta);
+            notifyAndroidCallStarted(displayName, false);
             startRingtonePlayback('incoming');
             komoHaptic('ring');
             if (document.visibilityState !== 'visible' || ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0')) {
@@ -19574,6 +19614,7 @@
                                 stopRingtonePlayback();
                                 currentIncomingCall = null;
                                 komoSetCallActiveState(false);
+                                notifyAndroidCallEnded();
                                 hideCallScreen();
                                 showToast('Missed Call', 'Caller ended before you answered');
                             }
@@ -19581,6 +19622,7 @@
                                 stopRingtonePlayback();
                                 _vidIncomingData = null;
                                 komoSetCallActiveState(false);
+                                notifyAndroidCallEnded();
                                 const vui = document.getElementById('video-call-ui');
                                 if (vui) vui.classList.add('hidden');
                                 showToast('Missed Video Call', 'Caller ended before you answered');
@@ -19631,6 +19673,7 @@
             updateMuteVisual();
             updateHoldVisual();
             acquireCallWakeLock();
+            notifyAndroidCallAnswered();
             startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
 
             document.getElementById('call-incoming-controls').classList.add('hidden');
@@ -19704,6 +19747,7 @@
             if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
             playCallEndedBeep();
             komoSetCallActiveState(false);
+            if (!activeCallId && !_vidActiveCallId && !meetJoined) notifyAndroidCallEnded();
             hideCallScreen();
         }
 
@@ -19739,6 +19783,7 @@
             updateHoldVisual();
             acquireCallWakeLock();
             komoSetCallActiveState(true);
+            notifyAndroidCallStarted(contactName, false);
             startCallKeepalive(contactName, dp, cachedPeer);
             ensureFreshRtcConfig();
 
@@ -19950,7 +19995,10 @@
             _voiceFocusEnabled = false;
             teardownVoiceFocusGraph();
             updateVoiceFocusButtonsUI();
-            if (!_vidActiveCallId && !meetJoined) komoSetCallActiveState(false);
+            if (!_vidActiveCallId && !meetJoined) {
+                komoSetCallActiveState(false);
+                notifyAndroidCallEnded();
+            }
             syncDynamicIslandCall();
             popNavLayer('call-screen', false);
             stopRingtonePlayback();
@@ -23346,6 +23394,12 @@
 
         async function enterMeetPip() {
             if (!meetJoined) return;
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.enterPiP === 'function') {
+                    window.AndroidBridge.enterPiP();
+                    return;
+                }
+            } catch (_) {}
             // Try native OS Picture-in-Picture first when a live video element is ready;
             // always fall back seamlessly to Kōmō's draggable floating PiP card (#meet-mini-pip).
             const src = _pickBestMeetPipVideoSource();
@@ -24011,6 +24065,7 @@
 
             showVideoOverlay(displayName, dp, 'Opening camera...', false, meta);
             komoSetCallActiveState(true);
+            notifyAndroidCallStarted(displayName, true);
             notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(displayName, dp, meta);
@@ -24116,6 +24171,7 @@
                 return;
             }
             komoSetCallActiveState(true);
+            notifyAndroidCallStarted(displayName, true);
             notifyNativePipRatio('portrait');
             showVideoOverlay(displayName, data.fromDp || defaultDP, 'Incoming Video Call...', true, meta);
             startRingtonePlayback('incoming');
@@ -24179,6 +24235,7 @@
             document.getElementById('vid-status-text').innerText = 'Opening camera...';
             setVidQualityTag('Connecting', 'amber');
             komoSetCallActiveState(true);
+            notifyAndroidCallAnswered();
             notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(inc.fromName || 'Video Call', inc.fromDp || defaultDP, {});
@@ -24403,7 +24460,10 @@
             _voiceFocusEnabled = false;
             teardownVoiceFocusGraph();
             updateVoiceFocusButtonsUI();
-            if (!activeCallId && !meetJoined) komoSetCallActiveState(false);
+            if (!activeCallId && !meetJoined) {
+                komoSetCallActiveState(false);
+                notifyAndroidCallEnded();
+            }
             stopRingtonePlayback();
             if (_vidTimerInt) { clearInterval(_vidTimerInt); _vidTimerInt = null; }
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
@@ -31197,14 +31257,32 @@
             animation: komoHeartRing 0.56s var(--komo-spring-smooth) forwards;
         }
 
-        /* 6. Camera-Centric Dynamic Island Smooth Spring Upgrade */
+        /* 6. Sleek GPU-Only Dynamic Island Transitions (120 FPS, Zero Layout Thrash) */
         #komo-dynamic-island {
             transition:
-                width 0.44s var(--komo-spring-bounce),
-                height 0.42s var(--komo-spring-bounce),
-                border-radius 0.36s var(--komo-spring-smooth),
-                transform 0.42s var(--komo-spring-bounce),
-                box-shadow 0.3s ease !important;
+                transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        /* Native Android Picture-in-Picture Mode: Show Only Clean Remote Video Stream */
+        html.komo-native-pip header,
+        html.komo-native-pip nav.tab-bar,
+        html.komo-native-pip #view-main,
+        html.komo-native-pip #komo-dynamic-island,
+        html.komo-native-pip #vid-local-pip,
+        html.komo-native-pip #vid-active-controls,
+        html.komo-native-pip #vid-incoming-controls,
+        html.komo-native-pip #video-call-ui > div.absolute.top-0,
+        html.komo-native-pip #video-mini-pip {
+            display: none !important;
+        }
+        html.komo-native-pip #video-call-ui {
+            inset: 0 !important;
+            background: #000 !important;
+        }
+        html.komo-native-pip #vid-remote-video {
+            width: 100vw !important;
+            height: 100vh !important;
+            object-fit: cover !important;
         }
 
         /* 7. Incoming Call Screen Breathing Halo Animation */
