@@ -11590,7 +11590,8 @@
                 const dx = e.clientX - startX;
                 const dy = e.clientY - startY;
                 if (!isDragging) {
-                    if (Math.hypot(dx, dy) < 6) return;
+                    // 14px threshold so natural finger drift on Android taps NEVER gets treated as a drag!
+                    if (Math.hypot(dx, dy) < 14) return;
                     isDragging = true;
                     window._diJustDragged = true;
                     if (dragClearTimer) { clearTimeout(dragClearTimer); dragClearTimer = null; }
@@ -11625,6 +11626,13 @@
                     }
                     if (dragClearTimer) clearTimeout(dragClearTimer);
                     dragClearTimer = setTimeout(() => { window._diJustDragged = false; dragClearTimer = null; }, 220);
+                } else if (e.type === 'pointerup' && island.classList.contains('island-call')) {
+                    // Direct tap handler on pointerup so Android/TWA WebView never swallows the click!
+                    const t = e.target;
+                    const hitCtrl = t && t.closest && t.closest('.di-ctrl-btn, button');
+                    if (!hitCtrl && typeof window.handleDynamicIslandCallTap === 'function') {
+                        window.handleDynamicIslandCallTap();
+                    }
                 }
             };
 
@@ -11682,8 +11690,12 @@
             }, ms);
         }
 
+        let _diLastCallTapAt = 0;
         window.handleDynamicIslandCallTap = function () {
             if (window._diJustDragged) return;
+            const now = Date.now();
+            if (now - _diLastCallTapAt < 320) return;
+            _diLastCallTapAt = now;
             const island = document.getElementById('komo-dynamic-island');
             if (!island || !island.classList.contains('island-call')) return;
             komoHaptic('light');
@@ -11886,11 +11898,11 @@
         }
 
         function expandActiveIslandCall() {
-            if (typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized) {
+            if (typeof meetJoined !== 'undefined' && meetJoined) {
                 if (typeof expandMeetRoom === 'function') expandMeetRoom();
                 return;
             }
-            if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) {
+            if ((typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) || (typeof _vidIncomingData !== 'undefined' && _vidIncomingData)) {
                 if (typeof expandVideoCall === 'function') expandVideoCall();
                 return;
             }
@@ -20053,9 +20065,11 @@
             isCallMinimized = true;
             popNavLayer('call-screen', fromPop);
             const ui = document.getElementById('call-ui');
+            if (_hideCallUiTimer) { clearTimeout(_hideCallUiTimer); _hideCallUiTimer = null; }
             if (ui) {
                 ui.classList.add('translate-y-full');
-                setTimeout(() => {
+                _hideCallUiTimer = setTimeout(() => {
+                    _hideCallUiTimer = null;
                     if (isCallMinimized) {
                         ui.classList.add('hidden');
                         ui.classList.remove('flex');
@@ -20609,15 +20623,9 @@
                     offer: offerStr,
                     ts: Date.now()
                 };
-                // 1. Instant direct Socket.IO relay (zero DP bloat, zero clock-skew drops, equal priority!)
+                // 1. Instant direct Socket.IO relay + 1s ack-timeout push backup (catches stale/half-open mobile sockets!)
                 try {
-                    const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                    if (s && s.connected) {
-                        s.emit('call:invite', invitePayload, (res) => {
-                            if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
-                        });
-                    } else {
-                        if (s) s.emit('call:invite', invitePayload);
+                    const sendCallPushFallback = () => {
                         fetch('/api/push/send', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -20632,10 +20640,24 @@
                                 isVideo: false
                             })
                         }).catch(() => {});
+                    };
+                    const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                    if (s && s.connected) {
+                        let ackDone = false;
+                        const ackTimer = setTimeout(() => { if (!ackDone) sendCallPushFallback(); }, 1000);
+                        s.emit('call:invite', invitePayload, (res) => {
+                            ackDone = true;
+                            clearTimeout(ackTimer);
+                            if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
+                            else if (!res || !res.ok) sendCallPushFallback();
+                        });
+                    } else {
+                        if (s) s.emit('call:invite', invitePayload);
+                        sendCallPushFallback();
                     }
                 } catch (_) {}
                 // 2. Persisted inbox backup (catches background/reconnecting users)
-                await gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
+                gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
 
                 listenRemoteIce(activeCallId, 'callee');
 
@@ -24413,12 +24435,11 @@
         let _vidQualityLastChangeAt = 0;
 
         function _getCleanTierSpec(tier, isPortrait) {
-            // EVERY width & height is STRICTLY divisible by 64 (and 32 and 16!) AND uniform ~9:16 / 16:9 ratio!
-            // Eliminates Android MediaCodec NV12/I420 chroma-stride rainbow/green tearing on ALL chipsets!
-            if (tier >= 4) return isPortrait ? { w: 448, h: 768, bps: 1400000, fps: 30 } : { w: 768, h: 448, bps: 1400000, fps: 30 };
-            if (tier === 3) return isPortrait ? { w: 384, h: 640, bps: 950000, fps: 30 } : { w: 640, h: 384, bps: 950000, fps: 30 };
-            if (tier === 2) return isPortrait ? { w: 320, h: 576, bps: 580000, fps: 30 } : { w: 576, h: 320, bps: 580000, fps: 30 };
-            return isPortrait ? { w: 256, h: 448, bps: 340000, fps: 30 } : { w: 448, h: 256, bps: 340000, fps: 30 };
+            // Exact proven rainbow-free mod-16 tiers (zero green/yellow/rainbow tearing + crisp quality!)
+            if (tier >= 4) return isPortrait ? { w: 720, h: 1280, bps: 1650000, fps: 30 } : { w: 1280, h: 720, bps: 1650000, fps: 30 };
+            if (tier === 3) return isPortrait ? { w: 480, h: 640, bps: 950000, fps: 30 } : { w: 640, h: 480, bps: 950000, fps: 30 };
+            if (tier === 2) return isPortrait ? { w: 368, h: 640, bps: 480000, fps: 30 } : { w: 640, h: 368, bps: 480000, fps: 30 };
+            return isPortrait ? { w: 320, h: 480, bps: 260000, fps: 24 } : { w: 480, h: 320, bps: 260000, fps: 24 };
         }
 
         function updateCleanColorButtonUI() {
@@ -24430,19 +24451,19 @@
             btn.classList.toggle('!bg-white/10', !_vidCleanColorEnabled);
             btn.classList.toggle('!border-white/15', !_vidCleanColorEnabled);
             btn.classList.toggle('!text-white/60', !_vidCleanColorEnabled);
-            btn.title = _vidCleanColorEnabled ? 'Clean Color ON (Zero rainbow glitch · Mod-64 locked)' : 'Clean Color OFF (Direct HW camera)';
+            btn.title = _vidCleanColorEnabled ? 'Clean Color ON (Zero rainbow glitch)' : 'Clean Color OFF (Direct HW camera)';
         }
 
         function _syncCleanCanvasDimensions() {
             if (!_vidCleanCanvas || !_vidCleanSrcVideo) return;
-            const vw = _vidCleanSrcVideo.videoWidth || 384;
+            const vw = _vidCleanSrcVideo.videoWidth || 480;
             const vh = _vidCleanSrcVideo.videoHeight || 640;
             const isPortrait = vh >= vw;
             const spec = _getCleanTierSpec(_vidCleanTier, isPortrait);
             if (_vidCleanCanvas.width !== spec.w || _vidCleanCanvas.height !== spec.h) {
                 _vidCleanCanvas.width = spec.w;
                 _vidCleanCanvas.height = spec.h;
-                _vidCleanCrop.cw = 0; // force crop recompute
+                _vidCleanCrop.cw = 0;
             }
         }
 
@@ -24452,32 +24473,21 @@
             const vw = _vidCleanSrcVideo.videoWidth;
             const vh = _vidCleanSrcVideo.videoHeight;
             if (!vw || !vh) return;
+            _syncCleanCanvasDimensions();
             const cw = _vidCleanCanvas.width;
             const ch = _vidCleanCanvas.height;
-            if (_vidCleanCrop.vw !== vw || _vidCleanCrop.vh !== vh || _vidCleanCrop.cw !== cw || _vidCleanCrop.ch !== ch) {
-                const isPortrait = vh >= vw;
-                const spec = _getCleanTierSpec(_vidCleanTier, isPortrait);
-                if (cw !== spec.w || ch !== spec.h) {
-                    _vidCleanCanvas.width = spec.w;
-                    _vidCleanCanvas.height = spec.h;
-                }
-                const ncw = _vidCleanCanvas.width;
-                const nch = _vidCleanCanvas.height;
-                const srcRatio = vw / vh;
-                const dstRatio = ncw / nch;
-                let sx = 0, sy = 0, sw = vw, sh = vh;
-                if (srcRatio > dstRatio) {
-                    sw = Math.round(vh * dstRatio);
-                    sx = Math.round((vw - sw) / 2);
-                } else if (srcRatio < dstRatio) {
-                    sh = Math.round(vw / dstRatio);
-                    sy = Math.round((vh - sh) / 2);
-                }
-                _vidCleanCrop = { vw, vh, cw: ncw, ch: nch, sx, sy, sw, sh };
+            const srcRatio = vw / vh;
+            const dstRatio = cw / ch;
+            let sx = 0, sy = 0, sw = vw, sh = vh;
+            if (srcRatio > dstRatio) {
+                sw = Math.round(vh * dstRatio);
+                sx = Math.round((vw - sw) / 2);
+            } else if (srcRatio < dstRatio) {
+                sh = Math.round(vw / dstRatio);
+                sy = Math.round((vh - sh) / 2);
             }
             try {
-                const c = _vidCleanCrop;
-                _vidCleanCtx.drawImage(_vidCleanSrcVideo, c.sx, c.sy, c.sw, c.sh, 0, 0, c.cw, c.ch);
+                _vidCleanCtx.drawImage(_vidCleanSrcVideo, sx, sy, sw, sh, 0, 0, cw, ch);
             } catch (_) {}
         }
 
@@ -24490,10 +24500,11 @@
                     _scheduleCleanColorPump();
                 });
             } else {
+                const targetMs = _vidCleanTier <= 1 ? 42 : 33;
                 _vidCleanTimer = setTimeout(() => {
                     _drawCleanColorFrame();
                     _scheduleCleanColorPump();
-                }, 33);
+                }, targetMs);
             }
         }
 
@@ -24502,17 +24513,13 @@
             teardownCleanColorPipeline();
             try {
                 _vidCleanCanvas = document.createElement('canvas');
-                _vidCleanCanvas.width = 384;
+                _vidCleanCanvas.width = 480;
                 _vidCleanCanvas.height = 640;
-                // Double-buffered CPU-safe RGBA context (NO desynchronized race -> ZERO half-frame rainbow tearing!)
-                _vidCleanCtx = _vidCleanCanvas.getContext('2d', { alpha: false, willReadFrequently: true })
-                    || _vidCleanCanvas.getContext('2d', { alpha: false })
-                    || _vidCleanCanvas.getContext('2d');
+                _vidCleanCtx = _vidCleanCanvas.getContext('2d', { alpha: false, desynchronized: true }) || _vidCleanCanvas.getContext('2d');
                 if (!_vidCleanCtx || typeof _vidCleanCanvas.captureStream !== 'function') {
                     teardownCleanColorPipeline();
                     return null;
                 }
-                try { _vidCleanCtx.imageSmoothingEnabled = true; _vidCleanCtx.imageSmoothingQuality = 'low'; } catch (_) {}
                 _vidCleanSrcVideo = document.createElement('video');
                 _vidCleanSrcVideo.muted = true;
                 _vidCleanSrcVideo.playsInline = true;
@@ -24520,16 +24527,13 @@
                 _vidCleanSrcVideo.disablePictureInPicture = true;
                 _vidCleanSrcVideo.setAttribute('playsinline', '');
                 _vidCleanSrcVideo.setAttribute('webkit-playsinline', '');
-                // Keep 2x2 mounted offscreen in DOM so Android WebView/TWA NEVER throttles frame pump!
-                _vidCleanSrcVideo.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
+                _vidCleanSrcVideo.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
                 try { document.body.appendChild(_vidCleanSrcVideo); } catch (_) {}
                 _vidCleanSrcStream = new MediaStream([rawTrack]);
                 _vidCleanSrcVideo.srcObject = _vidCleanSrcStream;
                 _vidCleanSrcVideo.play().catch(() => {});
                 _vidCleanActive = true;
-                _vidCleanTier = 3; // start clean & rock-steady at 384x640@30fps (divisible by 64!), then LOCK by ping!
-                _vidCleanCrop = { vw: 0, vh: 0, cw: 0, ch: 0, sx: 0, sy: 0, sw: 0, sh: 0 };
-                // Proven rainbow-free steady 30fps captureStream!
+                _vidCleanTier = 3; // start crisp & rainbow-free at 480x640@30, then LOCK by ping!
                 _vidCleanOutStream = _vidCleanCanvas.captureStream(30);
                 _vidCleanOutTrack = _vidCleanOutStream.getVideoTracks()[0] || null;
                 if (_vidCleanOutTrack) {
@@ -24611,11 +24615,10 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            // High-FPS mod-16 capture cascade: prefers 848x480 / 640x480 @ 60fps so Android Camera2 stays locked
-            // at true 30-60 FPS even indoors (1280x720 drops many phone sensors to 15-20 FPS in indoor lighting!)
+            // Universal mod-16 HD capture cascade (exact proven rainbow-free source!)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 640, max: 1280 }, height: { ideal: 480, max: 720 }, frameRate: { ideal: 30, min: 24, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 60 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 } } },
                 { audio: audioCfg, video: true }
             ];
@@ -24714,16 +24717,16 @@
                     if (cname === 'h264' || cname === 'vp8') {
                         let fStr = fm[2]
                             .replace(/;?x-google-(?:start|min|max)-bitrate=\d+/gi, '');
-                        fStr += ';x-google-min-bitrate=250;x-google-start-bitrate=650;x-google-max-bitrate=1800';
+                        fStr += ';x-google-min-bitrate=180;x-google-start-bitrate=700;x-google-max-bitrate=2200';
                         lines[i] = `a=fmtp:${fm[1]} ${fStr}`;
                     }
                 }
                 const bandIdx = lines.findIndex((l, idx) => idx > mIdx && idx < mEnd && /^b=AS:/i.test(l));
                 if (bandIdx >= 0) {
-                    lines[bandIdx] = 'b=AS:1800';
+                    lines[bandIdx] = 'b=AS:2200';
                 } else {
                     const insertAt = lines[mIdx + 1] && lines[mIdx + 1].startsWith('c=') ? mIdx + 2 : mIdx + 1;
-                    lines.splice(insertAt, 0, 'b=AS:1800');
+                    lines.splice(insertAt, 0, 'b=AS:2200');
                 }
                 return lines.join('\r\n');
             } catch (_) {
@@ -24734,12 +24737,10 @@
         function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps, overrideScaleDown) {
             try {
                 const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1400000 };
-                // Match Clean-Color captureStream(30) 1:1 with constant 30fps (zero frame variance, zero rainbow!).
-                // Direct HW mode (Clean Color OFF) still supports up to 60fps.
-                const maxFps = _vidCleanActive ? 30 : Math.max(30, Math.min(60, overrideFps || prefs.fps || 60));
-                const targetBitrate = Math.min(1800000, Math.max(300000, overrideBitrate || dims.maxBitrate || 950000));
-                // Clean-Color canvas handles mod-64 resolution scaling cleanly, so encoder scale stays 1.0!
+                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1650000 };
+                const maxFps = Math.max(24, Math.min(_vidCleanActive ? 30 : 60, overrideFps || (_vidCleanActive ? 30 : (prefs.fps || 30))));
+                const targetBitrate = Math.min(2200000, Math.max(240000, overrideBitrate || dims.maxBitrate || 1200000));
+                // Clean-Color canvas handles resolution scaling in crisp mod-16 steps, so encoder scale stays 1.0!
                 const scaleDown = _vidCleanActive ? 1.0 : ((overrideScaleDown && overrideScaleDown >= 1.9) ? 2.0 : 1.0);
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
@@ -25382,7 +25383,7 @@
             notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(displayName, dp, meta);
-            await ensureFreshRtcConfig();
+            ensureFreshRtcConfig();
 
             try {
                 _vidLocalStream = await getSmoothHDVideoStream(_vidFacingMode);
@@ -25462,13 +25463,7 @@
                 ts: Date.now()
             };
             try {
-                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                if (s && s.connected) {
-                    s.emit('call:invite', vidInvitePayload, (res) => {
-                        if (res && res.busy) handleRemoteCallBusy(_vidActiveCallId, res.mode || 'audio');
-                    });
-                } else {
-                    if (s) s.emit('call:invite', vidInvitePayload);
+                const sendVidPushFallback = () => {
                     fetch('/api/push/send', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -25483,9 +25478,23 @@
                             isVideo: true
                         })
                     }).catch(() => {});
+                };
+                const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
+                if (s && s.connected) {
+                    let ackDone = false;
+                    const ackTimer = setTimeout(() => { if (!ackDone) sendVidPushFallback(); }, 1000);
+                    s.emit('call:invite', vidInvitePayload, (res) => {
+                        ackDone = true;
+                        clearTimeout(ackTimer);
+                        if (res && res.busy) handleRemoteCallBusy(_vidActiveCallId, res.mode || 'audio');
+                        else if (!res || !res.ok) sendVidPushFallback();
+                    });
+                } else {
+                    if (s) s.emit('call:invite', vidInvitePayload);
+                    sendVidPushFallback();
                 }
             } catch (_) {}
-            await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put(vidInvitePayload);
+            gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put(vidInvitePayload);
 
             if (_vidRingTimeout) clearTimeout(_vidRingTimeout);
             _vidRingTimeout = setTimeout(() => {
@@ -25592,7 +25601,7 @@
                 return;
             }
 
-            await ensureFreshRtcConfig();
+            ensureFreshRtcConfig();
             _vidPc = createVideoPC(_vidActiveCallId, 'callee');
             await attachLocalStreamToVideoPC(_vidPc, _vidLocalStream);
 
