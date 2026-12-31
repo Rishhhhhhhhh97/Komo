@@ -103,6 +103,24 @@
                 }
             });
 
+            socket.on('user:updated', (pkt) => {
+                if (typeof window.handleRemoteUserUpdated === 'function') {
+                    window.handleRemoteUserUpdated(pkt);
+                }
+            });
+
+            socket.on('contact_deleted', (pkt) => {
+                if (typeof window.handleRemoteContactDeleted === 'function') {
+                    window.handleRemoteContactDeleted(pkt);
+                }
+            });
+
+            socket.on('contact_blocked', (pkt) => {
+                if (typeof window.handleRemoteContactBlocked === 'function') {
+                    window.handleRemoteContactBlocked(pkt);
+                }
+            });
+
             return socket;
         }
         window.getKomoSocket = getSocket;
@@ -7105,6 +7123,35 @@
                         <iconify-icon icon="lucide:chevron-right" class="text-slate-400 text-xl shrink-0"></iconify-icon>
                     </button>
 
+                    <button type="button" class="w-full text-left p-5 flex justify-between items-center gap-4 hover:bg-green-50/40 transition-colors" onclick="openChangeUsernamePrompt()">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                <iconify-icon icon="lucide:at-sign" class="text-xl"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-[15.5px] text-slate-900">Change Username</h3>
+                                <p id="setting-username-desc" class="text-xs text-slate-500 mt-0.5 truncate">Updates live for everyone across Kōmō</p>
+                            </div>
+                        </div>
+                        <iconify-icon icon="lucide:chevron-right" class="text-slate-400 text-xl shrink-0"></iconify-icon>
+                    </button>
+
+                    <div class="p-5 space-y-3">
+                        <button type="button" class="w-full text-left flex justify-between items-center gap-4" onclick="toggleBlockedUsersPanel()">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-10 h-10 rounded-2xl bg-red-50 border border-red-200/70 flex items-center justify-center text-red-500 shrink-0">
+                                    <iconify-icon icon="lucide:ban" class="text-xl"></iconify-icon>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="font-bold text-[15.5px] text-slate-900">Blocked Users</h3>
+                                    <p id="setting-blocked-count" class="text-xs text-slate-500 mt-0.5 truncate">0 blocked · Tap to manage &amp; unblock</p>
+                                </div>
+                            </div>
+                            <iconify-icon id="setting-blocked-chevron" icon="lucide:chevron-down" class="text-slate-400 text-xl shrink-0 transition-transform"></iconify-icon>
+                        </button>
+                        <div id="setting-blocked-list" class="hidden space-y-2 pt-1"></div>
+                    </div>
+
                     <button type="button" class="w-full text-left p-5 flex justify-between items-center gap-4 hover:bg-green-50/40 transition-colors" onclick="initiatePINUpdate()">
                         <div class="flex items-center gap-3.5 min-w-0">
                             <div class="w-10 h-10 rounded-2xl bg-green-50 border border-green-200/70 flex items-center justify-center text-green-600 shrink-0">
@@ -7300,6 +7347,9 @@
                             <div class="flex items-center gap-1.5 min-w-0">
                                 <h2 id="my-name" class="text-xl font-bold text-slate-900 truncate">User</h2>
                                 <span id="my-blue-tick" class="hidden inline-flex items-center shrink-0"></span>
+                                <button type="button" onclick="event.stopPropagation(); openChangeUsernamePrompt();" class="w-7 h-7 rounded-full hover:bg-emerald-500/15 flex items-center justify-center text-slate-500 hover:text-emerald-600 shrink-0 bouncy-tap" aria-label="Change username" title="Change Username">
+                                    <iconify-icon icon="lucide:pencil" class="text-xs"></iconify-icon>
+                                </button>
                             </div>
                             <p id="my-enterprise-label" class="hidden text-xs font-semibold text-sky-600 truncate mt-0.5"></p>
                             <div class="text-slate-500 text-sm flex items-center gap-2 mt-0.5 flex-wrap">
@@ -8950,6 +9000,14 @@
                 </button>
                 <button type="button" id="prof-btn-call" class="glass-btn py-3 rounded-2xl text-emerald-700 font-bold text-sm flex items-center justify-center gap-1.5">
                     <iconify-icon icon="lucide:phone"></iconify-icon> Voice Call
+                </button>
+            </div>
+            <div id="prof-extra-actions" class="hidden grid grid-cols-2 gap-2.5">
+                <button type="button" id="prof-btn-add" class="glass-btn py-2.5 rounded-2xl text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5 bouncy-tap">
+                    <iconify-icon icon="lucide:user-plus"></iconify-icon> <span>Add Contact</span>
+                </button>
+                <button type="button" id="prof-btn-block" class="glass-btn py-2.5 rounded-2xl text-amber-600 font-bold text-xs flex items-center justify-center gap-1.5 bouncy-tap">
+                    <iconify-icon icon="lucide:ban"></iconify-icon> <span id="prof-block-label">Block</span>
                 </button>
             </div>
         </div>
@@ -10967,7 +11025,10 @@
         function finishLoginWithRecord(data, toastTitle = 'Successful Log In') {
             currentUser = hydrateCurrentUserFromRecord(data);
             customWallpaper = '';
-            try { customNames = typeof data.aliases === 'string' ? JSON.parse(data.aliases || '{}') : (data.aliases || {}); } catch (e) { customNames = {}; }
+            try {
+                const parsedAliases = typeof data.aliases === 'string' ? JSON.parse(data.aliases || '{}') : (data.aliases || {});
+                customNames = (parsedAliases && typeof parsedAliases === 'object') ? parsedAliases : {};
+            } catch (e) { customNames = {}; }
             applyWallpaper();
             saveLocal();
             notifyAndroidBridgeLogin(currentUser);
@@ -11942,6 +12003,9 @@
             
             gun.get(nodeName).map().on((data, mid) => {
                 if (!data || !data.text) return;
+                const clearCutoff = typeof getChatClearedAt === 'function' ? getChatClearedAt(nodeName, contactId) : 0;
+                const msgTs = Number(data.ts || data.timestamp || 0);
+                if (clearCutoff > 0 && msgTs > 0 && msgTs <= clearCutoff) return;
                 const isMe = data.senderId === currentUser.shortId;
 
                 // Always keep latest message preview fresh for instant Chats list
@@ -12146,12 +12210,79 @@
                         }
                     }
 
-                    // Merge full authoritative account bundle (restores contacts, groups, inbox requests & lastMsg previews after logout)
+                    // Merge full authoritative account bundle (restores contacts, groups, inbox requests, aliases, clear cutoffs & lastMsg previews)
                     if (bundleRes && bundleRes.ok) {
+                        // 1) Sync authoritative chatClears map (per-user clear chat timestamps)
+                        if (bundleRes.chatClears && typeof bundleRes.chatClears === 'object') {
+                            try {
+                                const ccKey = 'komo_chat_clears_' + currentUser.shortId;
+                                const localCc = JSON.parse(localStorage.getItem(ccKey) || '{}') || {};
+                                const mergedCc = { ...localCc };
+                                Object.keys(bundleRes.chatClears).forEach(k => {
+                                    const sTs = Number(bundleRes.chatClears[k] || 0);
+                                    if (sTs > Number(mergedCc[k] || 0)) mergedCc[k] = sTs;
+                                });
+                                currentUser.chatClears = mergedCc;
+                                localStorage.setItem(ccKey, JSON.stringify(mergedCc));
+                                window._komoChatClears = mergedCc;
+                            } catch (_) {}
+                        }
+                        // 2) Merge persistent server aliases (nicknames) without ever wiping local-only ones
+                        try {
+                            const srvAliasesRaw = bundleRes.aliases || (bundleRes.user && bundleRes.user.aliases);
+                            const srvAliases = (typeof srvAliasesRaw === 'string')
+                                ? JSON.parse(srvAliasesRaw || '{}')
+                                : (srvAliasesRaw && typeof srvAliasesRaw === 'object' ? srvAliasesRaw : {});
+                            if (!customNames || typeof customNames !== 'object') customNames = {};
+                            const missingOnServer = {};
+                            let aliasChanged = false;
+                            Object.keys(srvAliases).forEach(k => {
+                                const sv = String(srvAliases[k] || '').trim();
+                                if (sv && customNames[k] !== sv) {
+                                    customNames[k] = sv;
+                                    aliasChanged = true;
+                                }
+                            });
+                            Object.keys(customNames).forEach(k => {
+                                const lv = String(customNames[k] || '').trim();
+                                if (lv && !srvAliases[k]) missingOnServer[k] = lv;
+                            });
+                            if (aliasChanged) dirty = true;
+                            if (Object.keys(missingOnServer).length > 0) {
+                                fetch('/api/users/alias', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: '_bulk', alias: '', bulk: missingOnServer })
+                                }).catch(() => {});
+                            }
+                        } catch (_) {}
+                        // 3) Sync deleted & blocked arrays from server before merging contacts
+                        if (bundleRes.user) {
+                            const safeParseList = (v) => {
+                                if (Array.isArray(v)) return v.map(x => String(x || '').trim()).filter(Boolean);
+                                if (typeof v === 'string') { try { const p = JSON.parse(v || '[]'); return Array.isArray(p) ? p.map(x => String(x || '').trim()).filter(Boolean) : []; } catch (_) { return []; } }
+                                return [];
+                            };
+                            const srvDel = safeParseList(bundleRes.user.deleted);
+                            const srvBlk = safeParseList(bundleRes.user.blocked);
+                            if (JSON.stringify(srvDel) !== JSON.stringify(currentUser.deleted || [])) {
+                                currentUser.deleted = srvDel;
+                                dirty = true;
+                            }
+                            if (JSON.stringify(srvBlk) !== JSON.stringify(currentUser.blocked || [])) {
+                                currentUser.blocked = srvBlk;
+                                dirty = true;
+                            }
+                            if (bundleRes.user.username && bundleRes.user.username !== currentUser.username) {
+                                currentUser.username = bundleRes.user.username;
+                                const mn = document.getElementById('my-name');
+                                if (mn) mn.innerText = currentUser.username;
+                                dirty = true;
+                            }
+                        }
                         if (Array.isArray(bundleRes.contactIds)) {
-                            const mergedContacts = [...new Set([...(currentUser.contacts || []), ...bundleRes.contactIds])];
                             const delSet = new Set(currentUser.deleted || []);
-                            const filteredContacts = mergedContacts.filter(sid => sid && !delSet.has(sid));
+                            const filteredContacts = [...new Set(bundleRes.contactIds)].filter(sid => sid && !delSet.has(sid));
                             if (JSON.stringify(filteredContacts) !== JSON.stringify(currentUser.contacts)) {
                                 currentUser.contacts = filteredContacts;
                                 dirty = true;
@@ -12212,6 +12343,9 @@
                                 if (!lm) return;
                                 const isGrp = String(cid).startsWith('grp_');
                                 const secret = isGrp ? cid : [currentUser.shortId, cid].sort().join('_');
+                                const nodeKey = isGrp ? `${NS}_chat_group_${cid}` : `${NS}_chat_private_${secret}`;
+                                const cutoff = typeof getChatClearedAt === 'function' ? getChatClearedAt(nodeKey, cid) : 0;
+                                if (cutoff > 0 && Number(lm.ts || 0) <= cutoff) return;
                                 const label = decodeAccountBundlePreview(lm.text, secret, lm.deletedForAll);
                                 setLastMsgPreview(cid, label, lm.ts, lm.isMe);
                             });
@@ -12230,20 +12364,11 @@
                         (currentUser.contacts || []).forEach(sid => setupGlobalMessageListenerForContact(sid));
                         renderContacts();
                         renderChats();
+                        if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
                     }
 
                     if (dirty) {
                         saveLocal();
-                        try {
-                            const healKey = getMyUserKey();
-                            if (healKey) {
-                                gun.get(`${NS}_users`).get(healKey).put({
-                                    contacts: JSON.stringify(currentUser.contacts || []),
-                                    joinedGroups: JSON.stringify(currentUser.joinedGroups || []),
-                                    leftGroups: JSON.stringify(currentUser.leftGroups || [])
-                                });
-                            }
-                        } catch (_) {}
                         refreshMyVerificationUI();
                         const bioEl = document.getElementById('my-bio-text');
                         if (bioEl) bioEl.innerText = currentUser.bio || 'Tap to add a short bio';
@@ -12289,12 +12414,20 @@
                 const dpChanged = (liveDpTs > curDpTs) || (liveUser.dpCleared === true && !currentUser.dpCleared) || (liveUser.dp && liveUser.dp !== currentUser.dp && liveUser.dp !== defaultDP);
                 const changed =
                     dpChanged ||
+                    (typeof liveUser.username === 'string' && liveUser.username && liveUser.username !== currentUser.username) ||
                     !!liveUser.verifiedBlueTick !== !!currentUser.verifiedBlueTick ||
                     (liveUser.enterpriseName || '') !== (currentUser.enterpriseName || '') ||
                     (liveUser.blueTickStatus || 'none') !== (currentUser.blueTickStatus || 'none') ||
                     (typeof liveUser.bio === 'string' && liveUser.bio !== (currentUser.bio || ''));
                 if (changed) {
                     const wasVerified = !!currentUser.verifiedBlueTick;
+                    if (typeof liveUser.username === 'string' && liveUser.username && liveUser.username !== currentUser.username) {
+                        currentUser.username = liveUser.username;
+                        const mn = document.getElementById('my-name');
+                        if (mn) mn.innerText = currentUser.username;
+                        const sd = document.getElementById('setting-username-desc');
+                        if (sd) sd.innerText = `@${currentUser.username} · Updates live for everyone`;
+                    }
                     if (dpChanged) {
                         currentUser.dpCleared = !!liveUser.dpCleared;
                         currentUser.dpUpdatedAt = Math.max(curDpTs, liveDpTs);
@@ -12360,47 +12493,63 @@
 
             if(!currentUser.deleted) currentUser.deleted = [];
             
-            // Listen for requests
+            // Listen for requests (handles fresh adds & re-adds after delete/block seamlessly)
             gun.get(`${NS}_inbox_${currentUser.shortId}`).map().on((data, senderId) => {
-                if(data && (data.status === 'pending' || data.status === 'sent_pending' || data.status === 'accepted')) {
-                    if(currentUser.deleted && currentUser.deleted.includes(senderId)) return;
+                if (!data || !senderId || senderId === currentUser.shortId) return;
+                if (data.status === 'deleted') {
+                    if (pendingRequests[senderId]) delete pendingRequests[senderId];
+                    if (sentRequests[senderId]) delete sentRequests[senderId];
+                    renderChats();
+                    return;
+                }
+                if (data.status === 'pending' || data.status === 'sent_pending' || data.status === 'accepted' || data.status === 'auto_add') {
                     setContactCache(senderId, data);
                 }
-                if(data && data.status === 'pending') {
-                    if(!currentUser.contacts.includes(senderId)) {
+                if (data.status === 'pending') {
+                    // Always show incoming request even if previously deleted, so user can accept & re-add
+                    if (!currentUser.contacts.includes(senderId)) {
                         pendingRequests[senderId] = data;
                         renderChats();
                     }
-                } else if(data && data.status === 'sent_pending') {
-                    if(!currentUser.contacts.includes(senderId)) {
+                } else if (data.status === 'sent_pending') {
+                    if (Array.isArray(currentUser.deleted) && currentUser.deleted.includes(senderId)) {
+                        currentUser.deleted = currentUser.deleted.filter(id => id !== senderId);
+                    }
+                    if (!currentUser.contacts.includes(senderId)) {
                         sentRequests[senderId] = data;
                         renderChats();
                     }
-                } else if(data && (data.status === 'accepted' || data.status === 'auto_add')) {
-                    if(pendingRequests[senderId]) delete pendingRequests[senderId];
-                    if(sentRequests[senderId]) delete sentRequests[senderId];
-                    
-                    if(currentUser.deleted && currentUser.deleted.includes(senderId)) {
-                        if (data.status === 'auto_add') {
+                } else if (data.status === 'accepted' || data.status === 'auto_add') {
+                    const hadSent = !!sentRequests[senderId];
+                    if (pendingRequests[senderId]) delete pendingRequests[senderId];
+                    if (sentRequests[senderId]) delete sentRequests[senderId];
+
+                    if (Array.isArray(currentUser.deleted) && currentUser.deleted.includes(senderId)) {
+                        if (data.status === 'auto_add' || data.readd || hadSent) {
                             currentUser.deleted = currentUser.deleted.filter(id => id !== senderId);
                         } else {
                             return;
                         }
                     }
-                    
-                    if(!currentUser.contacts.includes(senderId)) {
+                    if (Array.isArray(currentUser.blocked) && (data.readd || hadSent)) {
+                        currentUser.blocked = currentUser.blocked.filter(id => id !== senderId);
+                    }
+
+                    if (!currentUser.contacts.includes(senderId)) {
                         currentUser.contacts.push(senderId);
                         saveLocal();
                         gun.get(`${NS}_users`).get(getMyUserKey()).put({
                             contacts: JSON.stringify(currentUser.contacts),
-                            deleted: JSON.stringify(currentUser.deleted || [])
+                            deleted: JSON.stringify(currentUser.deleted || []),
+                            blocked: JSON.stringify(currentUser.blocked || [])
                         });
                         setupGlobalMessageListenerForContact(senderId);
                         renderContacts();
+                        if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
                     }
-                    
+
                     if (data.status === 'auto_add') {
-                        gun.get(`${NS}_inbox_${currentUser.shortId}`).get(senderId).put({ status: 'accepted' });
+                        gun.get(`${NS}_inbox_${currentUser.shortId}`).get(senderId).put({ status: 'accepted', readd: true });
                         const ts = Date.now();
                         const mix = [currentUser.shortId, senderId].sort().join('_');
                         gun.get(`${NS}_chat_private_${mix}`).get('msg_'+ts).put({
@@ -12408,15 +12557,16 @@
                              senderId: senderId,
                              text: 'Added you as a contact via QR scan.',
                              timestamp: ts,
+                             ts,
                              senderName: data.username,
                              senderDp: data.dp || defaultDP
                         });
                     }
 
                     renderChats();
-                } else if(data && data.status === 'rejected') {
-                    if(pendingRequests[senderId]) delete pendingRequests[senderId];
-                    if(sentRequests[senderId]) delete sentRequests[senderId];
+                } else if (data.status === 'rejected') {
+                    if (pendingRequests[senderId]) delete pendingRequests[senderId];
+                    if (sentRequests[senderId]) delete sentRequests[senderId];
                     renderChats();
                 }
             });
@@ -12496,6 +12646,7 @@
             lastMsgMap = {};
             _rehydrateBatchDone = false;
             _groupsListenersAttached = false;
+            window._komoChatClears = null;
             document.documentElement.classList.remove('komo-has-session');
             try {
                 localStorage.removeItem('komo_session_exp');
@@ -13407,59 +13558,310 @@
             }, 190);
         }
 
+        // ===== Per-User Clear Chat Cutoffs & Live Sync Helpers =====
+        function _loadChatClearsMap() {
+            if (!currentUser || !currentUser.shortId) return {};
+            if (window._komoChatClears && typeof window._komoChatClears === 'object') return window._komoChatClears;
+            try {
+                const raw = JSON.parse(localStorage.getItem('komo_chat_clears_' + currentUser.shortId) || '{}') || {};
+                const merged = { ...(currentUser.chatClears && typeof currentUser.chatClears === 'object' ? currentUser.chatClears : {}), ...raw };
+                window._komoChatClears = merged;
+                return merged;
+            } catch (_) {
+                window._komoChatClears = {};
+                return window._komoChatClears;
+            }
+        }
+        function getChatClearedAt(nodeName, chatId) {
+            const map = _loadChatClearsMap();
+            const t1 = nodeName ? Number(map[nodeName] || 0) : 0;
+            const t2 = chatId ? Number(map[chatId] || 0) : 0;
+            return Math.max(t1, t2);
+        }
+        function saveChatClearTimestamp(nodeName, chatId, ts) {
+            if (!currentUser || !currentUser.shortId) return;
+            const val = Number(ts || Date.now());
+            const map = _loadChatClearsMap();
+            if (nodeName) map[nodeName] = Math.max(Number(map[nodeName] || 0), val);
+            if (chatId) map[chatId] = Math.max(Number(map[chatId] || 0), val);
+            window._komoChatClears = map;
+            currentUser.chatClears = map;
+            try { localStorage.setItem('komo_chat_clears_' + currentUser.shortId, JSON.stringify(map)); } catch (_) {}
+            saveLocal();
+        }
+        window.getChatClearedAt = getChatClearedAt;
+        window.saveChatClearTimestamp = saveChatClearTimestamp;
+
+        function handleRemoteUserUpdated(pkt) {
+            if (!pkt || !pkt.shortId || !pkt.username) return;
+            const sid = String(pkt.shortId);
+            const nextU = String(pkt.username);
+            if (windowContactCache[sid]) {
+                windowContactCache[sid].username = nextU;
+                if (pkt.userKey) windowContactCache[sid].userKey = pkt.userKey;
+            } else {
+                setContactCache(sid, { shortId: sid, username: nextU, userKey: pkt.userKey || nextU, dp: pkt.dp || '' });
+            }
+            if (pendingRequests[sid]) pendingRequests[sid].username = nextU;
+            if (sentRequests[sid]) sentRequests[sid].username = nextU;
+            if (currentUser && currentUser.shortId === sid) {
+                currentUser.username = nextU;
+                const mn = document.getElementById('my-name');
+                if (mn) mn.innerText = nextU;
+                const qm = document.getElementById('qr-modal-name');
+                if (qm) qm.innerText = nextU;
+                const sd = document.getElementById('setting-username-desc');
+                if (sd) sd.innerText = `@${nextU} · Updates live for everyone`;
+                saveLocal();
+            }
+            if (currentChatId === sid && !customNames[sid]) {
+                const ct = document.getElementById('chat-title');
+                if (ct) ct.innerText = nextU;
+            }
+            if (typeof _activeProfileSid !== 'undefined' && _activeProfileSid === sid && typeof applyProfileDetails === 'function') {
+                applyProfileDetails(sid, windowContactCache[sid]);
+            }
+            renderContacts();
+            renderChats();
+            if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
+            if (currentChatId && typeof renderMessages === 'function') renderMessages();
+        }
+        window.handleRemoteUserUpdated = handleRemoteUserUpdated;
+
+        function handleRemoteContactDeleted(pkt) {
+            if (!pkt || !currentUser || !currentUser.shortId) return;
+            const mySid = currentUser.shortId;
+            if (pkt.actorId !== mySid && pkt.targetId !== mySid) return;
+            const otherId = pkt.actorId === mySid ? pkt.targetId : pkt.actorId;
+            if (!otherId) return;
+            const wasInContacts = Array.isArray(currentUser.contacts) && currentUser.contacts.includes(otherId);
+            currentUser.contacts = (currentUser.contacts || []).filter(id => id !== otherId);
+            if (!Array.isArray(currentUser.deleted)) currentUser.deleted = [];
+            if (!currentUser.deleted.includes(otherId)) currentUser.deleted.push(otherId);
+            if (pendingRequests[otherId]) delete pendingRequests[otherId];
+            if (sentRequests[otherId]) delete sentRequests[otherId];
+            unreadChats.delete(otherId);
+            saveLocal();
+            if (currentChatId === otherId) {
+                closeChat();
+                if (pkt.actorId !== mySid) {
+                    const who = customNames[otherId] || (windowContactCache[otherId] && windowContactCache[otherId].username) || 'Contact';
+                    showToast('Contact Removed', `${who} removed you from contacts.`, 'info');
+                }
+            } else if (wasInContacts && pkt.actorId !== mySid) {
+                const who = customNames[otherId] || (windowContactCache[otherId] && windowContactCache[otherId].username) || 'Contact';
+                showToast('Contact Removed', `${who} removed you from contacts.`, 'info');
+            }
+            renderContacts();
+            renderChats();
+            if (typeof _activeProfileSid !== 'undefined' && _activeProfileSid === otherId && typeof applyProfileDetails === 'function') {
+                applyProfileDetails(otherId, windowContactCache[otherId] || {});
+            }
+        }
+        window.handleRemoteContactDeleted = handleRemoteContactDeleted;
+
+        function handleRemoteContactBlocked(pkt) {
+            if (!pkt || !currentUser || !currentUser.shortId) return;
+            if (pkt.actorId === currentUser.shortId && pkt.targetId) {
+                if (!Array.isArray(currentUser.blocked)) currentUser.blocked = [];
+                if (pkt.blocked) {
+                    if (!currentUser.blocked.includes(pkt.targetId)) currentUser.blocked.push(pkt.targetId);
+                } else {
+                    currentUser.blocked = currentUser.blocked.filter(id => id !== pkt.targetId);
+                }
+                saveLocal();
+                renderContacts();
+                renderChats();
+                if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
+                if (currentChatId === pkt.targetId && typeof renderMessages === 'function') renderMessages();
+            }
+        }
+        window.handleRemoteContactBlocked = handleRemoteContactBlocked;
+
+        function openChangeUsernamePrompt() {
+            if (!currentUser || !currentUser.shortId) return;
+            showPrompt("Change Username", "3–24 chars (a-z, 0-9, ., _, -). Updates live for everyone.", currentUser.username || '', false, async (val) => {
+                if (val === null) return;
+                const clean = String(val).trim().toLowerCase().replace(/^@/, '');
+                if (!/^[a-z0-9._-]{3,24}$/.test(clean)) {
+                    showToast("Invalid Username", "Use 3–24 chars: letters, numbers, dot, underscore or hyphen.", 'error');
+                    return;
+                }
+                if (clean === String(currentUser.username || '').toLowerCase()) return;
+                try {
+                    const res = await fetch('/api/users/change-username', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, newUsername: clean })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok) {
+                        showToast("Cannot Change", data.error || "Username update failed.", 'error');
+                        return;
+                    }
+                    handleRemoteUserUpdated(data);
+                    showToast("Username Updated", `Everyone now sees @${data.username}`, 'success');
+                } catch (_) {
+                    showToast("Network Error", "Could not update username right now.", 'error');
+                }
+            });
+        }
+        window.openChangeUsernamePrompt = openChangeUsernamePrompt;
+
+        function toggleBlockedUsersPanel() {
+            const list = document.getElementById('setting-blocked-list');
+            const chev = document.getElementById('setting-blocked-chevron');
+            if (!list) return;
+            const opening = list.classList.contains('hidden');
+            list.classList.toggle('hidden', !opening);
+            if (chev) chev.style.transform = opening ? 'rotate(180deg)' : '';
+            if (opening) renderBlockedUsersList();
+        }
+        window.toggleBlockedUsersPanel = toggleBlockedUsersPanel;
+
+        function renderBlockedUsersList() {
+            const countEl = document.getElementById('setting-blocked-count');
+            const listEl = document.getElementById('setting-blocked-list');
+            const blockedIds = (currentUser && Array.isArray(currentUser.blocked)) ? [...new Set(currentUser.blocked.filter(Boolean))] : [];
+            if (countEl) {
+                countEl.innerText = blockedIds.length === 0
+                    ? '0 blocked · Tap to manage & unblock'
+                    : `${blockedIds.length} blocked · Tap to manage & unblock`;
+            }
+            if (!listEl) return;
+            if (blockedIds.length === 0) {
+                listEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-3 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40">No blocked users.</div>';
+                return;
+            }
+            listEl.innerHTML = blockedIds.map(sid => {
+                const c = windowContactCache[sid] || {};
+                const dName = customNames[sid] || c.username || ('komo_' + sid);
+                const dp = c.dp || defaultDP;
+                return `
+                    <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/70 dark:border-white/10">
+                        <img src="${dp}" alt="${escapeHtml(dName)}" class="w-9 h-9 rounded-full object-cover border border-white shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(dName)}</div>
+                            <div class="text-[11px] text-slate-400 truncate">komo_${escapeHtml(sid)}</div>
+                        </div>
+                        <button type="button" onclick="unblockUserById('${sid}')" class="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 bouncy-tap">Unblock</button>
+                    </div>
+                `;
+            }).join('');
+        }
+        window.renderBlockedUsersList = renderBlockedUsersList;
+
+        async function setBlockStateForUser(sid, shouldBlock) {
+            if (!currentUser || !sid) return;
+            if (!Array.isArray(currentUser.blocked)) currentUser.blocked = [];
+            if (shouldBlock) {
+                if (!currentUser.blocked.includes(sid)) currentUser.blocked.push(sid);
+            } else {
+                currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
+            }
+            saveLocal();
+            try {
+                const res = await fetch('/api/contacts/block', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: sid, blocked: !!shouldBlock })
+                });
+                if (!res.ok) {
+                    gun.get(`${NS}_users`).get(getMyUserKey()).put({ blocked: JSON.stringify(currentUser.blocked) });
+                }
+            } catch (_) {
+                gun.get(`${NS}_users`).get(getMyUserKey()).put({ blocked: JSON.stringify(currentUser.blocked) });
+            }
+            renderContacts();
+            renderChats();
+            renderBlockedUsersList();
+            const blockBtn = document.getElementById('btn-block-contact');
+            if (blockBtn && currentChatId === sid) {
+                blockBtn.innerText = shouldBlock ? 'Unblock Contact' : 'Block Contact';
+                blockBtn.classList.toggle('text-red-500', !!shouldBlock);
+                blockBtn.classList.toggle('text-gray-700', !shouldBlock);
+            }
+            if (currentChatId === sid && typeof renderMessages === 'function') renderMessages();
+            if (typeof _activeProfileSid !== 'undefined' && _activeProfileSid === sid && typeof applyProfileDetails === 'function') {
+                applyProfileDetails(sid, windowContactCache[sid] || {});
+            }
+        }
+        window.setBlockStateForUser = setBlockStateForUser;
+
+        function unblockUserById(sid, btnEl) {
+            if (!currentUser || !sid) return;
+            setBlockStateForUser(sid, false).then(() => {
+                showToast("Contact Unblocked", "They can now message and call you again.", 'success');
+                if (btnEl) {
+                    const isFriend = Array.isArray(currentUser.contacts) && currentUser.contacts.includes(sid);
+                    const targetMeta = windowContactCache[sid] || {};
+                    const uname = String(targetMeta.username || sid);
+                    btnEl.innerText = isFriend ? 'Chat' : 'Add';
+                    btnEl.className = isFriend
+                        ? 'px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200 text-green-700 font-bold text-xs bouncy-tap shrink-0'
+                        : 'px-3.5 py-1.5 rounded-full bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow-sm bouncy-tap shrink-0';
+                    btnEl.onclick = isFriend
+                        ? () => { closeFindUsersModal(); openChat(sid, uname); }
+                        : () => addUserBySearch(sid, uname, btnEl);
+                }
+            });
+        }
+        window.unblockUserById = unblockUserById;
+
         function blockContactById(sid) {
-            if(!currentUser.blocked) currentUser.blocked = [];
+            if (!currentUser.blocked) currentUser.blocked = [];
             const isBlocked = currentUser.blocked.includes(sid);
-            
-            if(isBlocked) {
+            if (isBlocked) {
                 showConfirm("Unblock this contact?", false, (c) => {
-                    if(!c) return;
-                    currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
-                    saveLocal();
-                    gun.get(`${NS}_users`).get(getMyUserKey()).put({blocked: JSON.stringify(currentUser.blocked)});
-                    showToast("Contact unblocked.", 'success');
-                    renderContacts();
-                    renderChats();
+                    if (!c) return;
+                    setBlockStateForUser(sid, false).then(() => showToast("Contact unblocked.", 'success'));
                 });
             } else {
                 showConfirm("Block this contact? They will not be able to send you messages.", true, (c) => {
-                    if(!c) return;
-                    currentUser.blocked.push(sid);
-                    saveLocal();
-                    gun.get(`${NS}_users`).get(getMyUserKey()).put({blocked: JSON.stringify(currentUser.blocked)});
-                    showToast("Contact blocked.", 'success');
-                    renderContacts();
-                    renderChats();
+                    if (!c) return;
+                    setBlockStateForUser(sid, true).then(() => showToast("Contact blocked.", 'success'));
                 });
             }
         }
 
         function deleteContactById(sid) {
-            showConfirm("Are you sure you want to delete this contact? This cannot be undone.", true, (c) => {
-                if(!c) return;
-                currentUser.contacts = currentUser.contacts.filter(id => id !== sid);
-                
-                if(currentUser.blocked) {
-                    currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
-                }
-                
-                if(!currentUser.deleted) currentUser.deleted = [];
-                if(!currentUser.deleted.includes(sid)) currentUser.deleted.push(sid);
-                
+            showConfirm("Delete this contact for both of you? You can always re-add them later.", true, async (c) => {
+                if (!c) return;
+                currentUser.contacts = (currentUser.contacts || []).filter(id => id !== sid);
+                if (currentUser.blocked) currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
+                if (!currentUser.deleted) currentUser.deleted = [];
+                if (!currentUser.deleted.includes(sid)) currentUser.deleted.push(sid);
+                if (pendingRequests[sid]) delete pendingRequests[sid];
+                if (sentRequests[sid]) delete sentRequests[sid];
+                unreadChats.delete(sid);
                 saveLocal();
-                
-                gun.get(`${NS}_users`).get(getMyUserKey()).put({
-                    contacts: JSON.stringify(currentUser.contacts),
-                    blocked: JSON.stringify(currentUser.blocked || []),
-                    deleted: JSON.stringify(currentUser.deleted)
-                });
-                
-                showToast("Contact deleted.", 'success');
-                if(currentChatId === sid) {
-                    closeChat();
+
+                try {
+                    const res = await fetch('/api/contacts/delete', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: sid })
+                    });
+                    if (!res.ok) {
+                        gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                            contacts: JSON.stringify(currentUser.contacts),
+                            blocked: JSON.stringify(currentUser.blocked || []),
+                            deleted: JSON.stringify(currentUser.deleted)
+                        });
+                    }
+                } catch (_) {
+                    gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                        contacts: JSON.stringify(currentUser.contacts),
+                        blocked: JSON.stringify(currentUser.blocked || []),
+                        deleted: JSON.stringify(currentUser.deleted)
+                    });
                 }
+
+                showToast("Contact Deleted", "Removed from both sides. You can re-add anytime.", 'success');
+                if (currentChatId === sid) closeChat();
                 renderContacts();
                 renderChats();
+                renderBlockedUsersList();
             });
         }
 
@@ -13894,21 +14296,27 @@
         }
 
         function acceptRequest(sid) {
-            if (Array.isArray(currentUser.deleted) && currentUser.deleted.includes(sid)) {
+            if (!Array.isArray(currentUser.contacts)) currentUser.contacts = [];
+            if (Array.isArray(currentUser.deleted)) {
                 currentUser.deleted = currentUser.deleted.filter(id => id !== sid);
             }
-            if(!currentUser.contacts.includes(sid)) {
-                currentUser.contacts.push(sid);
-                saveLocal();
-                gun.get(`${NS}_users`).get(getMyUserKey()).put({
-                    contacts: JSON.stringify(currentUser.contacts),
-                    deleted: JSON.stringify(currentUser.deleted || [])
-                });
-                setupGlobalMessageListenerForContact(sid);
+            if (Array.isArray(currentUser.blocked)) {
+                currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
             }
-            gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({status: 'accepted'});
+            if (!currentUser.contacts.includes(sid)) {
+                currentUser.contacts.push(sid);
+            }
+            saveLocal();
+            gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                contacts: JSON.stringify(currentUser.contacts),
+                deleted: JSON.stringify(currentUser.deleted || []),
+                blocked: JSON.stringify(currentUser.blocked || [])
+            });
+            setupGlobalMessageListenerForContact(sid);
+            gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({ status: 'accepted', readd: true, timestamp: Date.now() });
             gun.get(`${NS}_inbox_${sid}`).get(currentUser.shortId).put({
                  status: 'accepted',
+                 readd: true,
                  timestamp: Date.now(),
                  username: currentUser.username,
                  dp: currentUser.dp
@@ -13917,8 +14325,9 @@
             showCentralPopup("Added", "Contact added successfully!", 'success');
             renderContacts();
             renderChats();
+            if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
             openRequestsView();
-            if(Object.keys(pendingRequests).length === 0) closeRequestsView();
+            if (Object.keys(pendingRequests).length === 0) closeRequestsView();
         }
 
         // Instant Mutual QR Add — skips pending request queue completely!
@@ -13929,23 +14338,29 @@
             if (Array.isArray(currentUser.deleted)) {
                 currentUser.deleted = currentUser.deleted.filter(id => id !== sid);
             }
+            if (Array.isArray(currentUser.blocked)) {
+                currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
+            }
             if (!currentUser.contacts.includes(sid)) {
                 currentUser.contacts.push(sid);
             }
             saveLocal();
             gun.get(`${NS}_users`).get(getMyUserKey()).put({
                 contacts: JSON.stringify(currentUser.contacts),
-                deleted: JSON.stringify(currentUser.deleted || [])
+                deleted: JSON.stringify(currentUser.deleted || []),
+                blocked: JSON.stringify(currentUser.blocked || [])
             });
             // Mark accepted locally and send auto_add to peer so BOTH users connect instantly
             gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({
                 status: 'accepted',
+                readd: true,
                 timestamp: Date.now(),
                 username: dispName || (uObj && uObj.username) || sid,
                 dp: (uObj && uObj.dp) || defaultDP
             });
             gun.get(`${NS}_inbox_${sid}`).get(currentUser.shortId).put({
                 status: 'auto_add',
+                readd: true,
                 timestamp: Date.now(),
                 username: currentUser.username,
                 dp: currentUser.dp
@@ -14062,7 +14477,15 @@
                     }
                     if (grpInfoBtn) grpInfoBtn.classList.toggle('hidden', !isGroup);
                     if (grpMenuBtn) grpMenuBtn.classList.toggle('hidden', !isGroup);
-                    if (blockBtn) blockBtn.classList.toggle('hidden', isGroup);
+                    if (blockBtn) {
+                        blockBtn.classList.toggle('hidden', isGroup);
+                        if (!isGroup) {
+                            const isBlk = !!(currentUser && Array.isArray(currentUser.blocked) && currentUser.blocked.includes(id));
+                            blockBtn.innerText = isBlk ? 'Unblock Contact' : 'Block Contact';
+                            blockBtn.classList.toggle('text-red-500', isBlk);
+                            blockBtn.classList.toggle('text-slate-700', !isBlk);
+                        }
+                    }
                     if (delBtn) delBtn.innerText = isGroup ? 'Leave Group' : 'Delete Contact';
                 }
             }
@@ -14074,8 +14497,10 @@
 
             if(chatSub) { chatSub.off(); chatSub = null; }
             if(blockCheckSub) { blockCheckSub.off(); blockCheckSub = null; }
+            const _openRoomNode = isGroup ? `${NS}_chat_group_${id}` : (id === 'community' ? `${NS}_chat_community` : `${NS}_chat_private_${[currentUser.shortId, id].sort().join('_')}`);
+            const _openClearCutoff = typeof getChatClearedAt === 'function' ? getChatClearedAt(_openRoomNode, id) : 0;
             // Instant 0ms render from localStorage + async IndexedDB komo_vault merge for full docs/media
-            const cachedMsgs = loadChatCache(id);
+            const cachedMsgs = loadChatCache(id).filter(m => !(_openClearCutoff > 0 && Number(m?.ts || 0) <= _openClearCutoff));
             chatMsgs = Array.isArray(cachedMsgs) ? cachedMsgs.slice() : [];
             drawnIds = new Set(chatMsgs.map(m => m.id));
             currentChatBlockedList = [];
@@ -14084,6 +14509,7 @@
                 if (currentChatId !== id || !Array.isArray(vMsgs) || vMsgs.length === 0) return;
                 let changed = false;
                 vMsgs.forEach(vm => {
+                    if (_openClearCutoff > 0 && Number(vm?.ts || 0) <= _openClearCutoff) return;
                     if (vm && vm.id && !drawnIds.has(vm.id)) {
                         drawnIds.add(vm.id);
                         chatMsgs.push(vm);
@@ -14216,7 +14642,10 @@
             }
 
             chatSub = gun.get(nodeName).map().on((data, mid) => {
-                if(!data || (!data.text && !data.deletedForAll)) return;
+                if (!data || (!data.text && !data.deletedForAll)) return;
+                const clearCutoff = typeof getChatClearedAt === 'function' ? getChatClearedAt(nodeName, id) : 0;
+                const incTs = Number(data.ts || data.timestamp || 0);
+                if (clearCutoff > 0 && incTs > 0 && incTs <= clearCutoff) return;
 
                 const decodeMsgText = (raw) => {
                     if(!raw) return '';
@@ -14364,19 +14793,44 @@
         }
 
         function renameContact() {
-            if(!currentChatId || currentChatId === 'community') return;
-            if(isGroupChatId(currentChatId)) { openGroupInfoModal(); return; }
-            const oldName = document.getElementById('chat-title').innerText;
-            showPrompt("Rename Contact", "Enter a custom name", oldName, false, (newName) => {
-                if(newName !== null && newName.trim() !== '') {
-                    customNames[currentChatId] = newName.trim();
-                    if(currentUser) {
-                        gun.get(`${NS}_users`).get(getMyUserKey()).put({aliases: JSON.stringify(customNames)});
-                    }
-                    document.getElementById('chat-title').innerText = newName.trim();
-                    renderContacts();
-                    renderChats();
+            if (!currentChatId || currentChatId === 'community') return;
+            if (isGroupChatId(currentChatId)) { openGroupInfoModal(); return; }
+            const targetSid = currentChatId;
+            const realName = (windowContactCache[targetSid] && windowContactCache[targetSid].username) || ('komo_' + targetSid);
+            const oldName = customNames[targetSid] || document.getElementById('chat-title').innerText;
+            showPrompt("Save Nickname", "Leave blank to reset to @" + realName, oldName, false, async (newName) => {
+                if (newName === null) return;
+                const clean = String(newName).trim().slice(0, 64);
+                if (clean) {
+                    customNames[targetSid] = clean;
+                } else {
+                    delete customNames[targetSid];
                 }
+                if (currentUser) {
+                    saveLocal();
+                    try {
+                        await fetch('/api/users/alias', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                ns: NS,
+                                shortId: currentUser.shortId,
+                                targetId: targetSid,
+                                alias: clean,
+                                delete: !clean
+                            })
+                        });
+                    } catch (_) {
+                        gun.get(`${NS}_users`).get(getMyUserKey()).put({ aliases: JSON.stringify(customNames) });
+                    }
+                }
+                if (currentChatId === targetSid) {
+                    document.getElementById('chat-title').innerText = clean || realName;
+                }
+                renderContacts();
+                renderChats();
+                if (typeof renderMessages === 'function') renderMessages();
+                showToast(clean ? "Nickname Saved" : "Nickname Removed", clean ? `Saved permanently as ${clean}` : `Showing @${realName}`, 'success');
             });
         }
 
@@ -14416,8 +14870,10 @@
             const deletedMe = getDeletedForMeSet();
 
             const activeSearchQ = String(window._chatSearchQuery || '').trim().toLowerCase();
+            const roomClearCutoff = typeof getChatClearedAt === 'function' ? getChatClearedAt(nodeName, currentChatId) : 0;
             const validMsgs = chatMsgs.filter(msg => {
                 if (deletedMe.has(msg.id)) return false;
+                if (roomClearCutoff > 0 && Number(msg.ts || 0) <= roomClearCutoff) return false;
                 const isMe = msg.senderId === currentUser.shortId;
                 if (!isMe && currentUser.blocked && currentUser.blocked.includes(msg.senderId)) return false;
 
@@ -14427,7 +14883,7 @@
                 }
                 if (activeSearchQ) {
                     const plain = String(msg.deletedForAll ? '' : (msg.text || '')).replace(/<[^>]+>/g, ' ').toLowerCase();
-                    const sName = String(customNames[msg.senderId] || msg.senderName || '').toLowerCase();
+                    const sName = String(customNames[msg.senderId] || (windowContactCache[msg.senderId] && windowContactCache[msg.senderId].username) || msg.senderName || '').toLowerCase();
                     if (!plain.includes(activeSearchQ) && !sName.includes(activeSearchQ)) return false;
                 }
                 return true;
@@ -14445,7 +14901,7 @@
                 const showTime = !prev || (msg.ts - prev.ts > 300000);
 
                 const showWarning = isMe && currentChatBlockedList.includes(currentUser.shortId);
-                const dName = customNames[msg.senderId] || msg.senderName;
+                const dName = customNames[msg.senderId] || (windowContactCache[msg.senderId] && windowContactCache[msg.senderId].username) || msg.senderName;
 
                 let statusIcon = '';
                 if (isMe && currentChatId !== 'community' && !msg.deletedForAll) {
@@ -15922,6 +16378,9 @@
             if (typeof syncInstallButton === 'function') syncInstallButton();
             if (typeof syncFullscreenUI === 'function') syncFullscreenUI();
             if (typeof refreshKomoPushDiagnosticsUI === 'function') refreshKomoPushDiagnosticsUI();
+            const uDescEl = document.getElementById('setting-username-desc');
+            if (uDescEl && currentUser && currentUser.username) uDescEl.innerText = `@${currentUser.username} · Updates live for everyone`;
+            if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
             pushNavLayer('view-settings', () => closeSettings(true));
             setTimeout(() => { view.classList.remove('translate-x-full'); }, 10);
         }
@@ -17166,13 +17625,13 @@
             return { quality, fps };
         }
         function getVideoTargetDims(quality) {
-            if (quality === '1080p') return { width: 1920, height: 1080, maxBitrate: 3500000 };
-            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 3000000 };
-            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 1200000 };
-            // 'auto': razor-sharp 720p on strong Wi-Fi with adaptive ramp-down to 220kbps on weak networks
+            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 1800000 };
+            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 1500000 };
+            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 850000 };
+            // 'auto': crisp 720p/540p with smooth adaptive downscale to 360p so weak networks never stutter
             return window.__KOMO_LOW_END__
-                ? { width: 640, height: 480, maxBitrate: 1000000 }
-                : { width: 1280, height: 720, maxBitrate: 2100000 };
+                ? { width: 960, height: 540, maxBitrate: 1200000 }
+                : { width: 1280, height: 720, maxBitrate: 1500000 };
         }
         function setVideoQualityPref(q) {
             if (!['auto', '1080p', '720p', '480p'].includes(q)) return;
@@ -17230,39 +17689,21 @@
         }
 
         function blockCurrentContact() {
-            if(!currentChatId || currentChatId === 'community' || isGroupChatId(currentChatId)) {
+            if (!currentChatId || currentChatId === 'community' || isGroupChatId(currentChatId)) {
                 showToast("Cannot block in this chat.", 'error');
                 return;
             }
-            if(!currentUser.blocked) currentUser.blocked = [];
-            let isBlocked = currentUser.blocked.includes(currentChatId);
-            const blockBtn = document.getElementById('btn-block-contact');
-            
-            if(isBlocked) {
+            if (!currentUser.blocked) currentUser.blocked = [];
+            const isBlocked = currentUser.blocked.includes(currentChatId);
+            if (isBlocked) {
                 showConfirm("Unblock this contact?", false, (c) => {
-                    if(!c) return;
-                    currentUser.blocked = currentUser.blocked.filter(id => id !== currentChatId);
-                    saveLocal();
-                    gun.get(`${NS}_users`).get(getMyUserKey()).put({blocked: JSON.stringify(currentUser.blocked)});
-                    showToast("Contact unblocked.", 'success');
-                    if(blockBtn) {
-                        blockBtn.classList.remove('text-red-500');
-                        blockBtn.classList.add('text-gray-700');
-                    }
-                    renderMessages();
+                    if (!c) return;
+                    setBlockStateForUser(currentChatId, false).then(() => showToast("Contact unblocked.", 'success'));
                 });
             } else {
                 showConfirm("Block this contact? They will not be able to send you messages.", true, (c) => {
-                    if(!c) return;
-                    currentUser.blocked.push(currentChatId);
-                    saveLocal();
-                    gun.get(`${NS}_users`).get(getMyUserKey()).put({blocked: JSON.stringify(currentUser.blocked)});
-                    showToast("Contact blocked.", 'success');
-                    if(blockBtn) {
-                        blockBtn.classList.add('text-red-500');
-                        blockBtn.classList.remove('text-gray-700');
-                    }
-                    renderMessages();
+                    if (!c) return;
+                    setBlockStateForUser(currentChatId, true).then(() => showToast("Contact blocked.", 'success'));
                 });
             }
         }
@@ -17282,6 +17723,7 @@
             }
             if (currentChatId === targetChatId) {
                 if (typeof chatMsgs !== 'undefined' && Array.isArray(chatMsgs)) chatMsgs = [];
+                if (typeof drawnIds !== 'undefined' && drawnIds instanceof Set) drawnIds.clear();
                 if (typeof renderMessages === 'function') renderMessages();
             }
             if (typeof renderChats === 'function') renderChats();
@@ -17291,7 +17733,7 @@
             if (!currentChatId || !currentUser || !currentUser.shortId) return;
             const targetChatId = currentChatId;
             const { nodeName } = getCurrentChatNodeAndSecret();
-            showConfirm("Clear all messages in this chat from this device and the server?", true, async (confirmed) => {
+            showConfirm("Clear messages on your device? The other person keeps their chat until they clear too.", true, async (confirmed) => {
                 if (!confirmed) return;
                 try {
                     const res = await fetch('/api/chat/clear', {
@@ -17305,11 +17747,16 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok || !data.ok) {
-                        showToast("Error", data.error || "Could not clear chat on server.", 'error');
+                        showToast("Error", data.error || "Could not clear chat.", 'error');
                         return;
                     }
+                    saveChatClearTimestamp(nodeName, targetChatId, data.clearedAt || Date.now());
                     _wipeLocalChatMessages(targetChatId);
-                    showToast("Chat Cleared", "Messages cleared from server too.", 'success');
+                    showToast(
+                        "Chat Cleared",
+                        data.bothCleared ? "Both cleared — removed permanently from server." : "Cleared on your device only.",
+                        'success'
+                    );
                 } catch (e) {
                     showToast("Error", "Network error while clearing chat.", 'error');
                 }
@@ -17324,7 +17771,10 @@
                 if (s && !window._komoChatClearBound) {
                     window._komoChatClearBound = true;
                     s.on('chat:cleared', (pkt) => {
-                        if (!pkt || !pkt.parent) return;
+                        if (!pkt || !pkt.parent || !currentUser || !currentUser.shortId) return;
+                        // Strictly apply only when cleared by the SAME logged-in user (never wipe the other person's device!)
+                        if (pkt.by && pkt.by !== currentUser.shortId) return;
+                        saveChatClearTimestamp(pkt.parent, pkt.chatId || '', pkt.clearedAt || pkt.serverTs || Date.now());
                         if (currentChatId) {
                             const cur = getCurrentChatNodeAndSecret();
                             if (cur && cur.nodeName === pkt.parent) {
@@ -17342,7 +17792,7 @@
         })();
 
         function deleteCurrentContact() {
-            if(!currentChatId || currentChatId === 'community') {
+            if (!currentChatId || currentChatId === 'community') {
                 showToast("Cannot delete community chat.", 'error');
                 return;
             }
@@ -17350,38 +17800,46 @@
                 leaveGroup(currentChatId);
                 return;
             }
-            
-            showConfirm("Are you sure you want to delete this contact? This cannot be undone.", true, (confirmed) => {
-                if(!confirmed) return;
-                
-                // Remove from contacts
-                currentUser.contacts = currentUser.contacts.filter(id => id !== currentChatId);
-                
-                // Update inbox to prevent them from recreating the contact
-                gun.get(`${NS}_inbox_${currentUser.shortId}`).get(currentChatId).put({status: 'deleted'});
-                
-                if(!currentUser.deleted) currentUser.deleted = [];
-                if(!currentUser.deleted.includes(currentChatId)) {
-                     currentUser.deleted.push(currentChatId);
-                }
-                
-                // Remove from blocked if present
-                if(currentUser.blocked) {
-                    currentUser.blocked = currentUser.blocked.filter(id => id !== currentChatId);
-                }
-                
+            const targetSid = currentChatId;
+            showConfirm("Delete this contact for both of you? You can always re-add them later.", true, async (confirmed) => {
+                if (!confirmed) return;
+                currentUser.contacts = (currentUser.contacts || []).filter(id => id !== targetSid);
+                if (!currentUser.deleted) currentUser.deleted = [];
+                if (!currentUser.deleted.includes(targetSid)) currentUser.deleted.push(targetSid);
+                if (currentUser.blocked) currentUser.blocked = currentUser.blocked.filter(id => id !== targetSid);
+                if (pendingRequests[targetSid]) delete pendingRequests[targetSid];
+                if (sentRequests[targetSid]) delete sentRequests[targetSid];
+                unreadChats.delete(targetSid);
                 saveLocal();
-                
-                gun.get(`${NS}_users`).get(getMyUserKey()).put({
-                    contacts: JSON.stringify(currentUser.contacts),
-                    blocked: JSON.stringify(currentUser.blocked || []),
-                    deleted: JSON.stringify(currentUser.deleted)
-                });
-                
-                showToast("Contact deleted.", 'success');
+
+                try {
+                    const res = await fetch('/api/contacts/delete', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: targetSid })
+                    });
+                    if (!res.ok) {
+                        gun.get(`${NS}_inbox_${currentUser.shortId}`).get(targetSid).put({ status: 'deleted' });
+                        gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                            contacts: JSON.stringify(currentUser.contacts),
+                            blocked: JSON.stringify(currentUser.blocked || []),
+                            deleted: JSON.stringify(currentUser.deleted)
+                        });
+                    }
+                } catch (_) {
+                    gun.get(`${NS}_inbox_${currentUser.shortId}`).get(targetSid).put({ status: 'deleted' });
+                    gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                        contacts: JSON.stringify(currentUser.contacts),
+                        blocked: JSON.stringify(currentUser.blocked || []),
+                        deleted: JSON.stringify(currentUser.deleted)
+                    });
+                }
+
+                showToast("Contact Deleted", "Removed from both sides. You can re-add anytime.", 'success');
                 closeChat();
                 renderContacts();
                 renderChats();
+                renderBlockedUsersList();
             });
         }
 
@@ -18287,6 +18745,7 @@
         let _vfRawTrack = null;
         let _vfProcessedTrack = null;
         let _vfNodes = [];
+        let _vfGateTimer = null;
 
         function updateVoiceFocusButtonsUI() {
             const voiceBtn = document.getElementById('call-voice-focus-btn');
@@ -18302,6 +18761,7 @@
         }
 
         function teardownVoiceFocusGraph() {
+            if (_vfGateTimer) { try { clearInterval(_vfGateTimer); } catch (_) {} _vfGateTimer = null; }
             try { _vfNodes.forEach(n => { try { n.disconnect(); } catch (_) {} }); } catch (_) {}
             _vfNodes = [];
             if (_vfProcessedTrack) { try { _vfProcessedTrack.stop(); } catch (_) {} _vfProcessedTrack = null; }
@@ -18317,35 +18777,91 @@
             try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
             if (ctx.state === 'suspended') ctx.resume().catch(() => {});
             const src = ctx.createMediaStreamSource(new MediaStream([rawAudioTrack]));
-            // High-pass removes AC hum, fan noise, table rumble (<120 Hz)
+            // 1. High-pass kills AC hum, fan rumble, wind, table thumps (<130 Hz)
             const hp = ctx.createBiquadFilter();
             hp.type = 'highpass';
-            hp.frequency.value = 120;
-            hp.Q.value = 0.7;
-            // Low-pass trims high-frequency hiss & harshness (>7500 Hz) while preserving crisp speech clarity
-            const lp = ctx.createBiquadFilter();
-            lp.type = 'lowpass';
-            lp.frequency.value = 7500;
-            lp.Q.value = 0.7;
-            // Gentle presence boost focuses on natural human speech fundamentals
+            hp.frequency.value = 130;
+            hp.Q.value = 0.75;
+            // 2. Low-mid mud cut removes boxy room echo & nasal boominess (280 Hz)
+            const mudCut = ctx.createBiquadFilter();
+            mudCut.type = 'peaking';
+            mudCut.frequency.value = 280;
+            mudCut.Q.value = 1.1;
+            mudCut.gain.value = -3.5;
+            // 3. Vocal presence boost brings human voice crisp & forward (2400 Hz)
             const eq = ctx.createBiquadFilter();
             eq.type = 'peaking';
-            eq.frequency.value = 1800;
-            eq.Q.value = 0.9;
-            eq.gain.value = 2.5;
-            // Gentle compressor levels volume smoothly without pumping
+            eq.frequency.value = 2400;
+            eq.Q.value = 0.85;
+            eq.gain.value = 4.5;
+            // 4. Air/clarity boost sharpens consonants naturally without sibilance (5200 Hz)
+            const air = ctx.createBiquadFilter();
+            air.type = 'peaking';
+            air.frequency.value = 5200;
+            air.Q.value = 1.2;
+            air.gain.value = 2.2;
+            // 5. Low-pass removes white noise hiss & electrical whine (>7200 Hz)
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 7200;
+            lp.Q.value = 0.7;
+            // 6. Smart RMS Noise Gate cuts fan/TV/traffic noise by ~18 dB when not speaking
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.6;
+            const gateGain = ctx.createGain();
+            gateGain.gain.value = 1.0;
+            const rmsBuf = new Float32Array(analyser.fftSize);
+            let gateOpen = true;
+            let lastSpeechAt = Date.now();
+            _vfGateTimer = setInterval(() => {
+                try {
+                    if (!ctx || ctx.state !== 'running') return;
+                    analyser.getFloatTimeDomainData(rmsBuf);
+                    let sum = 0;
+                    for (let i = 0; i < rmsBuf.length; i++) sum += rmsBuf[i] * rmsBuf[i];
+                    const rms = Math.sqrt(sum / rmsBuf.length);
+                    const now = Date.now();
+                    if (rms > 0.014) {
+                        lastSpeechAt = now;
+                        if (!gateOpen) {
+                            gateOpen = true;
+                            gateGain.gain.setTargetAtTime(1.0, ctx.currentTime, 0.015);
+                        }
+                    } else if (gateOpen && (now - lastSpeechAt) > 260) {
+                        gateOpen = false;
+                        // Gentle 0.12 floor prevents dead/robotic pauses while suppressing noise ~18 dB
+                        gateGain.gain.setTargetAtTime(0.12, ctx.currentTime, 0.12);
+                    }
+                } catch (_) {}
+            }, 45);
+            // 7. Broadcast voice leveling compressor + clean makeup gain
             const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -24;
-            comp.knee.value = 18;
-            comp.ratio.value = 4;
-            comp.attack.value = 0.005;
-            comp.release.value = 0.16;
+            comp.threshold.value = -22;
+            comp.knee.value = 16;
+            comp.ratio.value = 4.5;
+            comp.attack.value = 0.004;
+            comp.release.value = 0.14;
+            const makeup = ctx.createGain();
+            makeup.gain.value = 1.28;
+            const limiter = ctx.createDynamicsCompressor();
+            limiter.threshold.value = -2.5;
+            limiter.knee.value = 4;
+            limiter.ratio.value = 12;
+            limiter.attack.value = 0.002;
+            limiter.release.value = 0.08;
             const dest = ctx.createMediaStreamDestination();
             src.connect(hp);
-            hp.connect(lp);
-            lp.connect(eq);
-            eq.connect(comp);
-            comp.connect(dest);
+            hp.connect(mudCut);
+            mudCut.connect(eq);
+            eq.connect(air);
+            air.connect(lp);
+            lp.connect(analyser);
+            analyser.connect(gateGain);
+            gateGain.connect(comp);
+            comp.connect(makeup);
+            makeup.connect(limiter);
+            limiter.connect(dest);
             const outTrack = dest.stream.getAudioTracks()[0] || null;
             if (outTrack) {
                 outTrack.enabled = rawAudioTrack.enabled;
@@ -18354,7 +18870,7 @@
             _vfCtx = ctx;
             _vfRawTrack = rawAudioTrack;
             _vfProcessedTrack = outTrack;
-            _vfNodes = [src, hp, lp, eq, comp, dest];
+            _vfNodes = [src, hp, mudCut, eq, air, lp, analyser, gateGain, comp, makeup, limiter, dest];
             return outTrack;
         }
 
@@ -18752,8 +19268,8 @@
             });
         }
 
-        // ===== Ultra-Low-Latency Spec-Compliant Opus SDP Tuning =====
-        // 10ms frames (half default 20ms latency), mono wideband speech, inband FEC (recovers lost packets), DTX & lean 24 kbps cap.
+        // ===== Crisp Full-Band Opus SDP Tuning =====
+        // 48 kbps full-band mono speech, 20ms frames (low overhead & resilient on 4G/5G), inband FEC, DTX off (no clipped first syllables).
         function enhanceOpusSdp(sdp) {
             if (!sdp || typeof sdp !== 'string') return sdp;
             try {
@@ -18776,14 +19292,15 @@
                             if (idx > 0) map[p.slice(0, idx).trim()] = p.slice(idx + 1).trim();
                         });
                         map['useinbandfec'] = '1';
-                        map['usedtx'] = '1';
+                        map['usedtx'] = '0';
                         map['cbr'] = '0';
                         map['stereo'] = '0';
                         map['sprop-stereo'] = '0';
                         map['maxplaybackrate'] = '48000';
-                        map['maxaveragebitrate'] = '24000';
+                        map['sprop-maxcapturerate'] = '48000';
+                        map['maxaveragebitrate'] = '48000';
                         map['minptime'] = '10';
-                        map['ptime'] = '10';
+                        map['ptime'] = '20';
                         lines[i] = fmtpPrefix + Object.keys(map).map(k => `${k}=${map[k]}`).join(';');
                         break;
                     }
@@ -18791,7 +19308,7 @@
                 if (!found) {
                     const rtpIdx = lines.findIndex(l => l.startsWith(`a=rtpmap:${opusPt} `));
                     if (rtpIdx >= 0) {
-                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;ptime=10;stereo=0;sprop-stereo=0;maxplaybackrate=48000;useinbandfec=1;usedtx=1;cbr=0;maxaveragebitrate=24000`);
+                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;ptime=20;stereo=0;sprop-stereo=0;maxplaybackrate=48000;sprop-maxcapturerate=48000;useinbandfec=1;usedtx=0;cbr=0;maxaveragebitrate=48000`);
                     }
                 }
                 return lines.join('\r\n');
@@ -18807,10 +19324,10 @@
                     const track = receiver.track;
                     if (!track) return;
                     if ('playoutDelayHint' in receiver) {
-                        receiver.playoutDelayHint = track.kind === 'video' ? 0.06 : 0;
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.08 : 0.03;
                     }
                     if ('jitterBufferTarget' in receiver) {
-                        receiver.jitterBufferTarget = track.kind === 'video' ? 85 : 20;
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 110 : 40;
                     }
                 });
             } catch (_) {}
@@ -18821,13 +19338,17 @@
             try {
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'audio') {
+                        if (_voiceFocusEnabled && !_vfProcessedTrack && sender.track !== _vfProcessedTrack && typeof sender.replaceTrack === 'function') {
+                            const vf = buildVoiceFocusTrack(sender.track);
+                            if (vf) sender.replaceTrack(vf).catch(() => {});
+                        }
                         try { if ('contentHint' in sender.track) sender.track.contentHint = 'speech'; } catch (_) {}
                         try {
                             const params = sender.getParameters ? sender.getParameters() : null;
                             if (params && params.encodings && params.encodings[0]) {
                                 params.encodings[0].networkPriority = 'high';
                                 params.encodings[0].priority = 'high';
-                                params.encodings[0].maxBitrate = 24000;
+                                params.encodings[0].maxBitrate = 48000;
                                 sender.setParameters(params).catch(() => {});
                             }
                         } catch (_) {}
@@ -21681,6 +22202,35 @@
             const btnCall = document.getElementById('prof-btn-call');
             if (btnChat) btnChat.onclick = () => { closeUserProfile(); openChat(sid, merged.username || displayName); };
             if (btnCall) btnCall.onclick = () => { closeUserProfile(); openChat(sid, merged.username || displayName); setTimeout(() => initiateCall('audio'), 180); };
+
+            const extraRow = document.getElementById('prof-extra-actions');
+            const btnAdd = document.getElementById('prof-btn-add');
+            const btnBlk = document.getElementById('prof-btn-block');
+            const blkLbl = document.getElementById('prof-block-label');
+            if (extraRow) {
+                extraRow.classList.toggle('hidden', !!isSelf);
+                if (!isSelf) {
+                    const isFriend = myContactsArr.includes(sid);
+                    const isBlocked = !!(currentUser && Array.isArray(currentUser.blocked) && currentUser.blocked.includes(sid));
+                    const isPending = !!sentRequests[sid];
+                    if (btnAdd) {
+                        btnAdd.innerHTML = isFriend
+                            ? '<iconify-icon icon="lucide:user-check"></iconify-icon> <span>In Contacts</span>'
+                            : (isPending
+                                ? '<iconify-icon icon="lucide:clock"></iconify-icon> <span>Pending</span>'
+                                : '<iconify-icon icon="lucide:user-plus"></iconify-icon> <span>Add Contact</span>');
+                        btnAdd.disabled = isFriend || isPending;
+                        btnAdd.classList.toggle('opacity-60', isFriend || isPending);
+                        btnAdd.onclick = (isFriend || isPending) ? null : () => addUserBySearch(sid, merged.username || displayName, btnAdd);
+                    }
+                    if (btnBlk && blkLbl) {
+                        blkLbl.innerText = isBlocked ? 'Unblock' : 'Block';
+                        btnBlk.classList.toggle('text-emerald-600', isBlocked);
+                        btnBlk.classList.toggle('text-amber-600', !isBlocked);
+                        btnBlk.onclick = () => blockContactById(sid);
+                    }
+                }
+            }
         }
 
         function openUserProfile(sid) {
@@ -22860,8 +23410,9 @@
 
         async function getMeetCameraStream(facing = 'user') {
             const tries = [
-                { video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, min: 30, max: 60 } }, audio: false },
-                { video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false },
+                { video: { facingMode: { ideal: facing }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
+                { video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
+                { video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
                 { video: true, audio: false }
             ];
             for (const c of tries) {
@@ -23585,9 +24136,11 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
+            // Universal clean-color cascade: 720p@30 -> 540p@30 -> 480p@30 (avoids Android HW stride/green frame glitches)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, min: 30, max: 60 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: true }
             ];
             let lastErr = null;
@@ -23611,31 +24164,34 @@
             }
         }
 
-        // Order hardware codecs: H264 first, then VP9, then VP8
+        // Prefer VP8 FIRST -> VP9 -> H264 (eliminates green/pink/rainbow hardware H.264 corruption on Android/WebView!)
         function preferHardwareVideoCodecs(pc) {
             try {
                 if (typeof RTCRtpReceiver === 'undefined' || !RTCRtpReceiver.getCapabilities) return;
                 const caps = RTCRtpReceiver.getCapabilities('video');
                 if (!caps || !Array.isArray(caps.codecs)) return;
-                const h264 = caps.codecs.filter(c => /h264/i.test(c.mimeType));
-                const vp9 = caps.codecs.filter(c => /vp9/i.test(c.mimeType));
                 const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
+                const vp9 = caps.codecs.filter(c => /vp9/i.test(c.mimeType));
+                const h264 = caps.codecs.filter(c => /h264/i.test(c.mimeType));
                 const rest = caps.codecs.filter(c => !/h264|vp8|vp9/i.test(c.mimeType));
-                const ordered = [...h264, ...vp9, ...vp8, ...rest];
+                const ordered = [...vp8, ...vp9, ...h264, ...rest];
                 pc.getTransceivers().forEach(t => {
-                    if (t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && typeof t.setCodecPreferences === 'function') {
+                    const isVid = (t.receiver && t.receiver.track && t.receiver.track.kind === 'video')
+                        || (t.sender && t.sender.track && t.sender.track.kind === 'video');
+                    if (isVid && typeof t.setCodecPreferences === 'function') {
                         try { t.setCodecPreferences(ordered); } catch (_) {}
                     }
                 });
             } catch (e) {}
         }
 
-        function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps) {
+        function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps, overrideScaleDown) {
             try {
-                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 60 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 3500000 };
-                const maxFps = Math.max(15, Math.min(60, overrideFps || 60));
-                const targetBitrate = Math.min(3500000, overrideBitrate || dims.maxBitrate || 3500000);
+                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
+                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1500000 };
+                const maxFps = Math.max(20, Math.min(30, overrideFps || 30));
+                const targetBitrate = Math.min(1800000, Math.max(300000, overrideBitrate || dims.maxBitrate || 1500000));
+                const scaleDown = Math.max(1.0, Math.min(2.5, overrideScaleDown || 1.0));
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
                         try { if ('contentHint' in sender.track) sender.track.contentHint = 'motion'; } catch (_) {}
@@ -23643,7 +24199,7 @@
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
                         params.encodings[0].maxBitrate = targetBitrate;
                         params.encodings[0].maxFramerate = maxFps;
-                        params.encodings[0].scaleResolutionDownBy = 1;
+                        params.encodings[0].scaleResolutionDownBy = scaleDown;
                         params.encodings[0].priority = 'medium';
                         params.encodings[0].networkPriority = 'medium';
                         params.degradationPreference = 'maintain-framerate';
@@ -23658,17 +24214,18 @@
             const prefs = getVideoCallPrefs();
             const dims = getVideoTargetDims(prefs.quality);
             const vt = _vidLocalStream.getVideoTracks()[0];
+            const fps = Math.min(30, prefs.fps || 30);
             if (vt && typeof vt.applyConstraints === 'function') {
                 try {
                     await vt.applyConstraints({
-                        width: { ideal: dims.width },
-                        height: { ideal: dims.height },
-                        frameRate: { ideal: Math.min(60, prefs.fps || 60), max: 60 }
+                        width: { ideal: dims.width, max: 1280 },
+                        height: { ideal: dims.height, max: 720 },
+                        frameRate: { ideal: fps, max: 30 }
                     });
                 } catch (_) {}
             }
-            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, Math.min(60, prefs.fps || 60));
-            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : prefs.quality} · ${Math.min(60, prefs.fps || 60)}fps`, 'emerald');
+            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, fps, 1.0);
+            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : (dims.height + 'p')} · ${fps}fps`, 'emerald');
         }
 
         function setVidQualityTag(label, tone = 'emerald') {
@@ -23687,13 +24244,16 @@
         function startVideoStatsMonitor(pc) {
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
             _vidAdaptiveBitrate = 0;
+            let _vidAdaptiveScale = 0;
+            let prevLost = 0;
+            let prevSent = 0;
             _lastDecodedFrames = 0;
             _lastDecodedAdvanceAt = Date.now();
             _vidStatsInt = setInterval(async () => {
                 if (!pc || pc.connectionState !== 'connected') return;
                 try {
                     const stats = await pc.getStats();
-                    let h = 0, fps = 0, packetsLost = 0, packetsSent = 0;
+                    let h = 0, fps = 0, outBps = 0, packetsLost = 0, packetsSent = 0;
                     stats.forEach(r => {
                         if (r.type === 'inbound-rtp' && r.kind === 'video') {
                             if (r.frameHeight) h = r.frameHeight;
@@ -23702,12 +24262,15 @@
                                 if (r.framesDecoded > _lastDecodedFrames) {
                                     _lastDecodedFrames = r.framesDecoded;
                                     _lastDecodedAdvanceAt = Date.now();
-                                } else if (r.framesDecoded > 0 && (Date.now() - _lastDecodedAdvanceAt) > 6500 && pc.connectionState === 'connected') {
+                                } else if (r.framesDecoded > 0 && (Date.now() - _lastDecodedAdvanceAt) > 5500 && pc.connectionState === 'connected') {
                                     _lastDecodedAdvanceAt = Date.now();
                                     const rv = document.getElementById('vid-remote-video');
                                     if (rv) playRemoteVideoSafely(rv);
                                 }
                             }
+                        }
+                        if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.availableOutgoingBitrate) {
+                            outBps = Number(r.availableOutgoingBitrate) || 0;
                         }
                         if (r.type === 'remote-inbound-rtp' && r.kind === 'video') {
                             if (typeof r.packetsLost === 'number') packetsLost += r.packetsLost;
@@ -23716,29 +24279,48 @@
                             packetsSent += r.packetsSent;
                         }
                     });
+                    const dLost = Math.max(0, packetsLost - prevLost);
+                    const dSent = Math.max(0, packetsSent - prevSent);
+                    prevLost = packetsLost;
+                    prevSent = packetsSent;
+                    const lossRatio = dSent > 8 ? (dLost / dSent) : 0;
+
                     const prefs = getVideoCallPrefs();
-                    const maxBitrate = getVideoTargetDims(prefs.quality).maxBitrate;
-                    const lossRatio = packetsSent > 15 ? (packetsLost / Math.max(1, packetsSent)) : 0;
-                    let desired = _vidAdaptiveBitrate || maxBitrate;
-                    let targetFps = 60;
-                    if (lossRatio > 0.08) {
-                        desired = 1200000;
+                    const cap = getVideoTargetDims(prefs.quality).maxBitrate;
+                    let desired = cap;
+                    let targetFps = 30;
+                    let targetScale = 1.0;
+
+                    if (lossRatio > 0.09 || (outBps > 0 && outBps < 420000)) {
+                        desired = 350000;
+                        targetFps = 24;
+                        targetScale = 2.0; // ~360p super smooth, zero stuttering
+                    } else if (lossRatio > 0.05 || (outBps > 0 && outBps < 720000)) {
+                        desired = 600000;
+                        targetFps = 24;
+                        targetScale = 1.5; // ~480p clean & smooth
+                    } else if (lossRatio > 0.02 || (outBps > 0 && outBps < 1250000)) {
+                        desired = 1000000;
                         targetFps = 30;
-                    } else if (lossRatio < 0.02) {
-                        desired = maxBitrate;
-                        targetFps = 60;
+                        targetScale = 1.2; // ~600p crisp 30fps
+                    } else {
+                        desired = cap;
+                        targetFps = 30;
+                        targetScale = 1.0; // full crisp 720p 30fps
                     }
-                    if (desired !== _vidAdaptiveBitrate) {
+
+                    if (desired !== _vidAdaptiveBitrate || targetScale !== _vidAdaptiveScale) {
                         _vidAdaptiveBitrate = desired;
-                        enforceSmoothVideoEncoding(pc, desired, targetFps);
+                        _vidAdaptiveScale = targetScale;
+                        enforceSmoothVideoEncoding(pc, desired, targetFps, targetScale);
                     }
-                    const shownFps = Math.min(60, fps || targetFps);
-                    if (h >= 1000) setVidQualityTag(`1080p · ${shownFps}fps`, 'emerald');
-                    else if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
+                    const shownFps = Math.min(30, fps || targetFps);
+                    if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
+                    else if (h >= 520) setVidQualityTag(`${h}p · ${shownFps}fps`, 'emerald');
                     else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 360 || lossRatio > 0.06 ? 'amber' : 'emerald');
                     else setVidQualityTag('Connecting...', 'amber');
                 } catch (_) {}
-            }, 3000);
+            }, 2500);
         }
 
         function unmuteRemoteVideoAudio() {
@@ -25062,9 +25644,11 @@
                     return;
                 }
                 const myContacts = (currentUser && Array.isArray(currentUser.contacts)) ? currentUser.contacts : [];
+                const myBlocked = (currentUser && Array.isArray(currentUser.blocked)) ? currentUser.blocked : [];
                 const headerTag = compact ? '<div class="px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">People on Kōmō</div>' : '';
                 container.innerHTML = headerTag + users.map(u => {
                     setContactCache(u.shortId, u);
+                    const isBlocked = myBlocked.includes(u.shortId);
                     const isFriend = myContacts.includes(u.shortId);
                     const isPending = !!sentRequests[u.shortId];
                     const safeName = escapeHtml(u.username || 'User');
@@ -25073,11 +25657,13 @@
                     const sub = u.verifiedBlueTick && u.enterpriseName
                         ? `${escapeHtml(u.enterpriseName)} · Verified`
                         : `komo_${escapeHtml(u.shortId)}`;
-                    const btnHtml = isFriend
-                        ? `<button type="button" onclick="closeFindUsersModal(); openChat('${u.shortId}', '${jsName}')" class="px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200 text-green-700 font-bold text-xs bouncy-tap shrink-0">Chat</button>`
-                        : (isPending
-                            ? `<span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-500 font-semibold text-xs shrink-0">Pending</span>`
-                            : `<button type="button" onclick="addUserBySearch('${u.shortId}', '${jsName}', this)" class="px-3.5 py-1.5 rounded-full bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow-sm bouncy-tap shrink-0">Add</button>`);
+                    const btnHtml = isBlocked
+                        ? `<button type="button" onclick="unblockUserById('${u.shortId}', this)" class="px-3.5 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-600 font-bold text-xs bouncy-tap shrink-0">Unblock</button>`
+                        : (isFriend
+                            ? `<button type="button" onclick="closeFindUsersModal(); openChat('${u.shortId}', '${jsName}')" class="px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200 text-green-700 font-bold text-xs bouncy-tap shrink-0">Chat</button>`
+                            : (isPending
+                                ? `<span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-500 font-semibold text-xs shrink-0">Pending</span>`
+                                : `<button type="button" onclick="addUserBySearch('${u.shortId}', '${jsName}', this)" class="px-3.5 py-1.5 rounded-full bg-green-600 hover:bg-green-700 text-white font-bold text-xs shadow-sm bouncy-tap shrink-0">Add</button>`));
                     return `
                         <div class="glass-card rounded-2xl p-3 flex items-center gap-3">
                             <img src="${u.dp || defaultDP}" alt="${safeName}" onclick="event.stopPropagation(); openUserProfile('${u.shortId}')" class="w-11 h-11 rounded-full object-cover bg-green-50 border border-white shadow-sm shrink-0 cursor-pointer" title="View profile details">
@@ -25100,10 +25686,25 @@
             if (!currentUser || !sid || sid === currentUser.shortId) return;
             if (btnEl) { btnEl.disabled = true; btnEl.innerText = 'Sending...'; }
             try {
+                // Always clear deleted & blocked flags locally and on server when re-adding a user
+                if (Array.isArray(currentUser.deleted) && currentUser.deleted.includes(sid)) {
+                    currentUser.deleted = currentUser.deleted.filter(id => id !== sid);
+                }
+                if (Array.isArray(currentUser.blocked) && currentUser.blocked.includes(sid)) {
+                    currentUser.blocked = currentUser.blocked.filter(id => id !== sid);
+                }
+                saveLocal();
+                if (typeof renderBlockedUsersList === 'function') renderBlockedUsersList();
+
                 const targetMeta = windowContactCache[sid] || { username: uname, dp: defaultDP };
                 await Promise.all([
+                    gun.get(`${NS}_users`).get(getMyUserKey()).put({
+                        deleted: JSON.stringify(currentUser.deleted || []),
+                        blocked: JSON.stringify(currentUser.blocked || [])
+                    }),
                     gun.get(`${NS}_inbox_${sid}`).get(currentUser.shortId).put({
                         status: 'pending',
+                        readd: true,
                         timestamp: Date.now(),
                         username: currentUser.username,
                         dp: currentUser.dp || defaultDP,
@@ -25112,6 +25713,7 @@
                     }),
                     gun.get(`${NS}_inbox_${currentUser.shortId}`).get(sid).put({
                         status: 'sent_pending',
+                        readd: true,
                         timestamp: Date.now(),
                         username: targetMeta.username || uname,
                         dp: targetMeta.dp || defaultDP,

@@ -1106,6 +1106,8 @@ function isProtectedEntityId(id: string): boolean {
     id.includes("_registry|") ||
     id.includes("_groups|") ||
     id.includes("_dp_store|") ||
+    id.includes("_aliases|") ||
+    id.includes("_chat_clears|") ||
     id.includes("_email_to_user|") ||
     id.includes("_phone_to_user|") ||
     id.includes("_enterprise_requests|") ||
@@ -1131,6 +1133,8 @@ function isCriticalKey(id: string): boolean {
     id.includes("_users|") ||
     id.includes("_registry|") ||
     id.includes("_bans|") ||
+    id.includes("_aliases|") ||
+    id.includes("_chat_clears|") ||
     id.includes("_email_to_user|") ||
     id.includes("_phone_to_user|") ||
     id.includes("_appeals|") ||
@@ -1784,6 +1788,81 @@ function findUserDocByShortId(ns: string, sid: string): { key: string; doc: Stor
     }
   }
   return null;
+}
+
+function parseJsonObj(val: any): Record<string, any> {
+  if (val && typeof val === "object" && !Array.isArray(val)) return { ...val };
+  if (typeof val === "string") {
+    try {
+      const p = JSON.parse(val || "{}");
+      return p && typeof p === "object" && !Array.isArray(p) ? p : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function getMergedAliasesForUser(ns: string, shortId: string, userDoc?: StoredDoc): Record<string, string> {
+  const fromUser = parseJsonObj(userDoc?.aliases);
+  const aliasRec = store.get(`${ns}_aliases|${shortId}`);
+  const fromStore = parseJsonObj(aliasRec ? unwrapDoc(aliasRec) : null);
+  const merged: Record<string, string> = {};
+  for (const [k, v] of Object.entries({ ...fromUser, ...fromStore })) {
+    const sk = String(k || "").trim();
+    const sv = typeof v === "string" ? v.trim() : "";
+    if (sk && sv) merged[sk] = sv;
+  }
+  return merged;
+}
+
+function getChatClearRecord(ns: string, parent: string): Record<string, number> {
+  const rec = store.get(`${ns}_chat_clears|${parent}`);
+  const raw = parseJsonObj(rec ? unwrapDoc(rec) : null);
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const ts = Number(v || 0);
+    if (k && Number.isFinite(ts) && ts > 0) out[k] = ts;
+  }
+  return out;
+}
+
+function getRoomClearCutoff(ns: string, parent: string, shortId: string): number {
+  if (!shortId || !parent) return 0;
+  const rec = getChatClearRecord(ns, parent);
+  return Number(rec[shortId] || 0);
+}
+
+function performMutualContactDelete(io: SocketIOServer, ns: string, actorSid: string, targetSid: string): { ok: boolean } {
+  if (!actorSid || !targetSid || actorSid === targetSid) return { ok: false };
+  const actorEntry = findUserDocByShortId(ns, actorSid);
+  const targetEntry = findUserDocByShortId(ns, targetSid);
+  const now = Date.now();
+
+  if (actorEntry) {
+    const aContacts = parseJsonArr(actorEntry.doc.contacts).filter((id) => id !== targetSid);
+    const aBlocked = parseJsonArr(actorEntry.doc.blocked).filter((id) => id !== targetSid);
+    const aDeleted = Array.from(new Set([...parseJsonArr(actorEntry.doc.deleted), targetSid]));
+    applyPut(io, [`${ns}_users`, actorEntry.key], {
+      contacts: JSON.stringify(aContacts),
+      blocked: JSON.stringify(aBlocked),
+      deleted: JSON.stringify(aDeleted),
+    });
+  }
+  if (targetEntry) {
+    const tContacts = parseJsonArr(targetEntry.doc.contacts).filter((id) => id !== actorSid);
+    const tDeleted = Array.from(new Set([...parseJsonArr(targetEntry.doc.deleted), actorSid]));
+    applyPut(io, [`${ns}_users`, targetEntry.key], {
+      contacts: JSON.stringify(tContacts),
+      deleted: JSON.stringify(tDeleted),
+    });
+  }
+
+  applyPut(io, [`${ns}_inbox_${actorSid}`, targetSid], { status: "deleted", deletedBy: actorSid, timestamp: now });
+  applyPut(io, [`${ns}_inbox_${targetSid}`, actorSid], { status: "deleted", deletedBy: actorSid, timestamp: now });
+
+  io.emit("contact_deleted", { actorId: actorSid, targetId: targetSid, mutual: true, ts: now });
+  return { ok: true };
 }
 
 function isContactOrPrivileged(ns: string, requesterSid: string, targetSid: string, targetDoc: StoredDoc): boolean {
@@ -3221,7 +3300,7 @@ async function startServer() {
         if (!id.startsWith(prefix) || !doc || typeof doc !== "object") continue;
         const key = id.slice(prefix.length);
         const docU = String(doc.username || "").trim().toLowerCase();
-        if (key === rawUsername || docU === rawUsername) {
+        if (docU === rawUsername || (!docU && key === rawUsername)) {
           matches.push({ key, doc });
         }
       }
@@ -5002,39 +5081,105 @@ async function startServer() {
       if (!pathArr) return res.status(400).json({ ok: false, error: "Invalid path" });
       const prevId = pathArr.join("|");
       const prevDoc = store.get(prevId);
+      const prevUnwrapped = prevDoc ? unwrapDoc(prevDoc) : null;
       const result = applyPut(io, pathArr, req.body?.data);
       const autoAccepted = autoAcceptOfficialRequestIfNeeded(io, pathArr, req.body?.data);
 
-      // Broadcast contact_deleted / contact_blocked socket events for instant cross-device sync
+      // Re-add / unblock sync on inbox transitions (so re-adding a previously deleted or blocked user works reliably)
       try {
-        if (pathArr.length === 2 && pathArr[0].endsWith("_users") && req.body?.data && typeof req.body.data === "object") {
-          const safeArr = (val: any): string[] => {
-            if (Array.isArray(val)) return val.map((v) => String(v || "").trim()).filter(Boolean);
-            if (typeof val === "string") {
-              try {
-                const parsed = JSON.parse(val || "[]");
-                return Array.isArray(parsed) ? parsed.map((v) => String(v || "").trim()).filter(Boolean) : [];
-              } catch {
-                return [];
+        if (pathArr.length === 2 && pathArr[0].includes("_inbox_") && req.body?.data && typeof req.body.data === "object") {
+          const parent = pathArr[0];
+          const inboxIdx = parent.indexOf("_inbox_");
+          const ns = parent.slice(0, inboxIdx);
+          const ownerSid = parent.slice(inboxIdx + "_inbox_".length);
+          const peerSid = pathArr[1];
+          const status = String(req.body.data.status || "");
+          if (ownerSid && peerSid && ownerSid !== peerSid) {
+            if (status === "sent_pending") {
+              // ownerSid actively sent a new request to peerSid -> clear deleted & blocked on ownerSid
+              const ownerEntry = findUserDocByShortId(ns, ownerSid);
+              if (ownerEntry) {
+                const nextDel = parseJsonArr(ownerEntry.doc.deleted).filter((id) => id !== peerSid);
+                const nextBlk = parseJsonArr(ownerEntry.doc.blocked).filter((id) => id !== peerSid);
+                applyPut(io, [`${ns}_users`, ownerEntry.key], {
+                  deleted: JSON.stringify(nextDel),
+                  blocked: JSON.stringify(nextBlk),
+                });
+              }
+            } else if (status === "pending") {
+              // peerSid actively sent a request to ownerSid -> clear ownerSid from peerSid's deleted & blocked
+              const senderEntry = findUserDocByShortId(ns, peerSid);
+              if (senderEntry) {
+                const nextDel = parseJsonArr(senderEntry.doc.deleted).filter((id) => id !== ownerSid);
+                const nextBlk = parseJsonArr(senderEntry.doc.blocked).filter((id) => id !== ownerSid);
+                applyPut(io, [`${ns}_users`, senderEntry.key], {
+                  deleted: JSON.stringify(nextDel),
+                  blocked: JSON.stringify(nextBlk),
+                });
+              }
+            } else if (status === "accepted") {
+              const wasSentPending = prevUnwrapped?.status === "sent_pending";
+              const wasReadd = Boolean(req.body.data.readd) || wasSentPending;
+              const ownerEntry = findUserDocByShortId(ns, ownerSid);
+              const peerEntry = findUserDocByShortId(ns, peerSid);
+              if (ownerEntry && wasReadd) {
+                const oContacts = Array.from(new Set([...parseJsonArr(ownerEntry.doc.contacts), peerSid]));
+                const oDel = parseJsonArr(ownerEntry.doc.deleted).filter((id) => id !== peerSid);
+                const oBlk = parseJsonArr(ownerEntry.doc.blocked).filter((id) => id !== peerSid);
+                applyPut(io, [`${ns}_users`, ownerEntry.key], {
+                  contacts: JSON.stringify(oContacts),
+                  deleted: JSON.stringify(oDel),
+                  blocked: JSON.stringify(oBlk),
+                });
+              }
+              if (peerEntry && wasReadd) {
+                const pContacts = Array.from(new Set([...parseJsonArr(peerEntry.doc.contacts), ownerSid]));
+                const pDel = parseJsonArr(peerEntry.doc.deleted).filter((id) => id !== ownerSid);
+                const pBlk = parseJsonArr(peerEntry.doc.blocked).filter((id) => id !== ownerSid);
+                applyPut(io, [`${ns}_users`, peerEntry.key], {
+                  contacts: JSON.stringify(pContacts),
+                  deleted: JSON.stringify(pDel),
+                  blocked: JSON.stringify(pBlk),
+                });
               }
             }
-            return [];
-          };
+          }
+        }
+      } catch {}
+
+      // Broadcast contact_deleted / contact_blocked socket events & sync aliases store
+      try {
+        if (pathArr.length === 2 && pathArr[0].endsWith("_users") && req.body?.data && typeof req.body.data === "object") {
+          const ns = pathArr[0].slice(0, -"_users".length) || DEFAULT_NS;
           const updated = unwrapDoc(store.get(prevId));
           const actorSid = String(updated?.shortId || "").trim();
           const prevData = prevDoc ? unwrapDoc(prevDoc) : {};
+          if (actorSid && "aliases" in req.body.data) {
+            const mergedAliases = getMergedAliasesForUser(ns, actorSid, store.get(prevId));
+            applyPut(io, [`${ns}_aliases`, actorSid], mergedAliases);
+          }
           if (actorSid && "deleted" in req.body.data) {
-            const oldDel = new Set(safeArr(prevData?.deleted));
-            const newDel = safeArr(updated?.deleted);
+            const oldDel = new Set(parseJsonArr(prevData?.deleted));
+            const newDel = parseJsonArr(updated?.deleted);
             for (const targetSid of newDel) {
               if (!oldDel.has(targetSid)) {
-                io.emit("contact_deleted", { actorId: actorSid, targetId: targetSid, ts: Date.now() });
+                // Mutual cleanup if someone deleted via raw /api/db/node PUT
+                const targetEntry = findUserDocByShortId(ns, targetSid);
+                if (targetEntry) {
+                  const tContacts = parseJsonArr(targetEntry.doc.contacts).filter((id) => id !== actorSid);
+                  const tDeleted = Array.from(new Set([...parseJsonArr(targetEntry.doc.deleted), actorSid]));
+                  applyPut(io, [`${ns}_users`, targetEntry.key], {
+                    contacts: JSON.stringify(tContacts),
+                    deleted: JSON.stringify(tDeleted),
+                  });
+                }
+                io.emit("contact_deleted", { actorId: actorSid, targetId: targetSid, mutual: true, ts: Date.now() });
               }
             }
           }
           if (actorSid && "blocked" in req.body.data) {
-            const oldBlk = new Set(safeArr(prevData?.blocked));
-            const newBlk = new Set(safeArr(updated?.blocked));
+            const oldBlk = new Set(parseJsonArr(prevData?.blocked));
+            const newBlk = new Set(parseJsonArr(updated?.blocked));
             for (const targetSid of newBlk) {
               if (!oldBlk.has(targetSid)) {
                 io.emit("contact_blocked", { actorId: actorSid, targetId: targetSid, blocked: true, ts: Date.now() });
@@ -5242,9 +5387,21 @@ async function startServer() {
         if (stDoc) presence[sid] = Number(unwrapDoc(stDoc) || 0);
       }
 
+      // Collect per-user clear cutoffs so cleared chats never show stale previews after reload
+      const chatClears: Record<string, number> = {};
+      const scanClearRoom = (parentKey: string, chatTargetId: string) => {
+        const ts = getRoomClearCutoff(ns, parentKey, shortId);
+        if (ts > 0) {
+          chatClears[parentKey] = ts;
+          chatClears[chatTargetId] = ts;
+        }
+      };
+
       // Compute latest message summaries per DM & Group room (includes documents, photos, voice notes & text)
       const lastMsgs: Record<string, { text: string; ts: number; isMe: boolean; deletedForAll?: boolean }> = {};
       const scanRoomLatest = (parentKey: string, chatTargetId: string) => {
+        scanClearRoom(parentKey, chatTargetId);
+        const clearCutoff = getRoomClearCutoff(ns, parentKey, shortId);
         const msgSet = parentIndex.get(parentKey);
         if (!msgSet || msgSet.size === 0) return;
         let latestDoc: StoredDoc | null = null;
@@ -5253,6 +5410,7 @@ async function startServer() {
           const m = store.get(mid);
           if (!m || (!m.text && !m.html && !m.fileUrl && !m.fileName && !m.mediaUrl)) continue;
           const mts = Number(m.ts || m.timestamp || m._updatedAt || 0);
+          if (clearCutoff > 0 && mts <= clearCutoff) continue;
           if (mts >= latestTs) {
             latestTs = mts;
             latestDoc = m;
@@ -5283,6 +5441,9 @@ async function startServer() {
       for (const g of groups) {
         scanRoomLatest(`${ns}_chat_group_${g.id}`, g.id);
       }
+      scanClearRoom(`${ns}_chat_community`, "community");
+
+      const mergedAliases = getMergedAliasesForUser(ns, shortId, userDoc);
 
       const cleanUser = userDoc
         ? {
@@ -5291,6 +5452,7 @@ async function startServer() {
             contacts: Array.from(contactIdSet),
             joinedGroups: Array.from(joinedGroupsSet),
             leftGroups: Array.from(leftGroupsSet),
+            aliases: JSON.stringify(mergedAliases),
           }
         : null;
       return res.json({
@@ -5306,6 +5468,8 @@ async function startServer() {
         presence,
         devices,
         lastMsgs,
+        aliases: mergedAliases,
+        chatClears,
         serverTs: Date.now(),
       });
     } catch (err: any) {
@@ -5322,47 +5486,227 @@ async function startServer() {
     return res.json({ ok: true, parent, items, serverTs: Date.now() });
   });
 
+  // Persistent Contact Nickname (Alias) API — survives server restarts & updates
+  app.post("/api/users/alias", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = sanitizeId(req.body?.shortId);
+      const targetId = sanitizeId(req.body?.targetId);
+      const aliasRaw = typeof req.body?.alias === "string" ? req.body.alias.trim().slice(0, 64) : "";
+      if (!shortId || !targetId) {
+        return res.status(400).json({ ok: false, error: "shortId and targetId required" });
+      }
+      const userEntry = findUserDocByShortId(ns, shortId);
+      const aliases = getMergedAliasesForUser(ns, shortId, userEntry?.doc);
+      if (req.body?.bulk && typeof req.body.bulk === "object") {
+        for (const [k, v] of Object.entries(req.body.bulk)) {
+          const sk = String(k || "").trim();
+          const sv = typeof v === "string" ? v.trim().slice(0, 64) : "";
+          if (sk && sv && !aliases[sk]) aliases[sk] = sv;
+        }
+      }
+      if (aliasRaw) aliases[targetId] = aliasRaw;
+      else if (req.body?.delete === true || req.body?.alias === "") delete aliases[targetId];
+
+      applyPut(io, [`${ns}_aliases`, shortId], aliases);
+      if (userEntry) {
+        applyPut(io, [`${ns}_users`, userEntry.key], { aliases: JSON.stringify(aliases) });
+      }
+      flushDatabaseNow();
+      return res.json({ ok: true, aliases });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to save nickname" });
+    }
+  });
+
+  // Live Change Username API — keeps userKey & shortId immutable so chats/contacts/groups stay intact
+  app.post("/api/users/change-username", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = sanitizeId(req.body?.shortId);
+      const rawNew = String(req.body?.newUsername || "").trim().toLowerCase().replace(/^@/, "");
+      if (!shortId) return res.status(400).json({ ok: false, error: "Invalid user session." });
+      if (!/^[a-z0-9._-]{3,24}$/.test(rawNew)) {
+        return res.status(400).json({ ok: false, error: "Username must be 3-24 characters (a-z, 0-9, ., _, -)." });
+      }
+      const reserved = new Set(["admin", "administrator", "system", "komo", "official", "support", "null", "undefined"]);
+      const entry = findUserDocByShortId(ns, shortId);
+      if (!entry) return res.status(404).json({ ok: false, error: "Account not found." });
+      const prevUsername = String(entry.doc.username || "").trim().toLowerCase();
+      if (reserved.has(rawNew) && prevUsername !== rawNew && entry.doc.isOfficialSystemAccount !== true) {
+        return res.status(400).json({ ok: false, error: "That username is reserved." });
+      }
+      if (rawNew === prevUsername) {
+        return res.json({ ok: true, username: rawNew, prevUsername, shortId, userKey: entry.key, unchanged: true });
+      }
+      // Enforce uniqueness across active users in namespace
+      const prefix = `${ns}_users|`;
+      for (const [id, doc] of store.entries()) {
+        if (!id.startsWith(prefix) || !doc || typeof doc !== "object" || doc._explicitDelete) continue;
+        if (String(doc.shortId || "") === shortId) continue;
+        const otherU = String(doc.username || "").trim().toLowerCase();
+        if (otherU === rawNew) {
+          return res.status(409).json({ ok: false, error: `@${rawNew} is already taken. Try another.` });
+        }
+      }
+
+      applyPut(io, [`${ns}_users`, entry.key], {
+        username: rawNew,
+        prevUsername,
+        usernameUpdatedAt: Date.now(),
+      });
+      applyPut(io, [`${ns}_registry`, shortId], entry.key);
+      flushDatabaseNow();
+
+      const payload = {
+        shortId,
+        userKey: entry.key,
+        username: rawNew,
+        prevUsername,
+        dp: typeof entry.doc.dp === "string" && entry.doc.dp.length < 4096 ? entry.doc.dp : "",
+        verifiedBlueTick: !!entry.doc.verifiedBlueTick,
+        enterpriseName: entry.doc.enterpriseName || "",
+        ts: Date.now(),
+      };
+      io.emit("user:updated", payload);
+      return res.json({ ok: true, ...payload });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to change username." });
+    }
+  });
+
+  // Mutual Contact Delete API — removes from BOTH users and allows clean re-adding later
+  app.post("/api/contacts/delete", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = sanitizeId(req.body?.shortId);
+      const targetId = sanitizeId(req.body?.targetId);
+      if (!shortId || !targetId || shortId === targetId) {
+        return res.status(400).json({ ok: false, error: "Invalid contact IDs." });
+      }
+      performMutualContactDelete(io, ns, shortId, targetId);
+      flushDatabaseNow();
+      return res.json({ ok: true, actorId: shortId, targetId, mutual: true });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to delete contact." });
+    }
+  });
+
+  // Block / Unblock Contact API — persistent & live-synced across devices
+  app.post("/api/contacts/block", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = sanitizeId(req.body?.shortId);
+      const targetId = sanitizeId(req.body?.targetId);
+      const blocked = Boolean(req.body?.blocked);
+      if (!shortId || !targetId || shortId === targetId) {
+        return res.status(400).json({ ok: false, error: "Invalid contact IDs." });
+      }
+      const entry = findUserDocByShortId(ns, shortId);
+      if (!entry) return res.status(404).json({ ok: false, error: "User not found." });
+      const currentBlk = new Set(parseJsonArr(entry.doc.blocked));
+      if (blocked) currentBlk.add(targetId);
+      else currentBlk.delete(targetId);
+      const nextBlocked = Array.from(currentBlk);
+      applyPut(io, [`${ns}_users`, entry.key], { blocked: JSON.stringify(nextBlocked) });
+      flushDatabaseNow();
+      io.emit("contact_blocked", { actorId: shortId, targetId, blocked, ts: Date.now() });
+      return res.json({ ok: true, blocked: nextBlocked });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to update block status." });
+    }
+  });
+
+  // Per-User Clear Chat API — only hides messages for the clearing user; deletes from server ONLY when BOTH clear
   app.post("/api/chat/clear", (req, res) => {
     try {
       const parent = sanitizeId(req.body?.parent);
       const shortId = sanitizeId(req.body?.shortId);
       const chatId = String(req.body?.chatId || "").trim().slice(0, 128);
-      const isAllowedRoom =
-        Boolean(parent) &&
-        (parent.includes("_chat_private_") ||
-          parent.includes("_chat_group_") ||
-          parent.endsWith("_chat_community"));
-      if (!isAllowedRoom) {
+      const isPrivate = Boolean(parent && parent.includes("_chat_private_"));
+      const isGroup = Boolean(parent && parent.includes("_chat_group_"));
+      const isCommunity = Boolean(parent && parent.endsWith("_chat_community"));
+      if (!shortId || (!isPrivate && !isGroup && !isCommunity)) {
         return res.status(400).json({ ok: false, error: "Invalid chat room." });
       }
-      if (parent.includes("_chat_private_")) {
+
+      const ns = isPrivate
+        ? parent.slice(0, parent.indexOf("_chat_private_"))
+        : isGroup
+          ? parent.slice(0, parent.indexOf("_chat_group_"))
+          : parent.slice(0, parent.indexOf("_chat_community"));
+
+      let participants: string[] = [];
+      if (isPrivate) {
         const pairPart = parent.slice(parent.indexOf("_chat_private_") + "_chat_private_".length);
-        const participants = pairPart.split("_").filter(Boolean);
-        if (!shortId || !participants.includes(shortId)) {
+        participants = pairPart.split("_").filter(Boolean);
+        if (!participants.includes(shortId)) {
           return res.status(403).json({ ok: false, error: "Not authorized to clear this chat." });
         }
+      } else if (isGroup) {
+        const gid = parent.slice(parent.indexOf("_chat_group_") + "_chat_group_".length);
+        const gdoc = store.get(`${ns}_groups|${gid}`);
+        const gData = gdoc ? unwrapDoc(gdoc) : null;
+        if (gData) participants = parseJsonArr(gData.members);
       }
-      const prefix = `${parent}|`;
-      const idsToDelete = new Set<string>(parentIndex.get(parent) || []);
-      for (const id of store.keys()) {
-        if (id.startsWith(prefix)) idsToDelete.add(id);
+
+      const now = Date.now();
+      const clearRecord = getChatClearRecord(ns, parent);
+      clearRecord[shortId] = Math.max(Number(clearRecord[shortId] || 0), now);
+      applyPut(io, [`${ns}_chat_clears`, parent], clearRecord);
+
+      let bothClearedCutoff = 0;
+      if (isPrivate && participants.length >= 2) {
+        const times = participants.map((p) => Number(clearRecord[p] || 0));
+        if (times.every((t) => t > 0)) bothClearedCutoff = Math.min(...times);
+      } else if (isGroup && participants.length > 0) {
+        const times = participants.map((p) => Number(clearRecord[p] || 0));
+        if (times.every((t) => t > 0)) bothClearedCutoff = Math.min(...times);
       }
+
       let deletedCount = 0;
-      for (const id of idsToDelete) {
-        const prev = store.get(id);
-        if (prev !== undefined) {
-          unindexDoc(id, prev);
-          store.delete(id);
-          deletedCount++;
+      if (bothClearedCutoff > 0) {
+        const prefix = `${parent}|`;
+        const idsToCheck = new Set<string>(parentIndex.get(parent) || []);
+        for (const id of store.keys()) {
+          if (id.startsWith(prefix)) idsToCheck.add(id);
+        }
+        for (const id of idsToCheck) {
+          const doc = store.get(id);
+          if (!doc) continue;
+          const mts = Number(doc.ts || doc.timestamp || doc._updatedAt || 0);
+          if (mts <= bothClearedCutoff) {
+            unindexDoc(id, doc);
+            store.delete(id);
+            if (!isVolatileKey(id)) {
+              appendWalEntry({ op: "del", id, ts: now });
+            }
+            deletedCount++;
+          }
         }
       }
-      parentIndex.delete(parent);
-      if (deletedCount > 0) {
-        flushDatabaseNow();
-        lastFlushedAt = Date.now();
-      }
-      io.emit("chat:cleared", { parent, chatId, by: shortId || "", serverTs: Date.now() });
-      return res.json({ ok: true, parent, deletedCount });
+
+      flushDatabaseNow();
+      lastFlushedAt = Date.now();
+
+      // Only notify the clearing user's own devices — never wipe the other participant's screen!
+      io.to(`user:${shortId}`).emit("chat:cleared", {
+        parent,
+        chatId,
+        by: shortId,
+        clearedAt: clearRecord[shortId],
+        bothCleared: bothClearedCutoff > 0,
+        deletedCount,
+        serverTs: now,
+      });
+
+      return res.json({
+        ok: true,
+        parent,
+        clearedAt: clearRecord[shortId],
+        bothCleared: bothClearedCutoff > 0,
+        deletedCount,
+      });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Failed to clear chat" });
     }
