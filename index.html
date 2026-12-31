@@ -8797,10 +8797,22 @@
             </div>
         </div>
 
-        <!-- Autoplay Unmute Pill (shown only if browser blocks unmuted autoplay) -->
-        <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden absolute left-4 top-[max(92px,calc(env(safe-area-inset-top)+82px))] z-20 px-3.5 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-xl flex items-center gap-1.5 bouncy-tap">
-            <iconify-icon icon="lucide:volume-2" class="text-sm"></iconify-icon> Unmute audio
-        </button>
+        <!-- Left-side Quick Call Pills (Autoplay Unmute + Instant Swap R/B Color Fix) -->
+        <div class="absolute left-3 top-[max(92px,calc(env(safe-area-inset-top)+82px))] z-20 flex flex-col items-start gap-2 pointer-events-none">
+            <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden pointer-events-auto px-3.5 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-xl flex items-center gap-1.5 bouncy-tap">
+                <iconify-icon icon="lucide:volume-2" class="text-sm"></iconify-icon> Unmute audio
+            </button>
+            <button type="button" id="vid-swap-rb-btn" onclick="toggleVideoSwapRB()" class="pointer-events-auto px-3 py-1.5 rounded-full bg-black/65 border border-white/20 text-white/85 text-[11px] font-bold shadow-lg flex items-center gap-1.5 bouncy-tap" title="Instant hardware R/B channel swap (RGBA vs BGRA)">
+                <iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Fix Colors (Swap R/B)
+            </button>
+        </div>
+        <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
+            <defs>
+                <filter id="komo-swap-rb" color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values="0 0 1 0 0  0 1 0 0 0  1 0 0 0 0  0 0 0 1 0" />
+                </filter>
+            </defs>
+        </svg>
 
         <!-- Draggable Local Self-View PiP -->
         <div id="vid-local-pip">
@@ -24446,7 +24458,38 @@
             return isPortrait ? { w: 288, h: 480, bps: 280000, fps: 30 } : { w: 480, h: 288, bps: 280000, fps: 30 };
         }
 
+        let _vidSwapRB = (() => {
+            try { return localStorage.getItem('komo_vid_swap_rb') === '1'; } catch (_) { return false; }
+        })();
+        window._vidSwapRB = _vidSwapRB;
+
+        function syncVideoSwapRBUI() {
+            const btn = document.getElementById('vid-swap-rb-btn');
+            if (btn) {
+                btn.classList.toggle('!bg-emerald-500/80', _vidSwapRB);
+                btn.classList.toggle('!border-emerald-300/80', _vidSwapRB);
+                btn.classList.toggle('!text-white', _vidSwapRB);
+                btn.innerHTML = _vidSwapRB
+                    ? '<iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Swap R/B: ON'
+                    : '<iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Fix Colors (Swap R/B)';
+            }
+            const rv = document.getElementById('vid-remote-video');
+            if (rv) rv.style.filter = _vidSwapRB ? 'url(#komo-swap-rb)' : '';
+        }
+
+        function toggleVideoSwapRB() {
+            _vidSwapRB = !_vidSwapRB;
+            window._vidSwapRB = _vidSwapRB;
+            try { localStorage.setItem('komo_vid_swap_rb', _vidSwapRB ? '1' : '0'); } catch (_) {}
+            syncVideoSwapRBUI();
+            if (typeof showToast === 'function') {
+                showToast(_vidSwapRB ? 'Swap R/B ON' : 'Swap R/B OFF', _vidSwapRB ? 'Red & Blue channels swapped (BGRA mode).' : 'Normal RGBA color order restored.', 'info');
+            }
+        }
+        window.toggleVideoSwapRB = toggleVideoSwapRB;
+
         function updateCleanColorButtonUI() {
+            syncVideoSwapRBUI();
             const btn = document.getElementById('vid-clean-btn');
             if (!btn) return;
             btn.classList.toggle('!bg-emerald-500/35', _vidCleanColorEnabled);
@@ -24455,7 +24498,7 @@
             btn.classList.toggle('!bg-white/10', !_vidCleanColorEnabled);
             btn.classList.toggle('!border-white/15', !_vidCleanColorEnabled);
             btn.classList.toggle('!text-white/60', !_vidCleanColorEnabled);
-            btn.title = _vidCleanColorEnabled ? 'Clean Color ON (Zero rainbow glitch)' : 'Clean Color OFF (Direct HW camera)';
+            btn.title = _vidCleanColorEnabled ? 'Clean Color ON (sRGB mod-16 canvas)' : 'Raw Camera (BYPASS_CANVAS = true)';
         }
 
         function _syncCleanCanvasDimensions() {
