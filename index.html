@@ -7,7 +7,7 @@
     <meta name="description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
     <meta property="og:title" content="Kōmō">
     <meta property="og:description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
-    <meta name="theme-color" content="#121417">
+    <meta name="theme-color" content="#0F1115">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5438,13 +5438,21 @@
         window._komoOneSignalLogin = async function (rawUserId) {
           try {
             if (!rawUserId || isLocalPreviewHost()) return;
-            var directUid = String(rawUserId).trim();
-            if (!directUid || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
+            var externalId = await hashOpaqueId(rawUserId);
+            if (!externalId || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
             window.OneSignalDeferred.push(async function (OneSignal) {
               try {
-                if (OneSignal && typeof OneSignal.login === "function") await OneSignal.login(directUid);
-              } catch (_) {}
+                if (OneSignal && typeof OneSignal.login === "function") {
+                  await OneSignal.login(externalId);
+                  console.log("[OneSignal] Logged in with external_id:", externalId);
+                }
+              } catch (err) {
+                console.warn("[OneSignal] Login error:", (err && err.message) || err);
+              }
             });
+            if (typeof window._scheduleOneSignalPermissionPrompt === "function") {
+              window._scheduleOneSignalPermissionPrompt(rawUserId);
+            }
           } catch (_) {}
         };
         window._komoOneSignalLogout = function () {
@@ -5452,9 +5460,60 @@
             if (isLocalPreviewHost() || !window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred)) return;
             window.OneSignalDeferred.push(async function (OneSignal) {
               try {
-                if (OneSignal && typeof OneSignal.logout === "function") await OneSignal.logout();
-              } catch (_) {}
+                if (OneSignal && typeof OneSignal.logout === "function") {
+                  await OneSignal.logout();
+                  console.log("[OneSignal] Logged out");
+                }
+              } catch (err) {
+                console.warn("[OneSignal] Logout error:", (err && err.message) || err);
+              }
             });
+          } catch (_) {}
+        };
+        window._scheduleOneSignalPermissionPrompt = function (rawUserId) {
+          try {
+            if (isLocalPreviewHost() || !("Notification" in window)) return;
+            if (Notification.permission !== "default") return;
+            if (window._komoOsPermPromptBound || window._komoOsPermPromptDone) return;
+            window._komoOsPermPromptBound = true;
+            var onFirstInteraction = function () {
+              if (window._komoOsPermPromptDone) return;
+              window._komoOsPermPromptDone = true;
+              window.removeEventListener("click", onFirstInteraction, true);
+              window.removeEventListener("touchend", onFirstInteraction, true);
+              window.removeEventListener("keydown", onFirstInteraction, true);
+              if (Notification.permission !== "default") return;
+              var doPrompt = async function (OneSignal) {
+                try {
+                  var granted = false;
+                  if (OneSignal && OneSignal.Notifications && typeof OneSignal.Notifications.requestPermission === "function") {
+                    await OneSignal.Notifications.requestPermission();
+                    granted = Notification.permission === "granted";
+                  } else {
+                    granted = (await Notification.requestPermission()) === "granted";
+                  }
+                  if (granted) {
+                    var extId = await hashOpaqueId(rawUserId || (window.currentUser && window.currentUser.shortId) || "");
+                    if (extId && OneSignal && typeof OneSignal.login === "function") {
+                      await OneSignal.login(extId);
+                    }
+                    if (OneSignal && OneSignal.User && OneSignal.User.PushSubscription && typeof OneSignal.User.PushSubscription.optIn === "function") {
+                      await OneSignal.User.PushSubscription.optIn();
+                    }
+                  }
+                } catch (err) {
+                  console.warn("[OneSignal] Permission prompt error:", (err && err.message) || err);
+                }
+              };
+              if (window.OneSignalDeferred && Array.isArray(window.OneSignalDeferred)) {
+                window.OneSignalDeferred.push(doPrompt);
+              } else {
+                doPrompt(null);
+              }
+            };
+            window.addEventListener("click", onFirstInteraction, { capture: true, passive: true });
+            window.addEventListener("touchend", onFirstInteraction, { capture: true, passive: true });
+            window.addEventListener("keydown", onFirstInteraction, { capture: true, passive: true });
           } catch (_) {}
         };
 
@@ -10910,6 +10969,9 @@
             applyWallpaper();
             saveLocal();
             notifyAndroidBridgeLogin(currentUser);
+            if (currentUser && currentUser.shortId && typeof window._komoOneSignalLogin === 'function') {
+                window._komoOneSignalLogin(currentUser.shortId);
+            }
             try {
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
                 if (s && currentUser && currentUser.shortId) s.emit('user:register', { shortId: currentUser.shortId });
@@ -11827,9 +11889,9 @@
             const raw = String(rawText || '').trim();
             if (!raw) return 'Message';
             // Parse raw JSON call logs or media payloads into clean human-readable labels
-            if ((raw.startsWith('{') && raw.endsWith('}')) || /^(?:CALL_LOG|KOMO_CALL):/i.test(raw)) {
+            if ((raw.startsWith('{') && raw.endsWith('}')) || /^(?:KOMO_CALL_LOG|CALL_LOG|KOMO_CALL):/i.test(raw)) {
                 try {
-                    const jsonStr = raw.replace(/^(?:CALL_LOG|KOMO_CALL):/i, '');
+                    const jsonStr = raw.replace(/^(?:KOMO_CALL_LOG|CALL_LOG|KOMO_CALL):/i, '');
                     const obj = JSON.parse(jsonStr);
                     if (obj && typeof obj === 'object') {
                         const kind = String(obj.type || obj.kind || obj.mediaType || obj.callType || '').toLowerCase();

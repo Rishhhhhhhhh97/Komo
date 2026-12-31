@@ -420,8 +420,9 @@ const ONESIGNAL_CALL_TTL_MS = 10 * 60 * 1000;
 function getOneSignalConfig() {
   const apiKey = String(process.env.ONESIGNAL_REST_API_KEY || "").trim();
   const appId = String(process.env.ONESIGNAL_APP_ID || "699c1640-1fe5-4912-b74f-5f7117bb3cf9").trim();
-  const authHeader = apiKey ? `Key ${apiKey}` : "";
-  const fallbackAuthHeader = apiKey ? `Basic ${apiKey}` : "";
+  const isV2Key = apiKey.startsWith("os_v2_");
+  const authHeader = apiKey ? (isV2Key ? `Key ${apiKey}` : `Basic ${apiKey}`) : "";
+  const fallbackAuthHeader = apiKey ? (isV2Key ? `Basic ${apiKey}` : `Key ${apiKey}`) : "";
   return { apiKey, appId, authHeader, fallbackAuthHeader, configured: Boolean(apiKey && appId) };
 }
 
@@ -442,6 +443,7 @@ async function fetchOneSignalWithAuthFallback(
     body: init.body,
   });
   if ((r.status === 401 || r.status === 403) && cfg.fallbackAuthHeader && cfg.fallbackAuthHeader !== cfg.authHeader) {
+    console.log(`[OneSignal] ${init.method} returned ${r.status}, retrying with fallback Authorization scheme`);
     const retryHeaders: Record<string, string> = {
       Authorization: cfg.fallbackAuthHeader,
     };
@@ -464,10 +466,8 @@ function toOpaqueOneSignalExternalId(userId: string): string {
 }
 
 function buildOneSignalExternalIds(userId: string): string[] {
-  const rawUid = String(userId || "").trim();
-  if (!rawUid) return [];
-  const opaqueId = toOpaqueOneSignalExternalId(rawUid);
-  return Array.from(new Set([rawUid, opaqueId].filter(Boolean)));
+  const opaqueId = toOpaqueOneSignalExternalId(userId);
+  return opaqueId ? [opaqueId] : [];
 }
 
 function sanitizeOneSignalAvatar(raw: string | undefined, baseOrigin: string): string {
@@ -498,14 +498,12 @@ async function deleteOneSignalNotificationById(notificationId: string): Promise<
   const cleanId = String(notificationId || "").trim();
   if (!cfg.configured || !cleanId) return false;
   try {
-    const r = await fetchOneSignalWithAuthFallback(
-      `https://api.onesignal.com/notifications/${encodeURIComponent(cleanId)}?app_id=${encodeURIComponent(cfg.appId)}`,
-      { method: "DELETE" },
-      cfg
-    );
+    const url = `https://api.onesignal.com/notifications/${encodeURIComponent(cleanId)}?app_id=${encodeURIComponent(cfg.appId)}`;
+    const r = await fetchOneSignalWithAuthFallback(url, { method: "DELETE" }, cfg);
+    const resText = await r.text().catch(() => "");
+    console.log("[OneSignal] DELETE notification", { notificationId: cleanId, status: r.status, body: resText.slice(0, 300) });
     if (!r.ok && r.status !== 404) {
-      const errText = await r.text().catch(() => "");
-      console.warn("[OneSignal] Cancel rejected:", r.status, errText.slice(0, 160));
+      console.warn("[OneSignal] Cancel rejected:", r.status, resText.slice(0, 160));
     }
     return r.ok;
   } catch (err) {
@@ -521,7 +519,10 @@ async function cancelOneSignalCallNotifications(callId?: string): Promise<number
   cancelledOneSignalCallIds.set(callKey, Date.now());
   const tracked = oneSignalCallNotifications.get(callKey) || [];
   oneSignalCallNotifications.delete(callKey);
-  if (tracked.length === 0) return 0;
+  if (tracked.length === 0) {
+    console.log("[OneSignal] Cancel call: no tracked notificationId for callId", callKey);
+    return 0;
+  }
   const results = await Promise.all(tracked.map((e) => deleteOneSignalNotificationById(e.id)));
   return results.filter(Boolean).length;
 }
@@ -550,9 +551,17 @@ async function sendOneSignalCallEndedPush(userId: string, callId?: string): Prom
       { method: "POST", body: JSON.stringify(endedPayload) },
       cfg
     );
+    const resJson = (await r.json().catch(() => null)) as { id?: string; recipients?: number; errors?: unknown } | null;
+    console.log("[OneSignal] POST call_ended", {
+      external_id: externalIds,
+      callId: callKey,
+      status: r.status,
+      id: resJson?.id,
+      recipients: resJson?.recipients,
+      errors: resJson?.errors,
+    });
     if (!r.ok) {
-      const errText = await r.text().catch(() => "");
-      console.warn("[OneSignal] Call ended silent push rejected:", r.status, errText.slice(0, 160));
+      console.warn("[OneSignal] Call ended silent push rejected:", r.status, JSON.stringify(resJson || {}));
     }
   } catch (err) {
     console.warn("[OneSignal] Call ended silent push error:", err instanceof Error ? err.message : String(err));
@@ -570,11 +579,11 @@ async function sendMissedCallOneSignalNotification(
   if (sentMissedCallNotifIds.has(callId)) return;
   sentMissedCallNotifIds.set(callId, Date.now());
 
-  // 1. Always cancel the active ringing call notification and send silent call_ended push FIRST so Android stops ringing immediately.
+  // 1. Primary cancellation: DELETE ringing notification by ID, then send silent call_ended push so Android stops ringing immediately.
   await cancelOneSignalCallNotifications(callId);
   await sendOneSignalCallEndedPush(uid, callId);
 
-  // 2. Send a separate standard Missed Call notification WITHOUT either call channel ID or priority 10.
+  // 2. Send a separate standard Missed Call notification on the messages channel.
   const cfg = getOneSignalConfig();
   const externalIds = buildOneSignalExternalIds(uid);
   if (!cfg.configured || externalIds.length === 0) return;
@@ -585,6 +594,7 @@ async function sendMissedCallOneSignalNotification(
     target_channel: "push",
     include_aliases: { external_id: externalIds },
     android_channel_id: ONESIGNAL_MESSAGES_CHANNEL_ID,
+    priority: 10,
     collapse_id: `missed_${callId}`,
     headings: { en: isVideo ? "Missed Video Call" : "Missed Voice Call" },
     contents: {
@@ -609,9 +619,17 @@ async function sendMissedCallOneSignalNotification(
       { method: "POST", body: JSON.stringify(missedPayload) },
       cfg
     );
+    const resJson = (await r.json().catch(() => null)) as { id?: string; recipients?: number; errors?: unknown } | null;
+    console.log("[OneSignal] POST missed_call", {
+      external_id: externalIds,
+      callId,
+      status: r.status,
+      id: resJson?.id,
+      recipients: resJson?.recipients,
+      errors: resJson?.errors,
+    });
     if (!r.ok) {
-      const errText = await r.text().catch(() => "");
-      console.warn("[OneSignal] Missed call send rejected:", r.status, errText.slice(0, 180));
+      console.warn("[OneSignal] Missed call send rejected:", r.status, JSON.stringify(resJson || {}));
     }
   } catch (err) {
     console.warn("[OneSignal] Missed call send error:", err instanceof Error ? err.message : String(err));
@@ -645,6 +663,7 @@ async function sendOneSignalToUser(
     return { sent: 0, configured: cfg.configured };
   }
   if (!cfg.configured) {
+    console.warn("[OneSignal] Skipped send: ONESIGNAL_REST_API_KEY is not set in server env.");
     return { sent: 0, configured: false };
   }
 
@@ -657,6 +676,7 @@ async function sendOneSignalToUser(
 
   const externalIds = buildOneSignalExternalIds(userId);
   if (externalIds.length === 0) {
+    console.warn("[OneSignal] Skipped send: empty external_id for userId:", userId);
     return { sent: 0, configured: cfg.configured };
   }
 
@@ -665,6 +685,9 @@ async function sendOneSignalToUser(
   const safeCallerAvatar = sanitizeOneSignalAvatar(payload.callerAvatar, baseOrigin);
   const callType = isVideo ? "video_call" : "voice_call";
   const chatId = String(payload.chatId || payload.groupId || payload.fromId || "").trim();
+  const channelId = isCall
+    ? (isVideo ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID : ONESIGNAL_VOICE_CALL_CHANNEL_ID)
+    : ONESIGNAL_MESSAGES_CHANNEL_ID;
 
   const safeHeading = isCall
     ? safeCallerName
@@ -678,9 +701,8 @@ async function sendOneSignalToUser(
     app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: externalIds },
-    android_channel_id: isCall
-      ? (isVideo ? ONESIGNAL_VIDEO_CALL_CHANNEL_ID : ONESIGNAL_VOICE_CALL_CHANNEL_ID)
-      : ONESIGNAL_MESSAGES_CHANNEL_ID,
+    android_channel_id: channelId,
+    priority: 10,
     headings: { en: safeHeading },
     contents: { en: safeContent },
     url: isCall ? callOpenUrl : `${baseOrigin}/`,
@@ -715,7 +737,6 @@ async function sendOneSignalToUser(
   }
 
   if (isCall) {
-    oneSignalPayload.priority = 10;
     oneSignalPayload.ttl = 30;
     oneSignalPayload.android_visibility = 1;
     oneSignalPayload.android_sound = "strict";
@@ -739,8 +760,17 @@ async function sendOneSignalToUser(
       { method: "POST", body: JSON.stringify(oneSignalPayload) },
       cfg
     );
+    const resJson = (await r.json().catch(() => null)) as { id?: string; recipients?: number; errors?: unknown } | null;
+    console.log("[OneSignal] POST notification", {
+      kind: payload.kind,
+      external_id: externalIds,
+      android_channel_id: channelId,
+      status: r.status,
+      id: resJson?.id,
+      recipients: resJson?.recipients,
+      errors: resJson?.errors,
+    });
     if (r.ok) {
-      const resJson = (await r.json().catch(() => null)) as { id?: string } | null;
       const notificationId = resJson?.id ? String(resJson.id).trim() : "";
       if (isCall && callKey && notificationId) {
         if (cancelledOneSignalCallIds.has(callKey)) {
@@ -755,8 +785,7 @@ async function sendOneSignalToUser(
       }
       return { sent: 1, configured: true, notificationId: notificationId || undefined };
     }
-    const errText = await r.text().catch(() => "");
-    console.warn("[OneSignal] Send rejected:", r.status, errText.slice(0, 180));
+    console.warn("[OneSignal] Send rejected:", r.status, JSON.stringify(resJson || {}));
     return { sent: 0, configured: true };
   } catch (err) {
     console.warn("[OneSignal] Send network error:", err instanceof Error ? err.message : String(err));
