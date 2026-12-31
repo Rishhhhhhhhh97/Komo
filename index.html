@@ -24393,6 +24393,7 @@
         let _vidPeerId = null;
         let _vidRole = null;
         let _vidPc = null;
+        let _vidSfuActive = false;
         let _vidLocalStream = null;
         let _vidRemoteStream = null;
         let _vidIncomingData = null;
@@ -24714,11 +24715,10 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            // Clean mod-16 30fps capture constraints (prevents RGBA/YUV skew & Android back-camera 60fps choke)
+            // Clean strictly even 640x480@30fps capture (zero chroma plane shift & zero Android back-camera 60fps choke)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 640, max: 1280 }, height: { ideal: 480, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: true }
             ];
             let lastErr = null;
@@ -25389,143 +25389,84 @@
             }
         }
 
-        function createVideoPC(callId, role) {
-            initWebRTCSocketRelay();
-            emitRtcJoin(callId, role);
-            _vidRemoteStream = new MediaStream();
-            const rv = document.getElementById('vid-remote-video');
-            if (rv) {
-                rv.srcObject = _vidRemoteStream;
-                rv.onloadeddata = revealRemoteVideoWhenReady;
-                rv.onplaying = revealRemoteVideoWhenReady;
-                rv.onresize = revealRemoteVideoWhenReady;
-            }
+        // Direct P2P RTCPeerConnection video pipeline removed: all 1-on-1 video calls use mediasoup-client SFU (/src/video/mediasoupClient.ts).
 
-            const pc = new RTCPeerConnection({
-                ...RTC_CONFIG,
-                bundlePolicy: 'max-bundle',
-                rtcpMuxPolicy: 'require',
-                iceCandidatePoolSize: 10
-            });
-            pc.onicecandidate = (ev) => {
-                if (ev.candidate && callId) {
-                    const cJson = ev.candidate.toJSON();
-                    emitRtcSignal(callId, { type: 'ice', role, candidate: cJson });
-                    const key = 'vc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-                    gun.get(`${NS}_call_ice_${callId}_${role}`).get(key).put({ candidate: cJson, ts: Date.now() });
-                }
-            };
-            pc.ontrack = (ev) => {
-                tuneAudioAndVideoReceivers(pc);
-                if (!_vidRemoteStream) _vidRemoteStream = new MediaStream();
-                const track = ev.track;
-                if (track && !_vidRemoteStream.getTracks().some(t => t.id === track.id)) {
-                    _vidRemoteStream.addTrack(track);
-                }
-                const vidEl = document.getElementById('vid-remote-video');
-                if (vidEl) {
-                    if (vidEl.srcObject !== _vidRemoteStream) vidEl.srcObject = _vidRemoteStream;
-                    playRemoteVideoSafely(vidEl);
-                }
-                if (track && track.kind === 'video') {
-                    track.onunmute = () => {
-                        if (vidEl) playRemoteVideoSafely(vidEl);
-                        if (_isVideoMinimized) syncVideoMiniPip();
-                        setTimeout(revealRemoteVideoWhenReady, 80);
-                    };
-                    if (_isVideoMinimized) syncVideoMiniPip();
-                    startRemoteVideoRevealPoll();
-                    setTimeout(revealRemoteVideoWhenReady, 200);
-                }
-                startVideoTimer();
-            };
-            let _vidRestartCount = 0;
-            let _vidRestartTimer = null;
-            const scheduleVidIceRecovery = (immediateRelay = false) => {
-                if (_vidActiveCallId !== callId || pc.connectionState === 'connected' || pc.connectionState === 'closed') return;
-                if (_vidRestartCount >= 3) {
-                    showToast('Connection Lost', 'Network could not hold the video call. Please retry.');
-                    setTimeout(() => { if (_vidActiveCallId === callId && pc.connectionState === 'failed') endVideoCall(false); }, 1800);
-                    return;
-                }
-                if (_vidRestartTimer) return;
-                const attempt = _vidRestartCount;
-                _vidRestartCount++;
-                setVidQualityTag(attempt === 0 ? 'Reconnecting' : 'Using relay', 'amber');
-                const stEl = document.getElementById('vid-status-text');
-                if (stEl && _vidRemoteStream && _vidRemoteStream.getVideoTracks().length === 0) {
-                    stEl.innerText = attempt === 0 ? 'Reconnecting video...' : 'Connecting through server relay...';
-                }
-                const delay = immediateRelay ? 900 : (attempt === 0 ? 1500 : (attempt === 1 ? 3500 : 6000));
-                _vidRestartTimer = setTimeout(() => {
-                    _vidRestartTimer = null;
-                    if (_vidActiveCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
-                        // Force TURN relay from retry #2 onward so 200+ km symmetric CGNAT always punches through!
-                        triggerRtcIceRestart(callId, pc, 'video', attempt >= 1 || immediateRelay);
+        function startSfuStatsMonitor() {
+            if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
+            _vidStatsInt = setInterval(async () => {
+                if (!_vidSfuActive || !window.KomoSFU) return;
+                try {
+                    const st = await window.KomoSFU.getStats();
+                    if (!st) return;
+                    const shortSide = st.width && st.height ? Math.min(st.width, st.height) : 0;
+                    if (shortSide > 0) {
+                        const tone = st.fps >= 24 ? 'emerald' : (st.fps >= 15 ? 'amber' : 'red');
+                        setVidQualityTag(`${shortSide}p · ${st.fps}fps`, tone);
                     }
-                }, delay);
-            };
-            pc.oniceconnectionstatechange = () => {
-                const s = pc.iceConnectionState;
-                if (s === 'connected' || s === 'completed') {
-                    _vidRestartCount = 0;
-                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
-                    stopRingtonePlayback();
-                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
-                    tuneAudioSenders(pc);
-                    tuneAudioAndVideoReceivers(pc);
-                    enforceSmoothVideoEncoding(pc);
-                    if (!_vidStatsInt) startVideoStatsMonitor(pc);
-                    startVideoTimer();
-                    setTimeout(revealRemoteVideoWhenReady, 150);
-                } else if (s === 'checking') {
-                    setVidQualityTag('Connecting', 'amber');
-                } else if (s === 'disconnected') {
-                    scheduleVidIceRecovery(false);
-                } else if (s === 'failed') {
-                    scheduleVidIceRecovery(true);
-                }
-            };
-            pc.onconnectionstatechange = () => {
-                if (pc.connectionState === 'connected') {
-                    _vidRestartCount = 0;
-                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
-                    stopRingtonePlayback();
-                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
-                    tuneAudioSenders(pc);
-                    tuneAudioAndVideoReceivers(pc);
-                    enforceSmoothVideoEncoding(pc);
-                    if (!_vidStatsInt) startVideoStatsMonitor(pc);
-                    startVideoTimer();
-                } else if (pc.connectionState === 'failed') {
-                    scheduleVidIceRecovery(true);
-                }
-            };
-            return pc;
+                    window._komoVideoDiag = {
+                        mode: 'mediasoup-sfu',
+                        codec: st.codec || 'VP8',
+                        width: st.width,
+                        height: st.height,
+                        fps: st.fps,
+                        inKbps: st.bitrateKbps,
+                        packetsLost: st.packetsLost,
+                        rttMs: st.rttMs,
+                        facingMode: _vidFacingMode,
+                        ts: Date.now()
+                    };
+                } catch (_) {}
+            }, 2000);
         }
 
-        async function attachLocalStreamToVideoPC(pc, stream) {
-            let hasVideo = false;
-            updateCleanColorButtonUI();
-            stream.getTracks().forEach(t => {
-                if (t.kind === 'video') {
-                    hasVideo = true;
-                    if (!window.BYPASS_CANVAS && _vidCleanColorEnabled) {
-                        const cleanTrack = buildCleanColorVideoTrack(t);
-                        if (cleanTrack) {
-                            pc.addTrack(cleanTrack, stream);
-                            return;
-                        }
+        function buildSfuCallHooks(callId) {
+            return {
+                userId: (typeof currentUser !== 'undefined' && currentUser && currentUser.shortId) ? currentUser.shortId : '',
+                onRemoteTrack: (track, kind) => {
+                    if (_vidActiveCallId !== callId || !track) return;
+                    if (!_vidRemoteStream) _vidRemoteStream = new MediaStream();
+                    // Replace stale track of the same kind cleanly
+                    _vidRemoteStream.getTracks()
+                        .filter(t => t.kind === kind && t.id !== track.id)
+                        .forEach(t => { try { _vidRemoteStream.removeTrack(t); } catch (_) {} });
+                    if (!_vidRemoteStream.getTracks().some(t => t.id === track.id)) {
+                        _vidRemoteStream.addTrack(track);
+                    }
+                    const vidEl = document.getElementById('vid-remote-video');
+                    if (vidEl) {
+                        if (vidEl.srcObject !== _vidRemoteStream) vidEl.srcObject = _vidRemoteStream;
+                        playRemoteVideoSafely(vidEl);
+                    }
+                    if (kind === 'video') {
+                        track.onunmute = () => {
+                            if (vidEl) playRemoteVideoSafely(vidEl);
+                            if (_isVideoMinimized) syncVideoMiniPip();
+                            setTimeout(revealRemoteVideoWhenReady, 80);
+                        };
+                        if (_isVideoMinimized) syncVideoMiniPip();
+                        startRemoteVideoRevealPoll();
+                        setTimeout(revealRemoteVideoWhenReady, 180);
+                    }
+                    stopRingtonePlayback();
+                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                    startVideoTimer();
+                    startSfuStatsMonitor();
+                },
+                onStateChange: (state) => {
+                    if (_vidActiveCallId !== callId) return;
+                    if (state === 'recv:connected' || state === 'send:connected') {
+                        setVidQualityTag('SFU · VP8', 'emerald');
+                        if (!_vidStatsInt) startSfuStatsMonitor();
+                    } else if (state === 'recv:failed' || state === 'send:failed') {
+                        setVidQualityTag('Reconnecting', 'amber');
+                    }
+                },
+                onPeerLeft: () => {
+                    if (_vidActiveCallId === callId && _vidSfuActive) {
+                        endVideoCall(true);
                     }
                 }
-                pc.addTrack(t, stream);
-            });
-            // If camera was unavailable/busy (e.g. 2 tabs on 1 device), still add recvonly video transceiver so peer's video arrives!
-            if (!hasVideo && typeof pc.addTransceiver === 'function') {
-                try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_) {}
-            }
-            preferHardwareVideoCodecs(pc);
-            enforceSmoothVideoEncoding(pc);
+            };
         }
 
         async function initiateVideoCall(peerId, uname) {
@@ -25579,52 +25520,62 @@
             document.getElementById('vid-status-text').innerText = 'Ringing...';
             startRingtonePlayback('outgoing');
 
-            _vidPc = createVideoPC(_vidActiveCallId, 'caller');
-            await attachLocalStreamToVideoPC(_vidPc, _vidLocalStream);
+            if (!window.KomoSFU) {
+                showToast('Video Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
+                endVideoCall(false);
+                return;
+            }
 
-            // Start listening for answer & ICE BEFORE sending offer (zero missed race!)
-            const seenIce = new Set();
-            _vidIceSub = gun.get(`${NS}_call_ice_${_vidActiveCallId}_callee`).map().on(async (d, k) => {
-                if (!d || !d.candidate || seenIce.has(k)) return;
-                seenIce.add(k);
-                if (_vidPc && _vidPc.remoteDescription) {
-                    try { await _vidPc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch (_) {}
-                } else _vidPendingIce.push(d.candidate);
-            });
-
-            _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(async (st) => {
-                if (!st) return;
-                if (st.status === 'accepted' && st.answer && !_vidAnswerApplied && _vidPc) {
-                    _vidAnswerApplied = true;
-                    stopRingtonePlayback();
-                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
-                    document.getElementById('vid-status-text').innerText = 'Connecting video...';
-                    try {
-                        const rawAns = JSON.parse(st.answer);
-                        if (rawAns && rawAns.sdp) rawAns.sdp = preferCleanVideoSdp(enhanceOpusSdp(rawAns.sdp));
-                        await _vidPc.setRemoteDescription(new RTCSessionDescription(rawAns));
-                        while (_vidPendingIce.length) {
-                            try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
-                        }
-                        enforceSmoothVideoEncoding(_vidPc);
-                    } catch (e) {
-                        console.error('Video answer error:', e);
-                    }
-                } else if (st.status === 'declined' || st.status === 'ended') {
-                    endVideoCall(true);
+            let offerStr = '';
+            const callTransport = 'sfu';
+            try {
+                _vidRemoteStream = new MediaStream();
+                const rv = document.getElementById('vid-remote-video');
+                if (rv) {
+                    rv.srcObject = _vidRemoteStream;
+                    rv.onloadeddata = revealRemoteVideoWhenReady;
+                    rv.onplaying = revealRemoteVideoWhenReady;
+                    rv.onresize = revealRemoteVideoWhenReady;
                 }
-            });
-
-            const rawOffer = await _vidPc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-            const offer = { type: rawOffer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawOffer.sdp)) };
-            await _vidPc.setLocalDescription(offer);
+                _vidSfuActive = true;
+                _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(async (st) => {
+                    if (!st) return;
+                    if (st.status === 'accepted' && !_vidAnswerApplied) {
+                        _vidAnswerApplied = true;
+                        stopRingtonePlayback();
+                        if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                        document.getElementById('vid-status-text').innerText = 'Connecting video...';
+                    } else if (st.status === 'declined' || st.status === 'ended') {
+                        endVideoCall(true);
+                    }
+                });
+                const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
+                    ? (() => {
+                        const vt = _vidLocalStream.getVideoTracks()[0];
+                        const clean = vt ? buildCleanColorVideoTrack(vt) : null;
+                        if (!clean) return _vidLocalStream;
+                        const s = new MediaStream();
+                        _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
+                        s.addTrack(clean);
+                        return s;
+                    })()
+                    : _vidLocalStream;
+                await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
+                offerStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
+                startSfuStatsMonitor();
+            } catch (sfuErr) {
+                console.error('[SFU] Caller join failed:', sfuErr);
+                showToast('Call Failed', 'Could not connect to Mediasoup SFU server.');
+                endVideoCall(false);
+                return;
+            }
 
             const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
-            const offerStr = JSON.stringify(offer);
             const vidInvitePayload = {
                 callId: _vidActiveCallId,
                 toId: peerId,
                 callType: 'video',
+                transport: callTransport,
                 fromId: currentUser.shortId,
                 fromName: currentUser.username,
                 fromDp: lightDp,
@@ -25773,44 +25724,52 @@
                 return;
             }
 
-            ensureFreshRtcConfig();
-            _vidPc = createVideoPC(_vidActiveCallId, 'callee');
-            await attachLocalStreamToVideoPC(_vidPc, _vidLocalStream);
-
-            // Subscribe to caller ICE & hangup signals FIRST
-            const seenIce = new Set();
-            _vidIceSub = gun.get(`${NS}_call_ice_${_vidActiveCallId}_caller`).map().on(async (d, k) => {
-                if (!d || !d.candidate || seenIce.has(k)) return;
-                seenIce.add(k);
-                if (_vidPc && _vidPc.remoteDescription) {
-                    try { await _vidPc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch (_) {}
-                } else _vidPendingIce.push(d.candidate);
-            });
-            _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(st => {
-                if (st && st.status === 'ended') endVideoCall(true);
-            });
+            if (!window.KomoSFU) {
+                showToast('Video Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
+                endVideoCall(false);
+                return;
+            }
 
             try {
-                const rawOffer = JSON.parse(inc.offer);
-                if (rawOffer && rawOffer.sdp) rawOffer.sdp = preferCleanVideoSdp(enhanceOpusSdp(rawOffer.sdp));
-                await _vidPc.setRemoteDescription(new RTCSessionDescription(rawOffer));
-                while (_vidPendingIce.length) {
-                    try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
+                _vidRemoteStream = new MediaStream();
+                const rv = document.getElementById('vid-remote-video');
+                if (rv) {
+                    rv.srcObject = _vidRemoteStream;
+                    rv.onloadeddata = revealRemoteVideoWhenReady;
+                    rv.onplaying = revealRemoteVideoWhenReady;
+                    rv.onresize = revealRemoteVideoWhenReady;
                 }
-                const rawAnswer = await _vidPc.createAnswer();
-                const answer = { type: rawAnswer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawAnswer.sdp)) };
-                await _vidPc.setLocalDescription(answer);
+                _vidSfuActive = true;
+                _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(st => {
+                    if (st && st.status === 'ended') endVideoCall(true);
+                });
+                const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
+                    ? (() => {
+                        const vt = _vidLocalStream.getVideoTracks()[0];
+                        const clean = vt ? buildCleanColorVideoTrack(vt) : null;
+                        if (!clean) return _vidLocalStream;
+                        const s = new MediaStream();
+                        _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
+                        s.addTrack(clean);
+                        return s;
+                    })()
+                    : _vidLocalStream;
+                await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
                 document.getElementById('vid-status-text').innerText = 'Connecting video...';
-
-                const answerStr = JSON.stringify(answer);
-                emitRtcSignal(_vidActiveCallId, { type: 'answer', answer: answerStr });
+                const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
+                emitRtcSignal(_vidActiveCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
                 await gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').put({
                     status: 'accepted',
-                    answer: answerStr,
+                    transport: 'sfu',
+                    answer: sfuAnsStr,
                     ts: Date.now()
                 });
-            } catch (err) {
-                showToast('Call Failed', 'Could not establish video stream.');
+                startSfuStatsMonitor();
+            } catch (sfuErr) {
+                console.error('[SFU] Callee join failed:', sfuErr);
+                _vidSfuActive = false;
+                if (window.KomoSFU) window.KomoSFU.leaveCall();
+                showToast('Call Failed', 'Could not join Mediasoup SFU room.');
                 endVideoCall(false);
             }
         }
@@ -25838,6 +25797,7 @@
             _vidMuted = !_vidMuted;
             if (_vidLocalStream) _vidLocalStream.getAudioTracks().forEach(t => { t.enabled = !_vidMuted; });
             if (_vfProcessedTrack) _vfProcessedTrack.enabled = !_vidMuted;
+            if (_vidSfuActive && window.KomoSFU) window.KomoSFU.setAudioMuted(_vidMuted).catch(() => {});
             document.getElementById('vid-mute-icon').setAttribute('icon', _vidMuted ? 'lucide:mic-off' : 'lucide:mic');
             document.getElementById('vid-mute-btn').classList.toggle('!bg-red-500', _vidMuted);
             syncDynamicIslandCall();
@@ -25847,6 +25807,7 @@
             _vidCamOff = !_vidCamOff;
             if (_vidLocalStream) _vidLocalStream.getVideoTracks().forEach(t => { t.enabled = !_vidCamOff; });
             if (_vidCleanOutTrack) _vidCleanOutTrack.enabled = !_vidCamOff;
+            if (_vidSfuActive && window.KomoSFU) window.KomoSFU.setVideoOff(_vidCamOff).catch(() => {});
             document.getElementById('vid-cam-icon').setAttribute('icon', _vidCamOff ? 'lucide:video-off' : 'lucide:video');
             document.getElementById('vid-cam-btn').classList.toggle('!bg-red-500', _vidCamOff);
             document.getElementById('vid-local-off-overlay').classList.toggle('hidden', !_vidCamOff);
@@ -25854,7 +25815,7 @@
         }
 
         async function flipVideoCamera() {
-            if (!_vidLocalStream || !_vidPc || _vidFlipping) return;
+            if (!_vidLocalStream || (!_vidPc && !_vidSfuActive) || _vidFlipping) return;
             _vidFlipping = true;
             const prevFacing = _vidFacingMode;
             const prevTrack = _vidLocalStream.getVideoTracks()[0] || null;
@@ -25892,14 +25853,12 @@
                 const oldTracks = _vidLocalStream.getVideoTracks().slice();
                 oldTracks.forEach(t => { _vidLocalStream.removeTrack(t); try { t.stop(); } catch (_) {} });
 
-                // Strict 30fps cap on TWA camera flip: requesting 60fps on back camera starves low-light exposure & drops FPS to ~17!
-                const _flipW = _vidCleanActive ? 960 : 848;
-                const _flipH = _vidCleanActive ? 720 : 480;
+                // Strictly even 640x480@30fps on camera flip (zero chroma skew & zero back-camera 60fps choke)
                 const attempts = [];
                 if (targetDeviceId) {
-                    attempts.push({ video: { deviceId: { exact: targetDeviceId }, width: { ideal: _flipW, max: 1280 }, height: { ideal: _flipH, max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+                    attempts.push({ video: { deviceId: { exact: targetDeviceId }, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
                 }
-                attempts.push({ video: { facingMode: { exact: nextFacing }, width: { ideal: _flipW, max: 1280 }, height: { ideal: _flipH, max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
+                attempts.push({ video: { facingMode: { exact: nextFacing }, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
                 attempts.push({ video: { facingMode: { ideal: nextFacing }, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false });
                 attempts.push({ video: { facingMode: { ideal: nextFacing }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
 
@@ -25925,14 +25884,10 @@
                 else if (nSettings.facingMode === 'user' || /front|user|selfie|facetime/.test(lbl)) _vidFacingMode = 'user';
                 else _vidFacingMode = nextFacing;
 
-                const sender = _vidPc.getSenders().find(s => (s.track && s.track.kind === 'video'))
-                    || (_vidPc.getTransceivers().find(tr => tr.receiver && tr.receiver.track && tr.receiver.track.kind === 'video') || {}).sender;
                 if (_vidCleanActive && swapCleanColorCameraTrack(newTrack)) {
-                    // Clean Color canvas seamlessly pulls frames from the new camera — zero renegotiation, zero glitch!
-                } else if (sender && typeof sender.replaceTrack === 'function') {
-                    await sender.replaceTrack(newTrack);
-                } else {
-                    _vidPc.addTrack(newTrack, _vidLocalStream);
+                    // Clean Color sRGB canvas seamlessly pulls frames from the new camera — zero renegotiation, zero glitch!
+                } else if (_vidSfuActive && window.KomoSFU) {
+                    await window.KomoSFU.switchVideoTrack(newTrack);
                 }
 
                 _vidLocalStream.addTrack(newTrack);
@@ -25945,8 +25900,6 @@
                     lv.muted = true;
                     lv.play().catch(() => {});
                 }
-                const curSpec = _getCleanTierSpec(_vidCleanTier || 3, true);
-                enforceSmoothVideoEncoding(_vidPc, curSpec.bps, 30, 1.0);
             } catch (e) {
                 _vidFacingMode = prevFacing;
                 // Restore previous camera cleanly if flip failed after stopping old track
@@ -25956,12 +25909,11 @@
                         : { video: { facingMode: { ideal: prevFacing } }, audio: false };
                     const restored = await navigator.mediaDevices.getUserMedia(fallbackCfg);
                     const rt = restored.getVideoTracks()[0];
-                    if (rt && _vidLocalStream && _vidPc) {
+                    if (rt && _vidLocalStream && _vidSfuActive) {
                         if (_vidCleanActive && swapCleanColorCameraTrack(rt)) {
                             // Restored into Clean-Color pipeline cleanly
-                        } else {
-                            const sender = _vidPc.getSenders().find(s => !s.track || s.track.kind === 'video');
-                            if (sender && typeof sender.replaceTrack === 'function') await sender.replaceTrack(rt);
+                        } else if (window.KomoSFU) {
+                            await window.KomoSFU.switchVideoTrack(rt);
                         }
                         _vidLocalStream.addTrack(rt);
                         rt.enabled = !_vidCamOff;
@@ -26011,6 +25963,10 @@
                 }
                 emitRtcLeave(_vidActiveCallId);
             }
+            if (_vidSfuActive && window.KomoSFU) {
+                try { window.KomoSFU.leaveCall(); } catch (_) {}
+            }
+            _vidSfuActive = false;
             teardownCleanColorPipeline();
             if (_vidPc) { try { _vidPc.close(); } catch (e) {} _vidPc = null; }
             if (_vidLocalStream) { _vidLocalStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); _vidLocalStream = null; }
@@ -30569,6 +30525,7 @@
     </script>
     <script type="module" src="/src/music/mount.tsx"></script>
     <script type="module" src="/src/snap/cameraKit.ts"></script>
+    <script type="module" src="/src/video/mediasoupClient.ts"></script>
     <!-- ===== Full-Screen Zero-Lag GPU-Native Drops Camera Studio ===== -->
     <div id="snap-screen-flash" class="snap-screen-flash"></div>
     <div id="modal-snap-camera" class="hidden fixed inset-0 z-[240] bg-black flex flex-col overflow-hidden select-none">

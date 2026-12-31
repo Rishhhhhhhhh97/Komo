@@ -9,6 +9,12 @@ import { Server as SocketIOServer } from "socket.io";
 import { createServer as createViteServer } from "vite";
 import * as webpushNs from "web-push";
 import dotenv from "dotenv";
+import {
+  initMediasoupSfu,
+  registerSfuSocketHandlers,
+  cleanupSfuSocket,
+  getSfuStatus,
+} from "./server/mediasoupSfu";
 
 const webpush: typeof webpushNs = (webpushNs as any).default || webpushNs;
 
@@ -2146,6 +2152,8 @@ async function startServer() {
   });
 
   const PORT = Number(process.env.PORT) || 3000;
+  // Boot Mediasoup SFU worker when mediasoup + ANNOUNCED_IP are present (falls back cleanly to P2P otherwise)
+  void initMediasoupSfu();
   // High-efficiency Brotli + gzip compression for API JSON & static text assets
   app.use((req, res, next) => {
     const acceptEnc = String(req.headers["accept-encoding"] || "");
@@ -2386,6 +2394,7 @@ async function startServer() {
   }
 
   io.on("connection", (socket) => {
+    registerSfuSocketHandlers(io, socket);
     socket.on("db:sub", (payload: { id?: string }) => {
       const id = sanitizeId(payload?.id);
       if (!id) return;
@@ -2995,6 +3004,7 @@ async function startServer() {
     });
 
     socket.on("disconnect", () => {
+      cleanupSfuSocket(socket.id, io);
       leaveMeetRoom(socket.id);
       const uid = socketToUserId.get(socket.id);
       if (uid) {
@@ -4136,6 +4146,10 @@ async function startServer() {
       explicitSubscription,
     });
     return res.json(result);
+  });
+
+  app.get("/api/sfu-status", (_req, res) => {
+    return res.json(getSfuStatus());
   });
 
   app.get("/api/rtc-config", (req, res) => {
