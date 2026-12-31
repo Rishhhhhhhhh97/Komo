@@ -2231,9 +2231,6 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            transform: translateZ(0);
-            backface-visibility: hidden;
-            will-change: transform;
         }
         #vid-local-pip {
             position: absolute;
@@ -2283,7 +2280,7 @@
             #vid-active-controls .vid-dock-btn { width: 46px !important; height: 46px !important; }
             #vid-active-controls .vid-dock-end { width: 52px !important; height: 52px !important; }
         }
-        #vid-local-video { transform: scaleX(-1) translateZ(0); backface-visibility: hidden; }
+        #vid-local-video { transform: scaleX(-1); }
         #video-call-ui.is-minimized {
             position: fixed !important;
             left: auto !important;
@@ -24411,14 +24408,17 @@
         // Bypasses Android Camera2 SurfaceTexture -> MediaCodec YUV stride mismatch that causes green/yellow/rainbow tearing
         // on BOTH VP8 AND H.264 on MediaTek/Exynos/Unisoc/budget Snapdragon phones!
         const _IS_MOBILE_OR_ANDROID = /android|iphone|ipad|ipod|mobile|wv/i.test(navigator.userAgent || '');
+        // Strict isolation flag: BYPASS_CANVAS = true feeds raw getUserMedia directly into peerConnection.addTrack().
+        // Set window.BYPASS_CANVAS = false (or tap the shield icon) to test the mod-16 sRGB canvas.captureStream(30) path.
         let _vidCleanColorEnabled = (() => {
             try {
-                const v = localStorage.getItem('komo_vid_clean_color');
-                if (v === '0') return false;
-                if (v === '1') return true;
+                const b = localStorage.getItem('komo_bypass_canvas');
+                if (b === '1') return false;
+                if (b === '0') return true;
             } catch (_) {}
-            return _IS_MOBILE_OR_ANDROID; // ON by default on mobile/Android WebView
+            return false; // Default BYPASS_CANVAS = true for clean raw-camera isolation
         })();
+        window.BYPASS_CANVAS = !_vidCleanColorEnabled;
         let _vidCleanCanvas = null;
         let _vidCleanCtx = null;
         let _vidCleanSrcVideo = null;
@@ -24638,8 +24638,13 @@
         }
 
         async function toggleCleanColorMode() {
-            _vidCleanColorEnabled = !_vidCleanColorEnabled;
-            try { localStorage.setItem('komo_vid_clean_color', _vidCleanColorEnabled ? '1' : '0'); } catch (_) {}
+            const nextBypass = !window.BYPASS_CANVAS;
+            window.BYPASS_CANVAS = nextBypass;
+            _vidCleanColorEnabled = !nextBypass;
+            try {
+                localStorage.setItem('komo_bypass_canvas', nextBypass ? '1' : '0');
+                localStorage.setItem('komo_vid_clean_color', _vidCleanColorEnabled ? '1' : '0');
+            } catch (_) {}
             updateCleanColorButtonUI();
             if (_vidPc && _vidLocalStream) {
                 const rawTrack = _vidLocalStream.getVideoTracks()[0];
@@ -24694,21 +24699,17 @@
             }
         }
 
-        // Prefer VP8 FIRST (strict I420 software fallback = zero OEM MediaCodec stride/rainbow bugs,
-        // 30-40% sharper than H.264 Baseline in low light, seamless TWA back-camera switch!)
-        // -> H.264 Constrained Baseline (42e0, packetization-mode=1) -> other H.264 -> RTX/RED/FEC.
+        // STRICT VP8-ONLY codec selection: disables hardware H.264/VP9/AV1 encoders that corrupt NV12/I420 planes.
+        // Keeps VP8 + VP8's matching RTX + RED/ULPFEC/FlexFEC only (safe fallback if browser lacks VP8).
         function preferHardwareVideoCodecs(pc) {
             try {
                 if (typeof RTCRtpReceiver === 'undefined' || !RTCRtpReceiver.getCapabilities) return;
                 const caps = RTCRtpReceiver.getCapabilities('video');
                 if (!caps || !Array.isArray(caps.codecs)) return;
                 const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
-                const h264Cbp = caps.codecs.filter(c => /h264/i.test(c.mimeType) && /profile-level-id=42e0/i.test(c.sdpFmtpLine || '') && /packetization-mode=1/i.test(c.sdpFmtpLine || ''));
-                const h264Base = caps.codecs.filter(c => /h264/i.test(c.mimeType) && !h264Cbp.includes(c) && /profile-level-id=(42e0|4200)/i.test(c.sdpFmtpLine || ''));
-                const h264Other = caps.codecs.filter(c => /h264/i.test(c.mimeType) && !h264Cbp.includes(c) && !h264Base.includes(c));
+                if (!vp8.length) return;
                 const keepAux = caps.codecs.filter(c => /(rtx|red|ulpfec|flexfec)/i.test(c.mimeType));
-                const ordered = [...vp8, ...h264Cbp, ...h264Base, ...h264Other, ...keepAux];
-                if (!ordered.length) return;
+                const ordered = [...vp8, ...keepAux];
                 pc.getTransceivers().forEach(t => {
                     const isVid = (t.receiver && t.receiver.track && t.receiver.track.kind === 'video')
                         || (t.sender && t.sender.track && t.sender.track.kind === 'video');
@@ -24719,8 +24720,8 @@
             } catch (e) {}
         }
 
-        // Reorder m=video SDP payload types: VP8 -> H.264 Constrained Baseline (42e0) -> 4200/other H.264 -> RED/FEC -> VP9/AV1 last.
-        // Injects x-google-min-bitrate=300;start=480;max=2000 into BOTH VP8 (even when Chrome omits a=fmtp!) AND H.264.
+        // STRICT VP8-ONLY SDP munging: completely strips H.264, VP9, AV1 (and their a=rtpmap/a=fmtp/a=rtcp-fb/orphaned RTX)
+        // from m=video so ONLY VP8/90000 (+ VP8's RTX + RED/ULPFEC/FlexFEC) can be negotiated!
         function preferCleanVideoSdp(sdp) {
             if (!sdp || typeof sdp !== 'string') return sdp;
             try {
@@ -24732,7 +24733,6 @@
                 const header = mParts.slice(0, 3);
                 const pts = mParts.slice(3);
                 const codecByPt = {};
-                const fmtpByPt = {};
                 const rtxApt = {};
                 let mEnd = lines.length;
                 for (let i = mIdx + 1; i < lines.length; i++) {
@@ -24741,59 +24741,69 @@
                     if (rm) codecByPt[rm[1]] = rm[2].toLowerCase();
                     const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
                     if (fm) {
-                        fmtpByPt[fm[1]] = fm[2].toLowerCase();
                         const am = /apt=(\d+)/i.exec(fm[2]);
                         if (am) rtxApt[fm[1]] = am[1];
                     }
                 }
-                const score = (pt) => {
-                    const effectivePt = rtxApt[pt] || pt;
-                    const name = codecByPt[effectivePt] || '';
-                    const fmtp = fmtpByPt[effectivePt] || '';
-                    const isRtx = !!rtxApt[pt];
-                    let base = 50;
-                    if (name === 'vp8') base = 0;
-                    else if (name === 'h264' && /profile-level-id=42e0/.test(fmtp) && /packetization-mode=1/.test(fmtp)) base = 6;
-                    else if (name === 'h264' && /profile-level-id=42e0/.test(fmtp)) base = 8;
-                    else if (name === 'h264' && /profile-level-id=4200/.test(fmtp) && /packetization-mode=1/.test(fmtp)) base = 10;
-                    else if (name === 'h264') base = 14;
-                    else if (name === 'red' || name === 'ulpfec' || name === 'flexfec-03') base = 20;
-                    else if (name === 'vp9' || name === 'av1') base = 90;
-                    return base + (isRtx ? 1 : 0);
-                };
-                const sorted = [...pts].sort((a, b) => score(a) - score(b));
-                lines[mIdx] = [...header, ...sorted].join(' ');
+                const vp8Pts = new Set(pts.filter(pt => codecByPt[pt] === 'vp8'));
+                if (vp8Pts.size === 0) return sdp; // Safety: never produce an empty m=video line
 
+                const allowedPts = new Set();
+                const keptPts = [];
+                for (const pt of pts) {
+                    const name = codecByPt[pt] || '';
+                    const isVp8 = vp8Pts.has(pt);
+                    const isVp8Rtx = name === 'rtx' && vp8Pts.has(rtxApt[pt]);
+                    const isFec = name === 'red' || name === 'ulpfec' || name === 'flexfec-03';
+                    if (isVp8 || isVp8Rtx || isFec) {
+                        allowedPts.add(pt);
+                        keptPts.push(pt);
+                    }
+                }
+                keptPts.sort((a, b) => {
+                    const rank = (pt) => {
+                        if (vp8Pts.has(pt)) return 0;
+                        if (codecByPt[pt] === 'rtx') return 1;
+                        return 2;
+                    };
+                    return rank(a) - rank(b);
+                });
+                lines[mIdx] = [...header, ...keptPts].join(' ');
+
+                // Remove all a=rtpmap / a=fmtp / a=rtcp-fb lines belonging to stripped H.264/VP9/AV1/orphaned RTX payloads
                 const bitrateParams = 'x-google-min-bitrate=220;x-google-start-bitrate=450;x-google-max-bitrate=900';
                 const patchedFmtpPts = new Set();
+                const filteredMid = [];
                 for (let i = mIdx + 1; i < mEnd; i++) {
-                    const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
-                    if (!fm) continue;
-                    const cname = codecByPt[fm[1]] || '';
-                    if (cname === 'h264' || cname === 'vp8') {
+                    const line = lines[i];
+                    const ptMatch = /^a=(?:rtpmap|fmtp|rtcp-fb):(\d+)\b/i.exec(line);
+                    if (ptMatch && !allowedPts.has(ptMatch[1])) continue;
+                    const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(line);
+                    if (fm && vp8Pts.has(fm[1])) {
                         patchedFmtpPts.add(fm[1]);
                         let fStr = fm[2].replace(/;?x-google-(?:start|min|max)-bitrate=\d+/gi, '').replace(/^;+|;+$/g, '');
                         fStr = fStr ? `${fStr};${bitrateParams}` : bitrateParams;
-                        lines[i] = `a=fmtp:${fm[1]} ${fStr}`;
+                        filteredMid.push(`a=fmtp:${fm[1]} ${fStr}`);
+                    } else {
+                        filteredMid.push(line);
                     }
                 }
-                // Chrome omits a=fmtp for VP8 by default — insert it right after a=rtpmap:<pt> so bitrate floor actually applies!
-                for (let i = mEnd - 1; i > mIdx; i--) {
-                    const rm = /^a=rtpmap:(\d+)\s+vp8\//i.exec(lines[i]);
+                // Chrome omits a=fmtp for VP8 by default — insert it right after a=rtpmap:<pt>
+                for (let i = filteredMid.length - 1; i >= 0; i--) {
+                    const rm = /^a=rtpmap:(\d+)\s+vp8\//i.exec(filteredMid[i]);
                     if (rm && !patchedFmtpPts.has(rm[1])) {
-                        lines.splice(i + 1, 0, `a=fmtp:${rm[1]} ${bitrateParams}`);
-                        mEnd++;
+                        filteredMid.splice(i + 1, 0, `a=fmtp:${rm[1]} ${bitrateParams}`);
                         patchedFmtpPts.add(rm[1]);
                     }
                 }
-                const bandIdx = lines.findIndex((l, idx) => idx > mIdx && idx < mEnd && /^b=AS:/i.test(l));
+                const bandIdx = filteredMid.findIndex(l => /^b=AS:/i.test(l));
                 if (bandIdx >= 0) {
-                    lines[bandIdx] = 'b=AS:900';
+                    filteredMid[bandIdx] = 'b=AS:900';
                 } else {
-                    const insertAt = lines[mIdx + 1] && lines[mIdx + 1].startsWith('c=') ? mIdx + 2 : mIdx + 1;
-                    lines.splice(insertAt, 0, 'b=AS:900');
+                    const insertAt = filteredMid[0] && filteredMid[0].startsWith('c=') ? 1 : 0;
+                    filteredMid.splice(insertAt, 0, 'b=AS:900');
                 }
-                return lines.join('\r\n');
+                return [...lines.slice(0, mIdx + 1), ...filteredMid, ...lines.slice(mEnd)].join('\r\n');
             } catch (_) {
                 return sdp;
             }
@@ -25457,7 +25467,7 @@
             stream.getTracks().forEach(t => {
                 if (t.kind === 'video') {
                     hasVideo = true;
-                    if (_vidCleanColorEnabled) {
+                    if (!window.BYPASS_CANVAS && _vidCleanColorEnabled) {
                         const cleanTrack = buildCleanColorVideoTrack(t);
                         if (cleanTrack) {
                             pc.addTrack(cleanTrack, stream);
