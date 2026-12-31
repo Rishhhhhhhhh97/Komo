@@ -38,9 +38,9 @@ function scheduleIdleMount() {
     requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
   };
   if (typeof w.requestIdleCallback === 'function') {
-    w.requestIdleCallback(() => { void mountMusicWorld(); }, { timeout: 1400 });
+    w.requestIdleCallback(() => { void mountMusicWorld(); }, { timeout: 4000 });
   } else {
-    window.setTimeout(() => { void mountMusicWorld(); }, 450);
+    window.setTimeout(() => { void mountMusicWorld(); }, 2500);
   }
 }
 

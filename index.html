@@ -24,8 +24,8 @@
     <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
-    <script src="/socket.io/socket.io.js"></script>
+    <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" defer></script>
+    <script src="/socket.io/socket.io.js" defer></script>
     <script>
         // Self-hosted KomoDB realtime client (Express + Socket.IO, persistent server storage, optimized delta sync)
         const docSubs = new Map();
@@ -277,11 +277,37 @@
             get: function(key) { return new Node([String(key)]); }
         };
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css"/>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js" defer></script>
+    <script>
+        (function () {
+            var _loadedScripts = {};
+            var _loadedCss = {};
+            window.__komoLoadScript = function (src) {
+                if (_loadedScripts[src]) return _loadedScripts[src];
+                _loadedScripts[src] = new Promise(function (resolve, reject) {
+                    var s = document.createElement('script');
+                    s.src = src;
+                    s.async = true;
+                    s.onload = function () { resolve(true); };
+                    s.onerror = function (err) { delete _loadedScripts[src]; reject(err); };
+                    document.head.appendChild(s);
+                });
+                return _loadedScripts[src];
+            };
+            window.__komoLoadCss = function (href) {
+                if (_loadedCss[href]) return _loadedCss[href];
+                _loadedCss[href] = new Promise(function (resolve) {
+                    var l = document.createElement('link');
+                    l.rel = 'stylesheet';
+                    l.href = href;
+                    l.onload = function () { resolve(true); };
+                    l.onerror = function () { resolve(false); };
+                    document.head.appendChild(l);
+                });
+                return _loadedCss[href];
+            };
+        })();
+    </script>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
     <script>
@@ -446,10 +472,14 @@
         #webgl-container {
             position: fixed;
             inset: 0;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
+            min-height: 100dvh;
             z-index: 0;
             pointer-events: none;
+            border: 0 !important;
+            outline: 0 !important;
+            overflow: hidden;
             transform: translateZ(0);
             will-change: transform;
         }
@@ -462,25 +492,23 @@
             margin-right: auto;
         }
 
-        /* Pure Transparent Translucent Glassmorphism Chrome (Low-RAM 60fps: light blur ONLY on fixed chrome) */
+        /* Pure Seamless Translucent Glassmorphism Chrome (Zero notch/bezel borders!) */
         .glass-panel {
-            background: rgba(255, 255, 255, 0.56);
-            backdrop-filter: blur(14px) saturate(135%);
-            -webkit-backdrop-filter: blur(14px) saturate(135%);
-            border: 1px solid rgba(255, 255, 255, 0.72);
-            box-shadow:
-                0 10px 26px -12px rgba(15, 23, 42, 0.10),
-                inset 0 1px 0 rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.42);
+            backdrop-filter: blur(18px) saturate(145%);
+            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            border: 0 !important;
+            outline: 0 !important;
+            box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.14);
         }
 
         .glass-nav {
-            background: rgba(255, 255, 255, 0.58);
-            backdrop-filter: blur(14px) saturate(135%);
-            -webkit-backdrop-filter: blur(14px) saturate(135%);
-            border-top: 1px solid rgba(255, 255, 255, 0.74);
-            box-shadow:
-                0 -8px 24px -12px rgba(15, 23, 42, 0.08),
-                inset 0 1px 0 rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.48);
+            backdrop-filter: blur(20px) saturate(150%);
+            -webkit-backdrop-filter: blur(20px) saturate(150%);
+            border: 0 !important;
+            outline: 0 !important;
+            box-shadow: 0 -10px 28px -18px rgba(15, 23, 42, 0.14);
         }
 
         /* Clean Translucent Glass Cards, Sheets & Rows (0ms GPU Readback) */
@@ -827,10 +855,10 @@
         .tab-icon-svg { width: 22px; height: 22px; display: block; }
         .tab-label { font-size: 10.5px; letter-spacing: -0.01em; font-weight: 600; margin-top: 2px; }
 
-        /* ===== Native Kotlin-Style Sliding Pager + Liquid Sliding Bottom Nav Pill ===== */
+        /* ===== Native Liquid Sliding Bottom Nav Bar + Swoosh/Pop/Jiggle Pager ===== */
         #komo-nav-row {
             position: relative;
-            touch-action: pan-x;
+            touch-action: none;
             -webkit-user-select: none;
             user-select: none;
         }
@@ -838,33 +866,39 @@
             position: relative;
             z-index: 1;
             flex: 1 1 0%;
+            touch-action: none;
         }
         #komo-nav-active-pill {
             position: absolute;
-            top: 2px;
+            top: 0;
             left: 0;
-            width: 56px;
-            height: 36px;
-            border-radius: 999px;
+            width: 58px;
+            height: 38px;
+            border-radius: 9999px;
             pointer-events: none;
             z-index: 0;
-            background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(209, 250, 229, 0.36) 60%, rgba(255, 255, 255, 0.68) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.92);
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.84) 0%, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.24) 60%, rgba(255, 255, 255, 0.62) 100%);
+            border: 0.75px solid rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(14px) saturate(175%);
+            -webkit-backdrop-filter: blur(14px) saturate(175%);
             box-shadow:
-                0 0 0 0.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.32),
-                0 6px 16px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.24),
-                inset 0 1px 0 rgba(255, 255, 255, 0.96);
-            transform: translate3d(0, 0, 0);
+                0 0 0 0.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.26),
+                0 6px 16px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.26),
+                inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+                inset 0 -1px 2px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.12);
+            transform-origin: center center;
+            transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
             will-change: transform, width;
-            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.44s cubic-bezier(0.22, 1.38, 0.36, 1), width 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.2s ease;
             opacity: 0;
         }
         html.dark #komo-nav-active-pill {
-            background: linear-gradient(155deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.24) 0%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.14) 100%);
-            border-color: rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.36);
+            background: linear-gradient(155deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.28) 0%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.16) 100%);
+            border-color: rgba(255, 255, 255, 0.20);
             box-shadow:
-                0 0 16px -4px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.34),
-                inset 0 1px 0 rgba(255, 255, 255, 0.14);
+                0 0 14px -4px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.36),
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px 2px rgba(0, 0, 0, 0.28);
         }
         html.komo-pager-dragging #komo-nav-active-pill {
             transition: none !important;
@@ -874,9 +908,13 @@
             border-color: transparent !important;
             box-shadow: none !important;
         }
+        /* Unclipped glow bleed around pager cards/buttons (fixes Call Link glow cutoff!) */
         #komo-pager-viewport {
-            width: 100%;
-            overflow: hidden;
+            width: calc(100% + 32px);
+            margin: -14px -16px -28px;
+            padding: 14px 0 28px;
+            overflow-x: clip;
+            overflow-y: visible;
             touch-action: pan-y;
             -webkit-transform: translateZ(0);
         }
@@ -890,26 +928,85 @@
             -webkit-backface-visibility: hidden;
         }
         #komo-pager-track.pager-animating {
-            transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.44s cubic-bezier(0.22, 1.15, 0.36, 1);
         }
         #komo-pager-track > .tab-content {
             flex: 0 0 100%;
             width: 100%;
             min-width: 100%;
+            padding-left: 16px;
+            padding-right: 16px;
             box-sizing: border-box;
-            contain: layout style;
-            transition: opacity 0.24s ease;
+            transform-origin: center top;
+            will-change: transform, opacity;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1.16, 0.36, 1);
         }
         #komo-pager-track > .tab-content[data-pager-inactive="true"] {
-            opacity: 0.45;
+            opacity: 0.16;
+            transform: translate3d(0, 8px, 0) scale(0.945);
             pointer-events: none;
+        }
+        @keyframes komoPanePopIn {
+            0% {
+                opacity: 0.34;
+                transform: translate3d(var(--komo-enter-x, 18px), 8px, 0) scale(0.952);
+            }
+            58% {
+                opacity: 1;
+                transform: translate3d(calc(var(--komo-enter-x, 18px) * -0.14), -2px, 0) scale(1.012);
+            }
+            82% {
+                opacity: 1;
+                transform: translate3d(calc(var(--komo-enter-x, 18px) * 0.04), 0.5px, 0) scale(0.997);
+            }
+            100% {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+        }
+        @keyframes komoPanePopOut {
+            0% {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+            100% {
+                opacity: 0.16;
+                transform: translate3d(var(--komo-exit-x, -16px), 8px, 0) scale(0.942);
+            }
+        }
+        @keyframes komoNavIconJiggle {
+            0% { transform: translate3d(0, 0, 0) scale(0.86) rotate(-5deg); }
+            38% { transform: translate3d(0, -3.5px, 0) scale(1.18) rotate(4deg); }
+            68% { transform: translate3d(0, 0.5px, 0) scale(0.95) rotate(-2deg); }
+            100% { transform: translate3d(0, -1px, 0) scale(1.04) rotate(0deg); }
+        }
+        @keyframes komoCardBounceIn {
+            0% { opacity: 0.45; transform: translate3d(0, 10px, 0) scale(0.96); }
+            62% { opacity: 1; transform: translate3d(0, -1.5px, 0) scale(1.015); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        #komo-pager-track > .tab-content.komo-pane-swoosh-in {
+            animation: komoPanePopIn 0.46s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+        }
+        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :first-child {
+            animation: komoCardBounceIn 0.42s cubic-bezier(0.22, 1.24, 0.36, 1) both;
+        }
+        #komo-pager-track > .tab-content.komo-pane-swoosh-out {
+            animation: komoPanePopOut 0.28s cubic-bezier(0.32, 0, 0.67, 0) both;
+        }
+        .tab-item .nav-icon-wrap.komo-icon-jiggle {
+            animation: komoNavIconJiggle 0.46s cubic-bezier(0.22, 1.4, 0.36, 1) both;
         }
         html.komo-pager-dragging #komo-pager-track {
             transition: none !important;
         }
         html.komo-pager-dragging #komo-pager-track > .tab-content {
-            opacity: 0.94;
-            transition: none !important;
+            opacity: 0.92;
+            transform: translate3d(0, 0, 0) scale(0.985);
+            animation: none !important;
+            transition: transform 0.14s ease-out, opacity 0.14s ease-out !important;
         }
         html.komo-pager-dragging .glass-row,
         html.komo-pager-dragging .glass-card {
@@ -932,18 +1029,28 @@
         }
         .tab-item {
             -webkit-tap-highlight-color: transparent;
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.24s cubic-bezier(0.22, 1.32, 0.36, 1);
         }
         .tab-item:active {
-            transform: scale(0.92);
+            transform: scale(0.90);
         }
         .nav-icon-wrap {
-            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+            transition: transform 0.32s cubic-bezier(0.22, 1.36, 0.36, 1), color 0.18s ease;
         }
         @media (prefers-reduced-motion: reduce) {
             #komo-pager-track.pager-animating,
-            #komo-nav-active-pill {
+            #komo-pager-track > .tab-content,
+            #komo-nav-active-pill,
+            .tab-item,
+            .nav-icon-wrap {
                 transition: none !important;
+                animation: none !important;
+            }
+            #komo-pager-track > .tab-content.komo-pane-swoosh-in,
+            #komo-pager-track > .tab-content.komo-pane-swoosh-in > :first-child,
+            #komo-pager-track > .tab-content.komo-pane-swoosh-out,
+            .tab-item .nav-icon-wrap.komo-icon-jiggle {
+                animation: none !important;
             }
         }
         /* Hide Drops everywhere until Admin explicitly enables it in Admin Console */
@@ -1257,19 +1364,43 @@
         html.dark .auth-liquid-card .auth-trust-note { color: #94a3b8; }
         html.dark .auth-liquid-card .auth-divider { border-color: rgba(52, 211, 153, 0.14); }
 
-        /* Layout Chrome */
+        /* Layout Chrome (100% seamless edge-to-edge behind notch & bezels) */
         .header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin: 0;
+            margin: 0 !important;
             padding: 12px 20px 14px;
             padding-top: calc(12px + env(safe-area-inset-top, 0px));
             z-index: 20;
             position: relative;
             top: 0;
+            left: 0;
+            right: 0;
             width: 100%;
+            border: 0 !important;
+            border-radius: 0 !important;
+            outline: 0 !important;
             flex-shrink: 0;
+        }
+        header.header,
+        header.header.glass-panel,
+        html.dark header.header,
+        html.dark header.header.glass-panel,
+        html[data-komo-theme] header.header,
+        html[data-komo-theme] header.header.glass-panel {
+            border: 0 !important;
+            border-width: 0 !important;
+            border-radius: 0 !important;
+            outline: 0 !important;
+            margin: 0 !important;
+            box-shadow: 0 12px 28px -20px rgba(15, 23, 42, 0.16) !important;
+        }
+        html.dark header.header,
+        html.dark header.header.glass-panel,
+        html[data-komo-theme="komo_exclusive"] header.header,
+        html[data-komo-theme="komo_exclusive"] header.header.glass-panel {
+            box-shadow: 0 14px 32px -20px rgba(0, 0, 0, 0.52) !important;
         }
         .header-title {
             font-size: 18px;
@@ -1277,7 +1408,10 @@
             letter-spacing: -0.02em;
             color: #0f172a;
         }
-        .tab-bar {
+        .tab-bar,
+        nav.tab-bar.glass-nav,
+        html.dark nav.tab-bar.glass-nav,
+        html[data-komo-theme] nav.tab-bar.glass-nav {
             position: fixed;
             bottom: 0;
             left: 0;
@@ -1285,10 +1419,16 @@
             z-index: 40;
             padding: 8px 14px calc(10px + env(safe-area-inset-bottom));
             transform: translateZ(0);
-            border-top: 0.5px solid rgba(255, 255, 255, 0.55);
-            border-bottom: 0 !important;
+            border: 0 !important;
+            border-width: 0 !important;
+            border-radius: 0 !important;
             outline: none !important;
+            box-shadow: 0 -10px 30px -20px rgba(15, 23, 42, 0.16) !important;
             -webkit-font-smoothing: antialiased;
+        }
+        html.dark nav.tab-bar.glass-nav,
+        html[data-komo-theme="komo_exclusive"] nav.tab-bar.glass-nav {
+            box-shadow: 0 -12px 32px -20px rgba(0, 0, 0, 0.56) !important;
         }
         .content-area {
             flex: 1;
@@ -2315,22 +2455,20 @@
             background: radial-gradient(circle at 50% 36%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22) 0%, #000000 68%) !important;
         }
         html.dark .glass-panel {
-            background: rgba(255, 255, 255, 0.08) !important;
-            backdrop-filter: blur(16px) saturate(130%) !important;
-            -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
-            border-color: rgba(255, 255, 255, 0.14) !important;
-            box-shadow:
-                0 10px 28px rgba(0, 0, 0, 0.42),
-                inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+            background: rgba(14, 17, 22, 0.54) !important;
+            backdrop-filter: blur(18px) saturate(135%) !important;
+            -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+            border: 0 !important;
+            outline: 0 !important;
+            box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.52) !important;
         }
         html.dark .glass-nav {
-            background: rgba(15, 18, 24, 0.62) !important;
-            backdrop-filter: blur(16px) saturate(130%) !important;
-            -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
-            border-top-color: rgba(255, 255, 255, 0.14) !important;
-            box-shadow:
-                0 -8px 26px rgba(0, 0, 0, 0.45),
-                inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+            background: rgba(14, 17, 22, 0.58) !important;
+            backdrop-filter: blur(20px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+            border: 0 !important;
+            outline: 0 !important;
+            box-shadow: 0 -10px 28px -18px rgba(0, 0, 0, 0.56) !important;
         }
         html.dark .glass-card {
             background: rgba(255, 255, 255, 0.06) !important;
@@ -2510,12 +2648,12 @@
             color: #cbd5e1 !important;
         }
         html.dark #komo-nav-active-pill {
-            background: linear-gradient(150deg, rgba(24, 44, 31, 0.64) 0%, rgba(12, 24, 17, 0.44) 100%) !important;
+            background: linear-gradient(150deg, rgba(24, 46, 33, 0.68) 0%, rgba(12, 24, 17, 0.46) 100%) !important;
             border-color: rgba(255, 255, 255, 0.22) !important;
             box-shadow:
-                0 0 0 1px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.28),
-                0 6px 16px rgba(0, 0, 0, 0.50),
-                inset 0 1px 1px rgba(255, 255, 255, 0.20) !important;
+                0 0 0 0.75px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.30),
+                0 6px 16px -4px rgba(0, 0, 0, 0.50),
+                inset 0 1px 1px rgba(255, 255, 255, 0.22) !important;
         }
         html.dark .tab-item.active .nav-icon-wrap {
             background: transparent !important;
@@ -2908,27 +3046,29 @@
         }
         .meet-ctrl-btn:active { transform: scale(0.91); }
 
-        /* ===== Floating Draggable & Pinnable Dynamic Island (Pure #000, Zero Text, 120 FPS) ===== */
+        /* ===== Sleek Compact iOS-Style Dynamic Island (Hairline Glass, GPU-Only 120 FPS) ===== */
         #komo-dynamic-island {
             position: fixed;
-            top: var(--komo-di-top, max(8px, calc(env(safe-area-inset-top, 0px) * 0.18)));
+            top: var(--komo-di-top, max(7px, calc(env(safe-area-inset-top, 0px) * 0.22)));
             left: var(--komo-di-left, 50%);
             transform: translate3d(-50%, 0, 0) scale(1);
             z-index: 1080;
             width: max-content;
-            max-width: calc(100vw - 16px);
+            max-width: calc(100vw - 20px);
             border-radius: 9999px;
-            background: #000000;
-            border: 1px solid rgba(255, 255, 255, 0.09);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+            background: rgba(10, 12, 16, 0.84);
+            backdrop-filter: blur(22px) saturate(165%);
+            -webkit-backdrop-filter: blur(22px) saturate(165%);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
             color: #ffffff;
-            padding: 3px 5px;
+            padding: 0 8px;
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: grab;
-            transition: transform 0.34s cubic-bezier(0.22, 1.56, 0.36, 1), opacity 0.2s ease, min-width 0.32s cubic-bezier(0.22, 1.46, 0.36, 1), height 0.28s cubic-bezier(0.22, 1.46, 0.36, 1), padding 0.24s ease;
-            will-change: transform, opacity, left, top;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+            will-change: transform, opacity;
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
@@ -2938,77 +3078,90 @@
             transition: none !important;
             animation: none !important;
             cursor: grabbing;
-            transform: translate3d(-50%, 0, 0) scale(1.05);
-            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
-            border-color: rgba(255, 255, 255, 0.24);
+            transform: translate3d(-50%, 0, 0) scale(1.03);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
+            border-color: rgba(255, 255, 255, 0.22);
         }
         #komo-dynamic-island > * { position: relative; z-index: 1; }
         #komo-dynamic-island.island-idle {
             opacity: 0;
             pointer-events: none;
-            transform: translate3d(-50%, -14px, 0) scale(0.45);
+            transform: translate3d(-50%, -12px, 0) scale(0.72);
         }
         #komo-dynamic-island.di-bounce-in {
-            animation: komoDiSpringIn 0.42s cubic-bezier(0.22, 1.62, 0.36, 1) forwards;
+            animation: komoDiSpringIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @keyframes komoDiSpringIn {
-            0% { scale: 0.58 0.52; opacity: 0.25; }
-            58% { scale: 1.07 1.08; opacity: 1; }
-            80% { scale: 0.96 0.97; }
-            100% { scale: 1 1; opacity: 1; }
+            0% { transform: translate3d(-50%, -8px, 0) scale(0.78); opacity: 0.2; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
         }
         #komo-dynamic-island.di-settle {
-            animation: komoDiCuteBounce 0.36s cubic-bezier(0.22, 1.56, 0.36, 1);
+            animation: komoDiCuteBounce 0.26s cubic-bezier(0.22, 1, 0.36, 1);
         }
         @keyframes komoDiCuteBounce {
-            0% { scale: 1.08 1.02; }
-            45% { scale: 0.94 0.98; }
-            75% { scale: 1.03 1.01; }
-            100% { scale: 1; }
+            0% { transform: translate3d(-50%, 0, 0) scale(0.95); }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); }
         }
         #komo-dynamic-island.island-toast {
-            border-radius: 24px;
-            padding: 7px 11px 7px 8px;
-            min-width: min(244px, calc(100vw - 26px));
-            max-width: min(336px, calc(100vw - 22px));
+            border-radius: 22px;
+            padding: 6px 10px 6px 7px;
+            min-width: min(232px, calc(100vw - 28px));
+            max-width: min(324px, calc(100vw - 24px));
+            background: rgba(12, 14, 18, 0.88);
+            border: 1px solid rgba(255, 255, 255, 0.12);
         }
-        /* Fixed punch-hole camera pill — hugs camera cutout with zero text */
+        /* Sleek slim pill for active call & music */
         #komo-dynamic-island.island-call,
         #komo-dynamic-island.island-music {
             border-radius: 9999px;
-            background: #000000;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
-            height: 36px;
-            min-width: 112px;
-            padding: 3px 9px;
+            background: rgba(10, 12, 16, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            height: 30px;
+            min-width: 102px;
+            padding: 0 9px;
         }
         #komo-dynamic-island.island-call.di-expanded,
         #komo-dynamic-island.island-music.di-expanded {
-            height: 46px;
-            min-width: 158px;
-            padding: 4px 7px;
-            border-color: rgba(255, 255, 255, 0.14);
+            height: 38px;
+            min-width: 156px;
+            padding: 0 6px;
+            border-color: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.1);
         }
         .di-cam-gap {
-            width: 30px;
             height: 22px;
+            min-width: 24px;
             flex-shrink: 0;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
+            gap: 5px;
+            padding: 0 2px;
+            touch-action: manipulation;
+            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .di-cam-gap:active { transform: scale(0.94); }
+        #di-call-timer {
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.01em;
+            color: rgba(248, 250, 252, 0.92);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
         }
         .di-call-dot {
-            width: 9px;
-            height: 9px;
+            width: 6.5px;
+            height: 6.5px;
             border-radius: 9999px;
             background: #22c55e;
-            box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+            box-shadow: 0 0 6px rgba(34, 197, 94, 0.72);
             flex-shrink: 0;
         }
         .di-call-dot.is-muted {
             background: #ef4444;
-            box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+            box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
         }
         #komo-dynamic-island.island-call:not(.di-expanded) .di-call-exp-ctrl,
         #komo-dynamic-island.island-music:not(.di-expanded) .di-music-exp-ctrl {
@@ -3019,54 +3172,57 @@
             display: none !important;
         }
         .di-iphone-lens {
-            width: 11px;
-            height: 11px;
+            width: 9px;
+            height: 9px;
             border-radius: 9999px;
             background: #141820;
-            box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.08), inset 1px 1px 2px rgba(56, 189, 248, 0.18);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1px 1px 2px rgba(56, 189, 248, 0.22);
             flex-shrink: 0;
         }
         .di-ctrl-btn {
-            width: 30px;
-            height: 30px;
-            min-width: 30px;
-            min-height: 30px;
+            width: 26px;
+            height: 26px;
+            min-width: 26px;
+            min-height: 26px;
             border-radius: 9999px;
             background: rgba(255, 255, 255, 0.14);
-            border: none;
-            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             line-height: 1;
             padding: 0;
-            transition: transform 0.24s cubic-bezier(0.22, 1.56, 0.36, 1), background-color 0.16s ease;
+            touch-action: manipulation;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, opacity 0.16s ease;
         }
         .di-ctrl-btn iconify-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
-        .di-ctrl-btn:active { transform: scale(0.82); }
-        .di-ctrl-btn.is-active { background: #ffffff; color: #000000; }
-        .di-ctrl-btn.is-muted { background: #ef4444; color: #ffffff; }
+        .di-ctrl-btn:active { transform: scale(0.94); }
+        .di-ctrl-btn.is-active { background: #ffffff; color: #0b0d12; }
+        .di-ctrl-btn.is-muted { background: #ef4444; border-color: rgba(248, 113, 113, 0.4); color: #ffffff; }
         .mini-wave {
             display: inline-flex;
-            align-items: flex-end;
-            gap: 2px;
-            height: 12px;
+            align-items: center;
+            gap: 1.75px;
+            height: 11px;
             flex-shrink: 0;
         }
         .mini-wave span {
-            width: 2.5px;
-            border-radius: 99px;
+            width: 1.8px;
+            border-radius: 9999px;
             background: #22c55e;
-            height: 4px;
-            transition: height 0.12s ease;
-            animation: komoMiniWave 0.92s ease-in-out infinite;
+            height: 100%;
+            transform: scaleY(0.35);
+            transform-origin: center;
+            will-change: transform;
+            animation: komoMiniWave 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
         }
-        .mini-wave span:nth-child(2) { animation-delay: 0.18s; }
-        .mini-wave span:nth-child(3) { animation-delay: 0.36s; }
-        .mini-wave.paused span { animation: none; height: 4px; opacity: 0.45; }
+        .mini-wave span:nth-child(2) { animation-delay: 0.16s; }
+        .mini-wave span:nth-child(3) { animation-delay: 0.32s; }
+        .mini-wave.paused span { animation: none; transform: scaleY(0.28); opacity: 0.45; }
         @keyframes komoMiniWave {
-            0%, 100% { height: 4px; }
-            50% { height: 12px; }
+            0%, 100% { transform: scaleY(0.32); opacity: 0.72; }
+            50% { transform: scaleY(1); opacity: 1; }
         }
         /* Voice Focus Active Pill Styling */
         .vf-active-btn {
@@ -4559,11 +4715,15 @@
             color: #f4f7f1 !important;
         }
         html[data-komo-theme="komo_exclusive"] .glass-card,
-        html[data-komo-theme="komo_exclusive"] .glass-card-static,
-        html[data-komo-theme="komo_exclusive"] .glass-panel,
-        html[data-komo-theme="komo_exclusive"] .glass-nav {
+        html[data-komo-theme="komo_exclusive"] .glass-card-static {
             background: rgba(11, 17, 12, 0.78) !important;
             border-color: rgba(182, 196, 134, 0.22) !important;
+        }
+        html[data-komo-theme="komo_exclusive"] .glass-panel,
+        html[data-komo-theme="komo_exclusive"] .glass-nav {
+            background: rgba(8, 13, 9, 0.58) !important;
+            border: 0 !important;
+            outline: 0 !important;
         }
         html[data-komo-theme="komo_exclusive"] .bubble-sent {
             background: linear-gradient(135deg, #27633d 0%, #4d6237 100%) !important;
@@ -4621,7 +4781,11 @@
             animation-play-state: paused !important;
         }
         .glass-row {
-            contain: layout style;
+            contain: layout style paint;
+            touch-action: manipulation;
+        }
+        button, a, .tab-item, .bouncy-tap, .di-ctrl-btn {
+            touch-action: manipulation;
         }
         html.komo-scrolling .glass-row,
         html.komo-scrolling .glass-card {
@@ -5509,75 +5673,69 @@
         <iconify-icon icon="lucide:shield-alert" class="text-xl"></iconify-icon>
     </button>
 
-    <!-- Compact Punch-Hole Camera Dynamic Island (Audio + Video Calls & All Notifications) -->
+    <!-- Sleek Compact Dynamic Island (Audio + Video Calls, Music & Notifications) -->
     <div id="komo-dynamic-island" class="island-idle" role="region" aria-live="polite" aria-label="Dynamic Island">
         <!-- Toast / Notification View -->
         <div id="di-toast-wrap" class="hidden items-center gap-2 w-full min-w-0 cursor-pointer" onclick="handleDynamicIslandToastClick()">
             <div class="relative shrink-0">
-                <img id="di-toast-dp" src="" alt="" class="w-7 h-7 rounded-full object-cover bg-emerald-950 border border-white/25 hidden">
-                <div id="di-toast-icon-box" class="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center">
-                    <iconify-icon id="di-toast-icon" icon="lucide:check" class="text-sm"></iconify-icon>
+                <img id="di-toast-dp" src="" alt="" decoding="async" class="w-6 h-6 rounded-full object-cover bg-emerald-950 border border-white/20 hidden">
+                <div id="di-toast-icon-box" class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center">
+                    <iconify-icon id="di-toast-icon" icon="lucide:check" class="text-[13px]"></iconify-icon>
                 </div>
             </div>
-            <div class="flex-1 min-w-0 pr-1">
+            <div class="flex-1 min-w-0 pr-0.5">
                 <div class="flex items-center gap-1 min-w-0">
-                    <span id="di-toast-title" class="font-bold text-[12px] text-white truncate">Notification</span>
+                    <span id="di-toast-title" class="font-semibold text-[11.5px] text-white truncate leading-tight">Notification</span>
                     <span id="di-toast-bt" class="hidden inline-flex items-center shrink-0"></span>
                 </div>
-                <p id="di-toast-msg" class="text-[11px] text-slate-300 truncate leading-tight"></p>
+                <p id="di-toast-msg" class="text-[10.5px] text-slate-300 truncate leading-tight"></p>
             </div>
-            <button type="button" onclick="event.stopPropagation(); closeToast(false);" class="w-6 h-6 rounded-full text-slate-400 hover:text-white flex items-center justify-center shrink-0" aria-label="Dismiss">
-                <iconify-icon icon="lucide:x" class="text-xs"></iconify-icon>
+            <button type="button" onclick="event.stopPropagation(); closeToast(false);" class="w-5 h-5 rounded-full text-slate-400 hover:text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform" aria-label="Dismiss">
+                <iconify-icon icon="lucide:x" class="text-[11px]"></iconify-icon>
             </button>
         </div>
 
-        <!-- Fixed Punch-Hole Camera Call View (Zero Text: Tap to expand Left=Mute, Right=Cut Call) -->
+        <!-- Slim Active Call Pill (Tap to expand Mute / End) -->
         <div id="di-call-wrap" class="hidden items-center justify-between gap-2 w-full min-w-0" onclick="window.handleDynamicIslandCallTap();">
             <!-- Expanded LEFT: Mute button -->
             <button type="button" id="di-mute-btn" onclick="event.stopPropagation(); toggleActiveIslandMute();" class="di-ctrl-btn di-call-exp-ctrl" aria-label="Toggle mute">
-                <iconify-icon id="di-mute-icon" icon="lucide:mic" class="text-[14px]"></iconify-icon>
+                <iconify-icon id="di-mute-icon" icon="lucide:mic" class="text-[12.5px]"></iconify-icon>
             </button>
-            <!-- Compact LEFT: Live dot hugging camera cutout -->
+            <!-- Compact LEFT: Live dot -->
             <span id="di-call-live-dot" class="di-call-dot di-call-compact-only" aria-hidden="true"></span>
 
-            <!-- Center camera cutout / tap to reopen full call -->
+            <!-- Center compact timer / lens (tap to reopen full call) -->
             <button type="button" onclick="event.stopPropagation(); expandActiveIslandCall();" class="di-cam-gap cursor-pointer" aria-label="Return to active call">
                 <img id="di-call-dp" src="" alt="" class="hidden">
                 <span id="di-call-mode-icon" class="hidden"></span>
                 <span id="di-call-name" class="hidden"></span>
                 <span id="di-call-bt" class="hidden"></span>
                 <span id="di-call-sub" class="hidden"></span>
-                <span class="di-iphone-lens" aria-hidden="true"></span>
+                <span id="di-call-timer">0:00</span>
+                <span class="di-iphone-lens di-call-exp-ctrl" aria-hidden="true"></span>
             </button>
 
-            <!-- Compact RIGHT: Mini audio wave hugging camera cutout -->
+            <!-- Compact RIGHT: Slim hairline audio waveform -->
             <div id="di-call-wave" class="mini-wave di-call-compact-only" aria-hidden="true"><span></span><span></span><span></span></div>
-            <!-- Expanded RIGHT: Cut/End Call button -->
-            <button type="button" onclick="event.stopPropagation(); endActiveIslandCall();" class="di-ctrl-btn di-call-exp-ctrl !bg-red-500 hover:!bg-red-600 !text-white" aria-label="End call">
-                <iconify-icon icon="lucide:phone-off" class="text-[14px]"></iconify-icon>
+            <!-- Expanded RIGHT: End Call button -->
+            <button type="button" onclick="event.stopPropagation(); endActiveIslandCall();" class="di-ctrl-btn di-call-exp-ctrl !bg-red-500 hover:!bg-red-600 !border-red-400/35 !text-white" aria-label="End call">
+                <iconify-icon icon="lucide:phone-off" class="text-[12.5px]"></iconify-icon>
             </button>
         </div>
 
-        <!-- Fixed Punch-Hole Camera Music View (Zero Text: Single-tap=Left Pause/Right Close, Double-tap=Next Song) -->
+        <!-- Slim Active Music Pill (Tap to expand Play/Pause & Close, Double-tap Next) -->
         <div id="di-music-wrap" class="hidden items-center justify-between gap-2 w-full min-w-0" onclick="window.handleDynamicIslandMusicTap();">
-            <!-- Expanded LEFT: Play/Pause button -->
             <button type="button" id="di-music-play-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmTogglePlay === 'function') window.kmTogglePlay(); if(typeof window.scheduleDynamicIslandMusicCollapse === 'function') window.scheduleDynamicIslandMusicCollapse(4000);" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Play or pause">
-                <iconify-icon id="di-music-play-icon" icon="lucide:pause" class="text-[14px]"></iconify-icon>
+                <iconify-icon id="di-music-play-icon" icon="lucide:pause" class="text-[12.5px]"></iconify-icon>
             </button>
-            <!-- Compact & Center: Rounded album art -->
-            <button type="button" onclick="event.stopPropagation(); window.handleDynamicIslandMusicArtTap();" class="relative shrink-0 cursor-pointer flex items-center justify-center" aria-label="Album art">
-                <img id="di-music-art" src="" alt="" class="w-6 h-6 rounded-[7px] object-cover border border-white/15 bg-black">
+            <button type="button" onclick="event.stopPropagation(); window.handleDynamicIslandMusicArtTap();" class="relative shrink-0 cursor-pointer flex items-center justify-center active:scale-95 transition-transform" aria-label="Album art">
+                <img id="di-music-art" src="" alt="" decoding="async" class="w-5 h-5 rounded-[6px] object-cover border border-white/15 bg-black">
             </button>
-
-            <!-- Hidden metadata holders kept for compatibility -->
             <span id="di-music-title" class="hidden"></span>
             <span id="di-music-artist" class="hidden"></span>
-
-            <!-- Compact RIGHT: Mini bars hugging camera cutout -->
             <div id="di-music-wave" class="mini-wave di-music-compact-only shrink-0" aria-hidden="true"><span></span><span></span><span></span></div>
-            <!-- Expanded RIGHT: Close/Dismiss button -->
             <button type="button" id="di-music-close-btn" onclick="event.stopPropagation(); komoHaptic('light'); if(typeof window.kmDismissMusic === 'function') window.kmDismissMusic(); else window.syncDynamicIslandMusic && window.syncDynamicIslandMusic({ active: false });" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Close music">
-                <iconify-icon icon="lucide:x" class="text-[14px]"></iconify-icon>
+                <iconify-icon icon="lucide:x" class="text-[12.5px]"></iconify-icon>
             </button>
         </div>
     </div>
@@ -10561,12 +10719,68 @@
             }
         }
 
+        function notifyAndroidBridgeLogin(user) {
+            try {
+                if (!user) return;
+                const uid = String(user.uid || user.shortId || user.id || user.username || '').trim();
+                if (!uid) return;
+                if (window.AndroidBridge && typeof window.AndroidBridge.loginUser === 'function') {
+                    window.AndroidBridge.loginUser(uid);
+                }
+            } catch (_) {}
+        }
+
+        function checkNativeAnswerCallParam() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const ansId = (params.get('answerCall') || '').trim();
+                const openId = (params.get('openCall') || '').trim();
+                const callAction = (params.get('callAction') || '').toLowerCase();
+                const targetId = ansId || (callAction === 'accept' && openId ? openId : '');
+                if (targetId) {
+                    window.__KOMO_PENDING_ANSWER_CALL__ = targetId;
+                    try {
+                        const cleanUrl = window.location.pathname + window.location.hash;
+                        window.history.replaceState({}, document.title, cleanUrl);
+                    } catch (_) {}
+                    tryAutoAnswerPendingCall();
+                }
+            } catch (_) {}
+        }
+
+        function tryAutoAnswerPendingCall(callId, isVideo) {
+            const pending = String(window.__KOMO_PENDING_ANSWER_CALL__ || '').trim();
+            if (!pending) return false;
+            const match = (cid) => pending === '1' || pending === 'true' || pending === 'active' || String(cid || '') === pending;
+            if ((isVideo || !callId) && typeof _vidIncomingData !== 'undefined' && _vidIncomingData && match(_vidIncomingData.callId)) {
+                window.__KOMO_PENDING_ANSWER_CALL__ = '';
+                setTimeout(() => { if (typeof acceptVideoCall === 'function') acceptVideoCall(); }, 80);
+                return true;
+            }
+            if ((!isVideo || !callId) && typeof currentIncomingCall !== 'undefined' && currentIncomingCall && match(currentIncomingCall.callId)) {
+                window.__KOMO_PENDING_ANSWER_CALL__ = '';
+                setTimeout(() => { if (typeof acceptIncomingCall === 'function') acceptIncomingCall(); }, 80);
+                return true;
+            }
+            return false;
+        }
+        window.komoAnswerCallFromNative = function (callId, isVideo) {
+            window.__KOMO_PENDING_ANSWER_CALL__ = String(callId || 'active');
+            tryAutoAnswerPendingCall(callId, !!isVideo);
+        };
+        window.addEventListener('komo:answer-call', (ev) => {
+            const d = (ev && ev.detail) || {};
+            window.komoAnswerCallFromNative(d.callId || 'active', !!d.isVideo);
+        });
+        checkNativeAnswerCallParam();
+
         function finishLoginWithRecord(data, toastTitle = 'Successful Log In') {
             currentUser = hydrateCurrentUserFromRecord(data);
             customWallpaper = '';
             try { customNames = typeof data.aliases === 'string' ? JSON.parse(data.aliases || '{}') : (data.aliases || {}); } catch (e) { customNames = {}; }
             applyWallpaper();
             saveLocal();
+            notifyAndroidBridgeLogin(currentUser);
             try {
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
                 if (s && currentUser && currentUser.shortId) s.emit('user:register', { shortId: currentUser.shortId });
@@ -11303,12 +11517,21 @@
 
             const dotEl = document.getElementById('di-call-live-dot');
             const waveEl = document.getElementById('di-call-wave');
+            const timerEl = document.getElementById('di-call-timer');
             const muteBtn = document.getElementById('di-mute-btn');
             const muteIcon = document.getElementById('di-mute-icon');
             const isMutedNow = isMeetMode ? !!(typeof meetMuted !== 'undefined' && meetMuted)
                 : isVideoMode ? !!_vidMuted
                 : !!isMuted;
             if (dotEl) dotEl.classList.toggle('is-muted', isMutedNow);
+            if (timerEl) {
+                const rawTimer = (typeof activeCallStatusText !== 'undefined' && activeCallStatusText) || '';
+                const fmtSecs = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+                const nextTimer = /^\d+:\d{2}$/.test(rawTimer)
+                    ? rawTimer
+                    : (typeof callSecs === 'number' && callSecs > 0 ? fmtSecs(callSecs) : (isMeetMode ? 'Live' : (isVideoMode ? 'Video' : '0:00')));
+                timerEl.textContent = nextTimer;
+            }
             if (waveEl) {
                 const paused = isMutedNow || (!isMeetMode && !isVideoMode && (isHoldOn || isPeerOnHold || (!callTimerInt && !activeCallId)));
                 waveEl.classList.toggle('paused', !!paused);
@@ -11471,6 +11694,54 @@
             }
         }
         
+        function formatKomoPreviewText(rawText) {
+            const raw = String(rawText || '').trim();
+            if (!raw) return 'Message';
+            // Parse raw JSON call logs or media payloads into clean human-readable labels
+            if ((raw.startsWith('{') && raw.endsWith('}')) || /^(?:CALL_LOG|KOMO_CALL):/i.test(raw)) {
+                try {
+                    const jsonStr = raw.replace(/^(?:CALL_LOG|KOMO_CALL):/i, '');
+                    const obj = JSON.parse(jsonStr);
+                    if (obj && typeof obj === 'object') {
+                        const kind = String(obj.type || obj.kind || obj.mediaType || obj.callType || '').toLowerCase();
+                        const status = String(obj.status || obj.outcome || '').toLowerCase();
+                        if (kind.includes('video') && (kind.includes('call') || obj.duration != null || obj.callId || status)) {
+                            return status === 'missed' ? 'Missed Video Call' : 'Video Call';
+                        }
+                        if (kind.includes('call') || obj.callType || obj.callId || (obj.duration != null && status)) {
+                            if (status === 'missed') return 'Missed Call';
+                            if (obj.callType === 'video') return 'Video Call';
+                            return 'Voice Call';
+                        }
+                        if (kind === 'image' || kind === 'photo') return 'Photo';
+                        if (kind === 'video') return 'Video';
+                        if (kind === 'audio' || kind === 'voice') return 'Voice message';
+                        if (kind === 'document' || kind === 'file') return obj.fileName || 'Document';
+                        if (kind === 'location') return 'Location';
+                        if (typeof obj.text === 'string' && obj.text.trim()) return formatKomoPreviewText(obj.text);
+                    }
+                } catch (_) {}
+            }
+            if (/komo-call-log|call-log/i.test(raw)) {
+                if (/missed/i.test(raw)) return /video/i.test(raw) ? 'Missed Video Call' : 'Missed Call';
+                return /video/i.test(raw) ? 'Video Call' : 'Voice Call';
+            }
+            if (/komo-doc-bundle/i.test(raw)) {
+                const dc = (raw.match(/komo-doc-card/gi) || []).length;
+                return dc > 1 ? `${dc} Documents` : 'Document';
+            }
+            if (/komo-doc-card/i.test(raw)) return 'Document';
+            if (/komo-photo-grid/i.test(raw)) return 'Photos';
+            if (/<img/i.test(raw)) return 'Photo';
+            if (/<video/i.test(raw)) return 'Video';
+            if (/custom-voice-msg|<audio/i.test(raw)) return 'Voice message';
+            if (/Video Call/i.test(raw)) return 'Video Call';
+            if (/Voice Call/i.test(raw)) return 'Voice Call';
+            if (/maps\.google|Location/i.test(raw)) return 'Location';
+            const clean = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+            return clean ? (clean.length > 52 ? clean.slice(0, 52) + '…' : clean) : 'Media message';
+        }
+
         function setupGlobalMessageListenerForContact(contactId) {
             const mix = [currentUser.shortId, contactId].sort().join('_');
             const nodeName = `${NS}_chat_private_${mix}`;
@@ -11502,14 +11773,9 @@
                             opened
                         };
                     } catch (_) {}
+                } else {
+                    decodedPreview = formatKomoPreviewText(decodedPreview);
                 }
-                else if (/komo-doc-bundle/i.test(decodedPreview)) { const dc = (decodedPreview.match(/komo-doc-card/gi) || []).length; decodedPreview = dc > 1 ? `📄 ${dc} Documents` : '📄 Document'; }
-                else if (/komo-doc-card/i.test(decodedPreview)) decodedPreview = '📄 Document';
-                else if (/komo-photo-grid/i.test(decodedPreview)) decodedPreview = '🖼️ Photos';
-                else if (/<(img)/i.test(decodedPreview)) decodedPreview = '📷 Photo';
-                else if (/custom-voice-msg|<audio/i.test(decodedPreview)) decodedPreview = '🎤 Voice message';
-                else if (/Voice Call/i.test(decodedPreview)) decodedPreview = '📞 Voice Call';
-                else if (/maps\.google|Location/i.test(decodedPreview)) decodedPreview = '📍 Location';
                 const prevTs = lastMsgMap[contactId] && lastMsgMap[contactId].ts;
                 setLastMsgPreview(contactId, decodedPreview, data.ts || Date.now(), isMe, dropMetaForPreview);
                 if (!prevTs || (data.ts && Number(data.ts) > Number(prevTs))) {
@@ -11581,15 +11847,7 @@
                     if (dec) txt = dec;
                 } catch (_) {}
             }
-            if (/komo-doc-bundle/i.test(txt)) { const dc = (txt.match(/komo-doc-card/gi) || []).length; return dc > 1 ? `📄 ${dc} Documents` : '📄 Document'; }
-            if (/komo-doc-card/i.test(txt)) return '📄 Document';
-            if (/komo-photo-grid/i.test(txt)) return '🖼️ Photos';
-            if (/<img/i.test(txt)) return '📷 Photo';
-            if (/custom-voice-msg|<audio/i.test(txt)) return '🎤 Voice message';
-            if (/Voice Call/i.test(txt)) return '📞 Voice Call';
-            if (/maps\.google|Location/i.test(txt)) return '📍 Location';
-            const clean = txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-            return clean ? (clean.length > 52 ? clean.slice(0, 52) + '…' : clean) : 'Media message';
+            return formatKomoPreviewText(txt);
         }
 
         function bootApp() {
@@ -11619,6 +11877,7 @@
             document.getElementById('view-auth').classList.add('hidden');
             document.getElementById('admin-trigger-btn').classList.add('hidden');
             const vmEl = document.getElementById('view-main'); vmEl.classList.remove('hidden'); vmEl.classList.add('flex');
+            notifyAndroidBridgeLogin(currentUser);
             
             if(!currentUser.blocked) currentUser.blocked = [];
 
@@ -11630,6 +11889,26 @@
                 const scopedLast = JSON.parse(localStorage.getItem(getAccountCacheKey('komo_last_msg_cache', currentUser.shortId)) || '{}');
                 lastMsgMap = (scopedLast && typeof scopedLast === 'object') ? scopedLast : {};
             } catch (_) { lastMsgMap = {}; }
+
+            // Instant <100ms UI shell paint from cached chat list snapshot (never wait on network!)
+            try {
+                const chatListEl = document.getElementById('chat-history-list');
+                const cachedHtml = localStorage.getItem('komo_chats_html_' + currentUser.shortId);
+                if (chatListEl && cachedHtml) {
+                    chatListEl.innerHTML = cachedHtml;
+                } else if (chatListEl && !chatListEl.children.length) {
+                    chatListEl.innerHTML = '<div class="glass-sheet divide-y divide-slate-200/40 dark:divide-white/5">' +
+                        '<div class="glass-row opacity-60"><div class="w-[50px] h-[50px] rounded-full bg-slate-200/70 dark:bg-white/10 shrink-0 animate-pulse"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-32 rounded bg-slate-200/70 dark:bg-white/10 animate-pulse"></div><div class="h-3 w-48 rounded bg-slate-200/50 dark:bg-white/5 animate-pulse"></div></div></div>'.repeat(3) +
+                        '</div>';
+                }
+                if (window.komoFastCache && typeof window.komoFastCache.get === 'function') {
+                    window.komoFastCache.get('chats_html_' + currentUser.shortId).then((idbHtml) => {
+                        if (idbHtml && !cachedHtml && chatListEl && !chatListEl.dataset.freshRendered) {
+                            chatListEl.innerHTML = idbHtml;
+                        }
+                    }).catch(() => {});
+                }
+            } catch (_) {}
 
             // Auto re-hydrate account graph (contacts, groups, inbox, chat previews, DPs & blue ticks) reliably across logout -> login
             (async () => {
@@ -12010,6 +12289,11 @@
                 window.KomoPush.unregisterPushToken(prevUserId).catch(() => {});
             }
             if (typeof window._komoOneSignalLogout === 'function') window._komoOneSignalLogout();
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.logoutUser === 'function') {
+                    window.AndroidBridge.logoutUser();
+                }
+            } catch (_) {}
             currentUser = null;
             pendingRequests = {};
             sentRequests = {};
@@ -12051,14 +12335,14 @@
                 if (!btn) return null;
                 const iconWrap = btn.querySelector('.nav-icon-wrap') || btn;
                 const r = iconWrap.getBoundingClientRect();
-                const w = Math.max(48, Math.round(r.width + 6));
+                const w = Math.max(50, Math.round(r.width + 8));
                 const x = (r.left - rowRect.left) + (r.width - w) * 0.5;
-                const y = (r.top - rowRect.top) + (r.height - 36) * 0.5;
+                const y = (r.top - rowRect.top) + (r.height - 38) * 0.5;
                 return { id: t, btn, x, y, w };
             }).filter(Boolean);
         }
 
-        function positionKomoNavPill(progressIdx) {
+        function positionKomoNavPill(progressIdx, stretchAmt = 0) {
             const pill = document.getElementById('komo-nav-active-pill');
             const targets = getKomoNavPillTargets();
             if (!pill || targets.length < 2) return;
@@ -12072,8 +12356,11 @@
             const x = a.x + (b.x - a.x) * frac;
             const y = a.y + (b.y - a.y) * frac;
             const w = a.w + (b.w - a.w) * frac;
+            const s = Math.max(0, Math.min(1, stretchAmt || 0));
+            const scaleX = 1 + s * 0.24;
+            const scaleY = 1 - s * 0.10;
             pill.style.width = `${w.toFixed(1)}px`;
-            pill.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+            pill.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scaleX(${scaleX.toFixed(3)}) scaleY(${scaleY.toFixed(3)})`;
             pill.style.opacity = '1';
         }
         window.positionKomoNavPill = positionKomoNavPill;
@@ -12102,6 +12389,43 @@
             });
         }
 
+        // Helper to trigger crisp GPU pop-in/out swoosh & active icon jiggle
+        function triggerKomoTabChoreography(prevId, nextId) {
+            const prevIdx = KOMO_PAGER_TABS.indexOf(prevId);
+            const nextIdx = KOMO_PAGER_TABS.indexOf(nextId);
+            const dir = nextIdx >= prevIdx ? 1 : -1;
+            const prevPane = prevId && prevId !== nextId ? document.getElementById('content-' + prevId) : null;
+            const nextPane = document.getElementById('content-' + nextId);
+
+            KOMO_PAGER_TABS.forEach((t) => {
+                const pane = document.getElementById('content-' + t);
+                if (!pane) return;
+                pane.classList.remove('komo-pane-swoosh-in', 'komo-pane-swoosh-out');
+            });
+
+            if (prevPane) {
+                prevPane.style.setProperty('--komo-exit-x', `${(-dir * 18)}px`);
+                void prevPane.offsetWidth;
+                prevPane.classList.add('komo-pane-swoosh-out');
+            }
+            if (nextPane) {
+                nextPane.style.setProperty('--komo-enter-x', `${(dir * 22)}px`);
+                void nextPane.offsetWidth;
+                nextPane.classList.add('komo-pane-swoosh-in');
+                setTimeout(() => {
+                    nextPane.classList.remove('komo-pane-swoosh-in');
+                }, 480);
+            }
+            const nextBtn = document.getElementById('tab-' + nextId);
+            const iconWrap = nextBtn ? nextBtn.querySelector('.nav-icon-wrap') : null;
+            if (iconWrap) {
+                iconWrap.classList.remove('komo-icon-jiggle');
+                void iconWrap.offsetWidth;
+                iconWrap.classList.add('komo-icon-jiggle');
+                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 480);
+            }
+        }
+
         // TABS
         function _setTabInternal(id, opts) {
             if (id === 'music') { launchMusicWorld(); return; }
@@ -12115,7 +12439,7 @@
             }
             _activeTabId = id;
 
-            // Keep all 3 pages visible during the smooth glide, then collapse inactive height cleanly
+            // Keep all pages visible during the swoosh glide, then collapse inactive height cleanly
             clearTimeout(_komoPagerIdleTimer);
             syncKomoPagerIdlePanes(id, animate);
 
@@ -12130,16 +12454,20 @@
                 if (ii) ii.classList.toggle('hidden', isActive);
             });
 
-            // Glide the HorizontalPager track + liquid nav pill in lockstep
+            // Glide the HorizontalPager track + liquid nav pill in lockstep with elastic spring settle
             setKomoPagerTrackPosition(idx, animate);
-            requestAnimationFrame(() => positionKomoNavPill(idx));
+            requestAnimationFrame(() => positionKomoNavPill(idx, 0));
+
+            if (animate && prevId !== id) {
+                triggerKomoTabChoreography(prevId, id);
+            }
 
             if (animate) {
                 _komoPagerIdleTimer = setTimeout(() => {
                     if (!document.documentElement.classList.contains('komo-pager-dragging')) {
                         syncKomoPagerIdlePanes(_activeTabId, false);
                     }
-                }, 380);
+                }, 460);
             }
 
             if (mainScroll && prevId !== id) {
@@ -12160,7 +12488,7 @@
             }
         }
 
-        // Initialize 1:1 Finger-Tracking Swipe Pager & Bottom Nav Bar Drag-to-Slide
+        // Initialize 1:1 Finger-Tracking Swipe Pager & iOS-27 Liquid Bottom Nav Bar Slide-to-Switch
         (function initKomoNativePager() {
             const bind = () => {
                 const viewport = document.getElementById('komo-pager-viewport');
@@ -12174,10 +12502,26 @@
                     window.dispatchEvent(new Event('komo-pager-idle'));
                 };
 
-                // 1) Bottom nav bar drag-to-slide (drag thumb across Chats / Contacts / Me!)
+                const previewNavHighlight = (snappedIdx) => {
+                    const targetId = KOMO_PAGER_TABS[snappedIdx];
+                    KOMO_PAGER_TABS.forEach((t) => {
+                        const tb = document.getElementById('tab-' + t);
+                        if (!tb) return;
+                        const isAct = t === targetId;
+                        tb.classList.toggle('active', isAct);
+                        const ai = tb.querySelector('.active-icon');
+                        const ii = tb.querySelector('.inactive-icon');
+                        if (ai) ai.classList.toggle('hidden', !isAct);
+                        if (ii) ii.classList.toggle('hidden', isAct);
+                    });
+                };
+
+                // 1) Bottom nav bar effortless slide-to-switch (drag thumb across Chats / Contacts / Me!)
                 let navDragging = false;
                 let navPointerId = null;
                 let navStartX = 0;
+                let navLastX = 0;
+                let navLastT = 0;
                 let navMoved = false;
                 let navLastTargetIdx = 0;
                 let navTargets = [];
@@ -12204,7 +12548,8 @@
                     if (navTargets.length < 2) return;
                     navDragging = true;
                     navPointerId = e.pointerId;
-                    navStartX = e.clientX;
+                    navStartX = navLastX = e.clientX;
+                    navLastT = performance.now();
                     navMoved = false;
                     navLastTargetIdx = Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId));
                     window.__komoNavJustDragged = false;
@@ -12214,7 +12559,7 @@
                     if (!navDragging || e.pointerId !== navPointerId) return;
                     const dx = e.clientX - navStartX;
                     if (!navMoved) {
-                        if (Math.abs(dx) < 9) return;
+                        if (Math.abs(dx) < 3) return;
                         navMoved = true;
                         window.__komoNavJustDragged = true;
                         clearTimeout(_komoPagerIdleTimer);
@@ -12222,12 +12567,22 @@
                         document.documentElement.classList.add('komo-pager-dragging');
                         try { navRow.setPointerCapture(navPointerId); } catch (_) {}
                     }
+                    const now = performance.now();
+                    const dt = Math.max(1, now - navLastT);
+                    const vx = (e.clientX - navLastX) / dt;
+                    navLastX = e.clientX;
+                    navLastT = now;
+
                     const prog = computeNavProgress(e.clientX);
-                    positionKomoNavPill(prog);
+                    const midStretch = Math.sin((prog - Math.floor(prog)) * Math.PI);
+                    const velStretch = Math.min(1, Math.abs(vx) * 0.45);
+                    positionKomoNavPill(prog, Math.max(midStretch * 0.65, velStretch));
                     setKomoPagerTrackPosition(prog, false);
+
                     const snapped = Math.max(0, Math.min(maxIdx, Math.round(prog)));
                     if (snapped !== navLastTargetIdx) {
                         navLastTargetIdx = snapped;
+                        previewNavHighlight(snapped);
                         if (typeof komoHaptic === 'function') komoHaptic('tap');
                     }
                 }, { passive: true });
@@ -12237,11 +12592,12 @@
                     navDragging = false;
                     const wasMoved = navMoved;
                     navMoved = false;
+                    try { navRow.releasePointerCapture(navPointerId); } catch (_) {}
                     if (wasMoved) {
                         finishDragState();
                         const nextId = KOMO_PAGER_TABS[navLastTargetIdx] || _activeTabId;
                         setTab(nextId);
-                        setTimeout(() => { window.__komoNavJustDragged = false; }, 120);
+                        setTimeout(() => { window.__komoNavJustDragged = false; }, 160);
                     }
                 };
                 navRow.addEventListener('pointerup', endNavDrag, { passive: true });
@@ -12307,7 +12663,9 @@
                     else if (prog > maxIdx) prog = maxIdx + (prog - maxIdx) * 0.28;
 
                     setKomoPagerTrackPosition(prog, false);
-                    positionKomoNavPill(prog);
+                    const midStretch = Math.sin((prog - Math.floor(prog)) * Math.PI);
+                    const velStretch = Math.min(1, Math.abs(pVelX) * 0.4);
+                    positionKomoNavPill(prog, Math.max(midStretch * 0.65, velStretch));
                 }, { passive: true });
 
                 const endPagerSwipe = () => {
@@ -12427,7 +12785,7 @@
                 rowsHtml += `
                     <div class="glass-row opacity-80 cursor-default">
                         <div class="w-12 h-12 rounded-full bg-slate-100 border border-slate-200/70 overflow-hidden flex items-center justify-center text-slate-400 text-xl shrink-0">
-                            ${merged.dp ? `<img src="${merged.dp}" alt="" class="w-full h-full object-cover">` : `<iconify-icon icon="lucide:user"></iconify-icon>`}
+                            ${merged.dp ? `<img src="${merged.dp}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover">` : `<iconify-icon icon="lucide:user"></iconify-icon>`}
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-1.5 min-w-0">
@@ -12514,10 +12872,11 @@
                     hasUnreadDrop = !isOpened && !last.isMe;
                     subText = `<span class="inline-flex items-center ${txtCls}"><span class="komo-drop-dot ${dotCls}"></span>${escapeHtml(lbl)}</span>`;
                 } else {
+                    const cleanLastTxt = last ? formatKomoPreviewText(last.text) : '';
                     subText = hasUnread && last
-                        ? formatAppleEmojisHtml(escapeHtml(last.text))
+                        ? formatAppleEmojisHtml(escapeHtml(cleanLastTxt))
                         : (last
-                            ? (last.isMe ? 'You: ' : '') + formatAppleEmojisHtml(escapeHtml(last.text))
+                            ? (last.isMe ? 'You: ' : '') + formatAppleEmojisHtml(escapeHtml(cleanLastTxt))
                             : (u.verifiedBlueTick && u.enterpriseName ? `${escapeHtml(u.enterpriseName)} · Verified` : (online ? 'Online now' : (formatLastSeen(contactStatusMap[sid], false) || 'Tap to message'))));
                 }
                 const timeLabel = hasUnreadDrop ? 'Drop' : (hasUnread ? 'New' : (last ? formatShortTime(last.ts) : (online ? 'Online' : (formatLastSeen(contactStatusMap[sid], true) || ''))));
@@ -12527,9 +12886,9 @@
                     <div class="glass-row" data-search="${escapeHtml((dName + ' ' + u.username + ' ' + (u.enterpriseName || '')).toLowerCase())}" onclick="openChat('${sid}', '${jsChatName}')">
                         <div class="relative shrink-0" onclick="event.stopPropagation(); openUserProfile('${sid}')" title="View profile details">
                             ${hasUnread
-                                ? `<img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" class="w-[50px] h-[50px] rounded-full object-cover ring-2 ring-emerald-400/80 shadow-md shadow-emerald-500/20 bg-emerald-50 cursor-pointer">
+                                ? `<img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" loading="lazy" decoding="async" class="w-[50px] h-[50px] rounded-full object-cover ring-2 ring-emerald-400/80 shadow-md shadow-emerald-500/20 bg-emerald-50 cursor-pointer">
                                    <div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 border-2 border-white rounded-full shadow-sm"></div>`
-                                : `<img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" class="w-[50px] h-[50px] rounded-full object-cover border border-white/60 bg-slate-50 cursor-pointer shadow-sm">`
+                                : `<img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" loading="lazy" decoding="async" class="w-[50px] h-[50px] rounded-full object-cover border border-white/60 bg-slate-50 cursor-pointer shadow-sm">`
                             }
                             <span id="chat-online-dot-${sid}" class="online-dot-badge absolute bottom-0 right-0 ${online ? '' : 'hidden'}"></span>
                         </div>
@@ -12576,11 +12935,11 @@
                 const bannedPill = isBanned ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-extrabold uppercase tracking-wide shrink-0">Banned</span>' : '';
                 const previewRaw = isBanned
                     ? (g.bannedReason ? `Banned: ${g.bannedReason}` : 'Banned by Admin')
-                    : (last && last.text ? `${last.fromMe ? 'You: ' : ''}${last.text}` : (g.description || `${memberCount} member${memberCount !== 1 ? 's' : ''}`));
+                    : (last && last.text ? `${last.fromMe ? 'You: ' : ''}${formatKomoPreviewText(last.text)}` : (g.description || `${memberCount} member${memberCount !== 1 ? 's' : ''}`));
                 const subText = formatAppleEmojisHtml(escapeHtml(String(previewRaw).slice(0, 64)));
                 const timeLabel = last && last.ts ? formatShortTime(last.ts) : `${memberCount}m`;
                 const avatarHtml = g.dp
-                    ? `<img src="${g.dp}" alt="${safeGName}" class="w-[50px] h-[50px] rounded-full object-cover bg-emerald-50 border border-white/60 shadow-sm ${isBanned ? 'grayscale opacity-70' : ''}">`
+                    ? `<img src="${g.dp}" alt="${safeGName}" loading="lazy" decoding="async" class="w-[50px] h-[50px] rounded-full object-cover bg-emerald-50 border border-white/60 shadow-sm ${isBanned ? 'grayscale opacity-70' : ''}">`
                     : `<div class="w-[50px] h-[50px] rounded-full ${isBanned ? 'bg-gradient-to-br from-rose-500 to-red-700' : 'bg-gradient-to-br from-emerald-400 to-green-600'} flex items-center justify-center text-white text-xl shadow-sm"><iconify-icon icon="${isBanned ? 'lucide:shield-ban' : 'lucide:users'}"></iconify-icon></div>`;
                 const searchStr = escapeHtml(`${g.name || ''} ${g.enterpriseName || ''} ${g.description || ''} group ${isBanned ? 'banned' : ''}`.toLowerCase());
                 rowsHtml += `
@@ -12623,7 +12982,18 @@
                     </div>
                 `;
             } else {
-                list.innerHTML = `<div class="glass-sheet fade-in-up">${rowsHtml}</div>`;
+                const wrappedHtml = `<div class="glass-sheet fade-in-up">${rowsHtml}</div>`;
+                list.innerHTML = wrappedHtml;
+                list.dataset.freshRendered = '1';
+                // Persist instant-boot snapshot (localStorage + IndexedDB)
+                if (currentUser && currentUser.shortId && wrappedHtml.length < 180000) {
+                    try { localStorage.setItem('komo_chats_html_' + currentUser.shortId, wrappedHtml); } catch (_) {}
+                    try {
+                        if (window.komoFastCache && typeof window.komoFastCache.set === 'function') {
+                            window.komoFastCache.set('chats_html_' + currentUser.shortId, wrappedHtml);
+                        }
+                    } catch (_) {}
+                }
             }
 
             const searchEl = document.getElementById('komo-search-input');
@@ -12728,7 +13098,7 @@
             const file = e.target.files[0];
             if(!file) return;
             const r = new FileReader();
-            r.onload = ev => {
+            r.onload = async ev => {
                 const img = document.getElementById('cropper-image');
                 img.src = ev.target.result;
                 
@@ -12736,6 +13106,17 @@
                 document.getElementById('modal-cropper').classList.add('flex');
                 
                 if(cropperInstance) cropperInstance.destroy();
+                if (typeof Cropper === 'undefined' && window.__komoLoadScript) {
+                    try {
+                        await Promise.all([
+                            window.__komoLoadCss('https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css'),
+                            window.__komoLoadScript('https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js')
+                        ]);
+                    } catch (_) {
+                        showToast('Could not load image cropper', 'error');
+                        return;
+                    }
+                }
                 
                 cropperInstance = new Cropper(img, {
                     aspectRatio: 1,
@@ -12930,7 +13311,7 @@
                 rowsHtml += `
                     <div class="glass-row" data-search="${escapeHtml((dName + ' ' + u.username + ' ' + (u.enterpriseName || '')).toLowerCase())}" onclick="openChat('${sid}', '${jsChatName}')">
                         <div class="relative shrink-0" onclick="event.stopPropagation(); openUserProfile('${sid}')" title="View profile details">
-                            <img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" class="w-12 h-12 rounded-full object-cover bg-slate-50 border border-white/60 shadow-sm cursor-pointer ${isBlocked ? 'opacity-50' : ''}">
+                            <img data-dp-sid="${sid}" src="${u.dp||defaultDP}" alt="${escapeHtml(dName)}" loading="lazy" decoding="async" class="w-12 h-12 rounded-full object-cover bg-slate-50 border border-white/60 shadow-sm cursor-pointer ${isBlocked ? 'opacity-50' : ''}">
                             ${hasUnread ? '<div class="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-red-500 border-2 border-white rounded-full"></div>' : ''}
                             ${!isBlocked ? `<span id="contact-online-dot-${sid}" class="online-dot-badge absolute bottom-0 right-0 ${online ? '' : 'hidden'}"></span>` : ''}
                         </div>
@@ -12972,11 +13353,19 @@
         }
 
         let html5Qrcode = null;
-        function openScanner() {
+        async function openScanner() {
             document.getElementById('modal-scanner').classList.remove('hidden');
             document.getElementById('modal-scanner').classList.add('flex');
             pushNavLayer('modal-scanner', () => closeScanner(true));
-            
+            if (typeof Html5Qrcode === 'undefined' && window.__komoLoadScript) {
+                try {
+                    await window.__komoLoadScript('https://unpkg.com/html5-qrcode');
+                } catch (_) {
+                    showToast('Could not load QR scanner.', 'error');
+                    closeScanner();
+                    return;
+                }
+            }
             html5Qrcode = new Html5Qrcode("qr-reader");
             html5Qrcode.start(
                 { facingMode: "environment" },
@@ -13034,8 +13423,11 @@
             const file = e.target.files[0];
             if(!file) return;
             
-            const scanIt = () => {
+            const scanIt = async () => {
                 try {
+                    if (typeof Html5Qrcode === 'undefined' && window.__komoLoadScript) {
+                        await window.__komoLoadScript('https://unpkg.com/html5-qrcode');
+                    }
                     if(!html5Qrcode) {
                         html5Qrcode = new Html5Qrcode("qr-reader");
                     }
@@ -13101,13 +13493,21 @@
             document.getElementById('qr-upload-input').value = '';
         }
 
-        function showMyQR() {
+        async function showMyQR() {
             document.getElementById('modal-qr').classList.remove('hidden');
             document.getElementById('modal-qr').classList.add('flex');
             pushNavLayer('modal-qr', () => closeMyQR(true));
             document.getElementById('qr-modal-dp').src = currentUser.dp || defaultDP;
             document.getElementById('qr-modal-name').innerText = currentUser.username;
             document.getElementById('qr-modal-id').innerText = `KOMO ID: komo_${currentUser.shortId}`;
+            if (typeof QRious === 'undefined' && window.__komoLoadScript) {
+                try {
+                    await window.__komoLoadScript('https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js');
+                } catch (_) {
+                    showToast('Could not load QR generator.', 'error');
+                    return;
+                }
+            }
             new QRious({
                 element: document.getElementById('qr-canvas'),
                 value: 'komo:' + currentUser.shortId,
@@ -18826,6 +19226,8 @@
                     if (isCallMinimized && !_diActiveToast) {
                         const diSub = document.getElementById('di-call-sub');
                         if (diSub) diSub.innerText = tStr;
+                        const diTimer = document.getElementById('di-call-timer');
+                        if (diTimer) diTimer.textContent = tStr;
                     }
                 }, 1000);
             }
@@ -19007,6 +19409,9 @@
             }
 
             currentIncomingCall = { callId, ...data, fromDp: resolvedDp };
+            if (typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, false)) {
+                return;
+            }
             showCallScreen(displayName, resolvedDp, 'Incoming voice call...', true, meta);
             startRingtonePlayback('incoming');
             komoHaptic('ring');
@@ -23604,6 +24009,9 @@
 
         function handleIncomingVideoCall(callId, data, displayName, meta) {
             _vidIncomingData = { callId, ...data };
+            if (typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, true)) {
+                return;
+            }
             komoSetCallActiveState(true);
             notifyNativePipRatio('portrait');
             showVideoOverlay(displayName, data.fromDp || defaultDP, 'Incoming Video Call...', true, meta);
@@ -26033,19 +26441,20 @@
                 .bubble-sent, .auth-btn, .chat-send-btn, .komo-emerald-glass-btn {
                     background: linear-gradient(145deg, ${pal.bright} 0%, ${pal.accent} 100%) !important;
                     color: ${onAcc} !important;
+                    border: 0.75px solid rgba(255, 255, 255, 0.28) !important;
                     box-shadow:
-                        0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.34),
-                        0 0 22px 3px rgba(${br}, ${bg}, ${bb}, 0.42),
-                        0 10px 26px -6px rgba(${ar}, ${ag}, ${ab}, 0.36),
-                        inset 0 1.5px 0 rgba(255, 255, 255, 0.48) !important;
+                        0 0 0 0.75px rgba(${br}, ${bg}, ${bb}, 0.28),
+                        0 0 12px -2px rgba(${br}, ${bg}, ${bb}, 0.34),
+                        0 8px 18px -6px rgba(${ar}, ${ag}, ${ab}, 0.34),
+                        inset 0 1.5px 0 rgba(255, 255, 255, 0.44) !important;
                 }
                 #komo-nav-active-pill {
-                    background: linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(${br}, ${bg}, ${bb}, 0.28) 100%) !important;
-                    border-color: rgba(${br}, ${bg}, ${bb}, 0.48) !important;
+                    background: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(${br}, ${bg}, ${bb}, 0.28) 100%) !important;
+                    border-color: rgba(${br}, ${bg}, ${bb}, 0.42) !important;
                     box-shadow:
-                        0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.22),
-                        0 0 20px 2px rgba(${br}, ${bg}, ${bb}, 0.34),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+                        0 0 0 0.75px rgba(${br}, ${bg}, ${bb}, 0.20),
+                        0 4px 14px -4px rgba(${br}, ${bg}, ${bb}, 0.32),
+                        inset 0 1.5px 1px rgba(255, 255, 255, 0.88) !important;
                 }
                 .tab-item.active .nav-icon-wrap {
                     background: transparent !important;
@@ -26056,17 +26465,21 @@
                 .tab-item.active .tab-label, .admin-trigger, .glass-btn:hover, .komo-dock-orb {
                     color: ${pal.accent} !important;
                 }
-                .glass-panel, .glass-nav, .glass-card, .glass-card-static, .glass-sheet, .list-item, .auth-input, .chat-input, .bubble-recv, .admin-trigger {
+                .glass-card, .glass-card-static, .glass-sheet, .list-item, .auth-input, .chat-input, .bubble-recv, .admin-trigger {
                     border-color: rgba(${ar}, ${ag}, ${ab}, 0.22) !important;
                 }
+                .glass-panel, .glass-nav, header.header, nav.tab-bar {
+                    border: 0 !important;
+                    outline: 0 !important;
+                }
                 .glass-btn, .komo-dock-orb, .admin-trigger, .komo-search-glass {
-                    border-color: rgba(${br}, ${bg}, ${bb}, 0.42) !important;
+                    border-color: rgba(${br}, ${bg}, ${bb}, 0.38) !important;
                     box-shadow:
-                        0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.22),
-                        0 0 18px 2px rgba(${br}, ${bg}, ${bb}, 0.30),
-                        0 8px 20px -6px rgba(${ar}, ${ag}, ${ab}, 0.24),
-                        inset 0 0 12px rgba(${br}, ${bg}, ${bb}, 0.14),
-                        inset 0 1.5px 0 rgba(255, 255, 255, 0.85) !important;
+                        0 0 0 0.75px rgba(${br}, ${bg}, ${bb}, 0.18),
+                        0 0 10px -2px rgba(${br}, ${bg}, ${bb}, 0.24),
+                        0 6px 16px -6px rgba(${ar}, ${ag}, ${ab}, 0.22),
+                        inset 0 0 10px rgba(${br}, ${bg}, ${bb}, 0.10),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.78) !important;
                 }
                 .glass-card:hover, .glass-btn:hover, .auth-input:focus {
                     border-color: rgba(${ar}, ${ag}, ${ab}, 0.52) !important;
@@ -26090,7 +26503,7 @@
                     color: ${pal.accent} !important;
                 }
                 .komo-dock-btn:hover .komo-dock-orb {
-                    box-shadow: 0 0 0 1.5px rgba(${br}, ${bg}, ${bb}, 0.55), 0 10px 20px -6px rgba(${ar}, ${ag}, ${ab}, 0.40) !important;
+                    box-shadow: 0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.48), 0 8px 16px -6px rgba(${ar}, ${ag}, ${ab}, 0.36) !important;
                 }
                 .bg-green-50, .bg-emerald-50, .bg-green-50\\/95, .bg-emerald-50\\/95, .bg-emerald-500\\/12, .bg-green-500\\/12 {
                     background-color: rgba(${br}, ${bg}, ${bb}, 0.12) !important;
@@ -26128,12 +26541,12 @@
                     color: ${darkTextAccent} !important;
                 }
                 html.dark #komo-nav-active-pill {
-                    background: linear-gradient(155deg, rgba(22, 44, 30, 0.56) 0%, rgba(12, 24, 17, 0.42) 100%) !important;
-                    border-color: rgba(${br}, ${bg}, ${bb}, 0.48) !important;
+                    background: linear-gradient(155deg, rgba(${ar}, ${ag}, ${ab}, 0.34) 0%, rgba(12, 20, 18, 0.48) 100%) !important;
+                    border-color: rgba(${br}, ${bg}, ${bb}, 0.42) !important;
                     box-shadow:
-                        0 0 0 1px rgba(${br}, ${bg}, ${bb}, 0.24),
-                        0 0 20px 3px rgba(${br}, ${bg}, ${bb}, 0.36),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+                        0 0 0 0.75px rgba(${br}, ${bg}, ${bb}, 0.24),
+                        0 4px 14px -4px rgba(${br}, ${bg}, ${bb}, 0.36),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
                 }
                 html.dark .tab-item.active .nav-icon-wrap {
                     background: transparent !important;
@@ -26141,9 +26554,13 @@
                     box-shadow: none !important;
                     color: ${darkTextAccent} !important;
                 }
-                html.dark .glass-panel, html.dark .glass-nav, html.dark .glass-card, html.dark .glass-card-static,
+                html.dark .glass-card, html.dark .glass-card-static,
                 html.dark .glass-btn, html.dark .auth-input, html.dark .chat-input, html.dark .bubble-recv, html.dark .admin-trigger {
                     border-color: rgba(${br}, ${bg}, ${bb}, 0.24) !important;
+                }
+                html.dark .glass-panel, html.dark .glass-nav, html.dark header.header, html.dark nav.tab-bar {
+                    border: 0 !important;
+                    outline: 0 !important;
                 }
                 html.dark .bg-green-50, html.dark .bg-emerald-50 {
                     background-color: rgba(${ar}, ${ag}, ${ab}, 0.18) !important;
@@ -28368,10 +28785,9 @@
 
                 const worldOpen = document.body.classList.contains('km-world-open');
                 const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
-                const isScrolling = document.documentElement.classList.contains('komo-scrolling');
-                const isSwiping = document.documentElement.classList.contains('komo-pager-dragging');
                 const perfMode = document.documentElement.getAttribute('data-komo-perf') || 'auto';
-                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen && !snapOpen && !isScrolling && !isSwiping) {
+                // Keep live wallpaper flowing continuously during taps, scrolls & swipes
+                if (!reducedMotion && document.visibilityState === 'visible' && !worldOpen && !snapOpen) {
                     if (perfMode === 'cool') {
                         clearTimeout(window.__komoBgTimer);
                         window.__komoBgTimer = setTimeout(() => {
@@ -28391,9 +28807,8 @@
                 const worldOpen = document.body.classList.contains('km-world-open');
                 const snapOpen = Boolean(window.__KOMO_SNAP_CAM_OPEN__);
                 const hidden = document.visibilityState !== 'visible';
-                const busy = document.documentElement.classList.contains('komo-scrolling') || document.documentElement.classList.contains('komo-pager-dragging');
                 document.documentElement.classList.toggle('komo-app-hidden', hidden);
-                if (worldOpen || snapOpen || hidden || busy) {
+                if (worldOpen || snapOpen || hidden) {
                     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
                     clearTimeout(window.__komoBgTimer);
                     return;
@@ -28407,9 +28822,8 @@
             document.addEventListener('visibilitychange', syncWallpaperLoop);
             window.addEventListener('km-world-toggle', syncWallpaperLoop);
             window.addEventListener('komo-snap-toggle', syncWallpaperLoop);
-            window.addEventListener('komo-pager-idle', syncWallpaperLoop);
 
-            // Pause expensive blurs & WebGL redraws during active touch scroll for locked 120Hz native smoothness
+            // Track scroll state solely for lightweight touch-glow throttling (never freezes live wallpaper!)
             let _scrollEndTimer = null;
             document.addEventListener('scroll', () => {
                 if (!document.documentElement.classList.contains('komo-scrolling')) {
@@ -28418,12 +28832,21 @@
                 clearTimeout(_scrollEndTimer);
                 _scrollEndTimer = setTimeout(() => {
                     document.documentElement.classList.remove('komo-scrolling');
-                    syncWallpaperLoop();
                 }, 140);
             }, { passive: true, capture: true });
 
             if (!document.body.classList.contains('km-world-open')) {
-                rafId = requestAnimationFrame(render);
+                const startWallpaper = () => {
+                    if (!rafId && !document.body.classList.contains('km-world-open') && document.visibilityState === 'visible') {
+                        rafId = requestAnimationFrame(render);
+                    }
+                };
+                // Let the initial UI shell paint and become interactive first, then start live wallpaper smoothly
+                if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(startWallpaper, { timeout: 220 });
+                } else {
+                    setTimeout(startWallpaper, 60);
+                }
             }
         })();
     </script>
