@@ -742,12 +742,13 @@ async function sendOneSignalToUser(
   }
 
   if (isCall) {
-    oneSignalPayload.ttl = 30;
+    oneSignalPayload.ttl = 60;
     oneSignalPayload.android_visibility = 1;
     oneSignalPayload.android_sound = "strict";
     if (callKey) {
       oneSignalPayload.collapse_id = callKey;
-      oneSignalPayload.web_push_topic = callKey;
+      const safeTopic = callKey.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+      if (safeTopic) oneSignalPayload.web_push_topic = safeTopic;
     }
     oneSignalPayload.web_buttons = [
       { id: "accept", text: isVideo ? "Answer Video" : "Answer", url: `${callOpenUrl}&callAction=accept` },
@@ -2427,8 +2428,11 @@ async function startServer() {
           ts: Date.now(),
         });
         if (cid && cid !== "active") {
-          ringingCalls.delete(cid);
-          void cancelOneSignalCallNotifications(cid);
+          // Only cancel the incoming call push when the CALLEE answers — never when the caller sets active=true.
+          if (ringingCalls.get(cid)?.toId === uid) {
+            ringingCalls.delete(cid);
+            void cancelOneSignalCallNotifications(cid);
+          }
         }
       } else {
         const cur = activeCallUsers.get(uid);

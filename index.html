@@ -19902,9 +19902,27 @@
                 // 1. Instant direct Socket.IO relay (zero DP bloat, zero clock-skew drops, equal priority!)
                 try {
                     const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                    if (s) s.emit('call:invite', invitePayload, (res) => {
-                        if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
-                    });
+                    if (s && s.connected) {
+                        s.emit('call:invite', invitePayload, (res) => {
+                            if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
+                        });
+                    } else {
+                        if (s) s.emit('call:invite', invitePayload);
+                        fetch('/api/push/send', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                toId: peerId,
+                                kind: 'call',
+                                title: `${currentUser.username || 'Contact'} · Voice Call`,
+                                body: 'Incoming HD voice call on Kōmō',
+                                callId: activeCallId,
+                                fromId: currentUser.shortId,
+                                fromName: currentUser.username || 'Contact',
+                                isVideo: false
+                            })
+                        }).catch(() => {});
+                    }
                 } catch (_) {}
                 // 2. Persisted inbox backup (catches background/reconnecting users)
                 await gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
@@ -24211,9 +24229,27 @@
             };
             try {
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
-                if (s) s.emit('call:invite', vidInvitePayload, (res) => {
-                    if (res && res.busy) handleRemoteCallBusy(_vidActiveCallId, res.mode || 'audio');
-                });
+                if (s && s.connected) {
+                    s.emit('call:invite', vidInvitePayload, (res) => {
+                        if (res && res.busy) handleRemoteCallBusy(_vidActiveCallId, res.mode || 'audio');
+                    });
+                } else {
+                    if (s) s.emit('call:invite', vidInvitePayload);
+                    fetch('/api/push/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            toId: peerId,
+                            kind: 'video_call',
+                            title: `${currentUser.username || 'Contact'} · Video Call`,
+                            body: 'Incoming HD video call on Kōmō',
+                            callId: _vidActiveCallId,
+                            fromId: currentUser.shortId,
+                            fromName: currentUser.username || 'Contact',
+                            isVideo: true
+                        })
+                    }).catch(() => {});
+                }
             } catch (_) {}
             await gun.get(`${NS}_call_inbox_${peerId}`).get(_vidActiveCallId).put(vidInvitePayload);
 
