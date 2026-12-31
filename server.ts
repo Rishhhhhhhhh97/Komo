@@ -429,6 +429,21 @@ function toOpaqueOneSignalExternalId(userId: string): string {
   return "k_" + crypto.createHash("sha256").update(`komo_os_v1:${uid}`).digest("hex").slice(0, 32);
 }
 
+function buildOneSignalExternalIds(userId: string): string[] {
+  const rawUid = String(userId || "").trim();
+  if (!rawUid) return [];
+  const opaqueId = toOpaqueOneSignalExternalId(rawUid);
+  return Array.from(new Set([rawUid, opaqueId].filter(Boolean)));
+}
+
+function sanitizeOneSignalAvatar(raw: string | undefined, baseOrigin: string): string {
+  const s = String(raw || "").trim();
+  if (!s || s.startsWith("data:") || s.length > 2048) return "";
+  if (/^https?:\/\//i.test(s)) return s;
+  if (s.startsWith("/")) return `${baseOrigin}${s}`;
+  return "";
+}
+
 function pruneOneSignalCallTracking() {
   const now = Date.now();
   for (const [k, list] of oneSignalCallNotifications.entries()) {
@@ -495,24 +510,28 @@ async function sendMissedCallOneSignalNotification(
 
   // 2. Send a separate standard Missed Call notification WITHOUT either call channel ID or priority 10.
   const cfg = getOneSignalConfig();
-  const externalId = toOpaqueOneSignalExternalId(uid);
-  if (!cfg.configured || !externalId) return;
+  const externalIds = buildOneSignalExternalIds(uid);
+  if (!cfg.configured || externalIds.length === 0) return;
   const baseOrigin = String(process.env.APP_URL || "https://komochat.tech").replace(/\/+$/, "");
   const isVideo = Boolean(info.isVideo);
   const missedPayload: Record<string, any> = {
     app_id: cfg.appId,
     target_channel: "push",
-    include_aliases: { external_id: [externalId] },
+    include_aliases: { external_id: externalIds },
     collapse_id: `missed_${callId}`,
     headings: { en: isVideo ? "Missed Video Call" : "Missed Voice Call" },
     contents: {
-      en: isVideo ? "You missed a video call on Kōmō" : "You missed a voice call on Kōmō",
+      en: isVideo
+        ? `You missed a video call${info.fromName ? ` from ${info.fromName}` : " on Kōmō"}`
+        : `You missed a voice call${info.fromName ? ` from ${info.fromName}` : " on Kōmō"}`,
     },
     url: `${baseOrigin}/`,
     data: {
+      type: "missed_call",
       kind: "missed_call",
       call_id: callId,
       callId,
+      callerName: String(info.fromName || "Contact").trim(),
       isVideo,
     },
   };
@@ -546,6 +565,7 @@ async function sendOneSignalToUser(
     groupId?: string;
     fromId?: string;
     fromName?: string;
+    callerAvatar?: string;
     isVideo?: boolean;
     clickUrl: string;
   }
@@ -567,37 +587,58 @@ async function sendOneSignalToUser(
     return { sent: 0, configured: true };
   }
 
-  const externalId = toOpaqueOneSignalExternalId(userId);
-  if (!externalId) {
+  const externalIds = buildOneSignalExternalIds(userId);
+  if (externalIds.length === 0) {
     return { sent: 0, configured: cfg.configured };
   }
 
-  const safeHeading = isCall
-    ? (isVideo ? "Incoming Video Call" : "Incoming Voice Call")
-    : "New Message";
-  const safeContent = isCall
-    ? (isVideo ? "Tap to answer video call on Kōmō" : "Tap to answer voice call on Kōmō")
-    : "You have a new message on Kōmō";
-
   const baseOrigin = String(process.env.APP_URL || "https://komochat.tech").replace(/\/+$/, "");
+  const safeCallerName = String(payload.fromName || payload.title || "Komo User").trim().slice(0, 64);
+  const safeCallerAvatar = sanitizeOneSignalAvatar(payload.callerAvatar, baseOrigin);
+  const callType = isVideo ? "video_call" : "voice_call";
+
+  const safeHeading = isCall
+    ? (isVideo ? `${safeCallerName} · Video Call` : `${safeCallerName} · Voice Call`)
+    : (String(payload.title || "").trim().slice(0, 80) || "New Message");
+  const safeContent = isCall
+    ? (isVideo ? "Incoming video call on Komo" : "Incoming voice call on Komo")
+    : (String(payload.body || "").trim().slice(0, 160) || "You have a new message on Komo");
+
   const callOpenUrl = `${baseOrigin}/?openCall=${encodeURIComponent(callKey || "active")}&isVideo=${isVideo ? "1" : "0"}`;
   const oneSignalPayload: Record<string, any> = {
     app_id: cfg.appId,
     target_channel: "push",
-    include_aliases: { external_id: [externalId] },
+    include_aliases: { external_id: externalIds },
     headings: { en: safeHeading },
     contents: { en: safeContent },
     url: isCall ? callOpenUrl : `${baseOrigin}/`,
-    chrome_web_icon: `${baseOrigin}/pwa-192x192.png?v=2`,
+    chrome_web_icon: safeCallerAvatar || `${baseOrigin}/pwa-192x192.png?v=2`,
     chrome_web_badge: `${baseOrigin}/pwa-192x192.png?v=2`,
-    data: {
-      kind: payload.kind,
-      call_id: callKey,
-      callId: String(payload.callId || ""),
-      roomId: String(payload.roomId || ""),
-      isVideo,
-    },
+    data: isCall
+      ? {
+          type: callType,
+          kind: payload.kind,
+          callerName: safeCallerName,
+          callerAvatar: safeCallerAvatar,
+          callId: callKey,
+          call_id: callKey,
+          roomId: String(payload.roomId || ""),
+          fromId: String(payload.fromId || ""),
+          isVideo,
+          sound: "strict.mp3",
+        }
+      : {
+          type: "message",
+          kind: payload.kind,
+          fromId: String(payload.fromId || ""),
+          fromName: safeCallerName,
+          sound: "slipping.mp3",
+        },
   };
+
+  if (safeCallerAvatar) {
+    oneSignalPayload.large_icon = safeCallerAvatar;
+  }
 
   if (isCall) {
     oneSignalPayload.android_channel_id = isVideo
@@ -607,7 +648,6 @@ async function sendOneSignalToUser(
     oneSignalPayload.ttl = 45;
     oneSignalPayload.android_visibility = 1;
     oneSignalPayload.android_sound = "strict";
-    oneSignalPayload.data.sound = "strict.mp3";
     if (callKey) {
       oneSignalPayload.collapse_id = callKey;
       oneSignalPayload.web_push_topic = callKey;
@@ -620,8 +660,6 @@ async function sendOneSignalToUser(
       { id: "accept", text: isVideo ? "Answer Video" : "Answer" },
       { id: "decline", text: "Decline" },
     ];
-  } else {
-    oneSignalPayload.data.sound = "slipping.mp3";
   }
 
   try {
@@ -669,6 +707,7 @@ async function sendFcmV1ToUser(
     groupId?: string;
     fromId?: string;
     fromName?: string;
+    callerAvatar?: string;
     isVideo?: boolean;
     icon?: string;
     explicitToken?: string;
@@ -730,6 +769,7 @@ async function sendFcmV1ToUser(
     groupId: payload.groupId,
     fromId: payload.fromId,
     fromName: payload.fromName,
+    callerAvatar: payload.callerAvatar || payload.icon,
     isVideo,
     clickUrl,
   });
@@ -2241,10 +2281,11 @@ async function startServer() {
       void sendFcmV1ToUser(toId, {
         kind: isVideoCall ? "video_call" : "call",
         title: isVideoCall ? `${callerName} · Video Call` : `${callerName} · Voice Call`,
-        body: isVideoCall ? "Incoming HD video call on Kōmō" : "Incoming HD voice call on Kōmō",
+        body: isVideoCall ? "Incoming HD video call on Komo" : "Incoming HD voice call on Komo",
         callId,
         fromId: callerId,
         fromName: callerName,
+        callerAvatar: rawDp,
         isVideo: isVideoCall,
       }).catch(() => {});
       if (typeof ack === "function") ack({ ok: true, delivered, busy: false });
@@ -2391,6 +2432,7 @@ async function startServer() {
           groupId,
           fromId: callerId,
           fromName: callerName,
+          callerAvatar: callerDp,
           isVideo: mode === "video",
         }).catch(() => {});
       }
@@ -3793,7 +3835,12 @@ async function startServer() {
       roomId: req.body?.roomId ? String(req.body.roomId).slice(0, 128) : undefined,
       groupId: req.body?.groupId ? String(req.body.groupId).slice(0, 64) : undefined,
       fromId: req.body?.fromId ? String(req.body.fromId).slice(0, 64) : undefined,
-      fromName: req.body?.fromName ? String(req.body.fromName).slice(0, 60) : undefined,
+      fromName: req.body?.callerName
+        ? String(req.body.callerName).slice(0, 60)
+        : req.body?.fromName
+          ? String(req.body.fromName).slice(0, 60)
+          : undefined,
+      callerAvatar: req.body?.callerAvatar ? String(req.body.callerAvatar).slice(0, 2048) : undefined,
       isVideo: Boolean(req.body?.isVideo || kind === "video_call"),
     });
     return res.json(result);

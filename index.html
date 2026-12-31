@@ -541,14 +541,12 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.88);
         }
 
-        /* Layered Translucent Glass Sheet */
+        /* Layered Translucent Glass Sheet (Zero rectangular outer dark shadow halo!) */
         .glass-sheet {
-            background: rgba(255, 255, 255, 0.56);
-            border: 1px solid rgba(255, 255, 255, 0.74);
+            background: rgba(255, 255, 255, 0.50);
+            border: 1px solid rgba(255, 255, 255, 0.62);
             border-radius: 26px;
-            box-shadow:
-                0 12px 28px -14px rgba(15, 23, 42, 0.10),
-                inset 0 1px 0 rgba(255, 255, 255, 0.90);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
             overflow: hidden;
         }
         .glass-row {
@@ -855,7 +853,67 @@
         .tab-icon-svg { width: 22px; height: 22px; display: block; }
         .tab-label { font-size: 10.5px; letter-spacing: -0.01em; font-weight: 600; margin-top: 2px; }
 
-        /* ===== Native Liquid Sliding Bottom Nav Bar + Swoosh/Pop/Jiggle Pager ===== */
+        /* ===== Native Liquid Sliding Bottom Nav Bar + Textured Depth Pager ===== */
+        #komo-tab-veil {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+            transform: translateZ(0);
+        }
+        #komo-tab-veil::before {
+            content: "";
+            position: absolute;
+            inset: -25%;
+            background:
+                radial-gradient(circle at 22% 18%, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.16) 0%, transparent 46%),
+                radial-gradient(circle at 82% 76%, rgba(16, 185, 129, 0.10) 0%, transparent 42%);
+            opacity: 0.78;
+            will-change: transform, opacity;
+            transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+        #komo-tab-veil::after {
+            content: "";
+            position: absolute;
+            inset: -25%;
+            background:
+                radial-gradient(circle at 78% 22%, rgba(14, 165, 233, 0.15) 0%, transparent 44%),
+                radial-gradient(circle at 24% 78%, rgba(168, 85, 247, 0.12) 0%, transparent 44%);
+            opacity: 0;
+            will-change: transform, opacity;
+            transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+            transform: translate3d(6%, 4%, 0) scale(0.96);
+        }
+        #view-main[data-active-tab="contacts"] #komo-tab-veil::before {
+            transform: translate3d(-8%, 5%, 0) scale(1.06);
+            opacity: 0.28;
+        }
+        #view-main[data-active-tab="contacts"] #komo-tab-veil::after {
+            background:
+                radial-gradient(circle at 76% 18%, rgba(20, 184, 166, 0.18) 0%, transparent 46%),
+                radial-gradient(circle at 20% 72%, rgba(56, 189, 248, 0.13) 0%, transparent 44%);
+            transform: translate3d(0, 0, 0) scale(1.04);
+            opacity: 0.85;
+        }
+        #view-main[data-active-tab="me"] #komo-tab-veil::before {
+            transform: translate3d(7%, -6%, 0) scale(1.04);
+            opacity: 0.22;
+        }
+        #view-main[data-active-tab="me"] #komo-tab-veil::after {
+            background:
+                radial-gradient(circle at 52% 16%, rgba(139, 92, 246, 0.16) 0%, transparent 48%),
+                radial-gradient(circle at 78% 76%, rgba(244, 114, 182, 0.10) 0%, transparent 44%);
+            transform: translate3d(-4%, -2%, 0) scale(1.08);
+            opacity: 0.88;
+        }
+        #view-main > header,
+        #view-main > main,
+        #view-main > nav {
+            position: relative;
+            z-index: 1;
+        }
         #komo-nav-row {
             position: relative;
             touch-action: none;
@@ -928,7 +986,7 @@
             -webkit-backface-visibility: hidden;
         }
         #komo-pager-track.pager-animating {
-            transition: transform 0.44s cubic-bezier(0.22, 1.15, 0.36, 1);
+            transition: transform 0.48s cubic-bezier(0.22, 1.12, 0.36, 1);
         }
         #komo-pager-track > .tab-content {
             flex: 0 0 100%;
@@ -937,29 +995,29 @@
             padding-left: 16px;
             padding-right: 16px;
             box-sizing: border-box;
-            transform-origin: center top;
+            transform-origin: center 18%;
             will-change: transform, opacity;
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
-            transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1.16, 0.36, 1);
+            transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.46s cubic-bezier(0.22, 1.14, 0.36, 1);
         }
         #komo-pager-track > .tab-content[data-pager-inactive="true"] {
-            opacity: 0.16;
-            transform: translate3d(0, 8px, 0) scale(0.945);
+            opacity: 0.08;
+            transform: translate3d(0, 12px, 0) scale(0.935);
             pointer-events: none;
         }
         @keyframes komoPanePopIn {
             0% {
-                opacity: 0.34;
-                transform: translate3d(var(--komo-enter-x, 18px), 8px, 0) scale(0.952);
+                opacity: 0.14;
+                transform: translate3d(var(--komo-enter-x, 28px), 14px, 0) scale(0.936);
             }
-            58% {
+            56% {
                 opacity: 1;
-                transform: translate3d(calc(var(--komo-enter-x, 18px) * -0.14), -2px, 0) scale(1.012);
+                transform: translate3d(calc(var(--komo-enter-x, 28px) * -0.11), -2.5px, 0) scale(1.012);
             }
             82% {
                 opacity: 1;
-                transform: translate3d(calc(var(--komo-enter-x, 18px) * 0.04), 0.5px, 0) scale(0.997);
+                transform: translate3d(calc(var(--komo-enter-x, 28px) * 0.03), 0.6px, 0) scale(0.996);
             }
             100% {
                 opacity: 1;
@@ -972,38 +1030,44 @@
                 transform: translate3d(0, 0, 0) scale(1);
             }
             100% {
-                opacity: 0.16;
-                transform: translate3d(var(--komo-exit-x, -16px), 8px, 0) scale(0.942);
+                opacity: 0.06;
+                transform: translate3d(var(--komo-exit-x, -26px), 10px, 0) scale(0.928);
             }
         }
         @keyframes komoNavIconJiggle {
-            0% { transform: translate3d(0, 0, 0) scale(0.86) rotate(-5deg); }
-            38% { transform: translate3d(0, -3.5px, 0) scale(1.18) rotate(4deg); }
-            68% { transform: translate3d(0, 0.5px, 0) scale(0.95) rotate(-2deg); }
-            100% { transform: translate3d(0, -1px, 0) scale(1.04) rotate(0deg); }
+            0% { transform: translate3d(0, 0, 0) scale(0.84) rotate(-6deg); }
+            38% { transform: translate3d(0, -4px, 0) scale(1.20) rotate(4.5deg); }
+            68% { transform: translate3d(0, 0.8px, 0) scale(0.94) rotate(-2deg); }
+            100% { transform: translate3d(0, -1px, 0) scale(1.05) rotate(0deg); }
         }
         @keyframes komoCardBounceIn {
-            0% { opacity: 0.45; transform: translate3d(0, 10px, 0) scale(0.96); }
-            62% { opacity: 1; transform: translate3d(0, -1.5px, 0) scale(1.015); }
+            0% { opacity: 0.18; transform: translate3d(0, 14px, 0) scale(0.948); }
+            60% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.016); }
             100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
         #komo-pager-track > .tab-content.komo-pane-swoosh-in {
-            animation: komoPanePopIn 0.46s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+            animation: komoPanePopIn 0.50s cubic-bezier(0.22, 1.16, 0.36, 1) both;
         }
-        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :first-child {
+        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(1) {
             animation: komoCardBounceIn 0.42s cubic-bezier(0.22, 1.24, 0.36, 1) both;
         }
+        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(2) {
+            animation: komoCardBounceIn 0.46s cubic-bezier(0.22, 1.22, 0.36, 1) 0.035s both;
+        }
+        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(3) {
+            animation: komoCardBounceIn 0.50s cubic-bezier(0.22, 1.20, 0.36, 1) 0.068s both;
+        }
         #komo-pager-track > .tab-content.komo-pane-swoosh-out {
-            animation: komoPanePopOut 0.28s cubic-bezier(0.32, 0, 0.67, 0) both;
+            animation: komoPanePopOut 0.30s cubic-bezier(0.32, 0, 0.67, 0) both;
         }
         .tab-item .nav-icon-wrap.komo-icon-jiggle {
-            animation: komoNavIconJiggle 0.46s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+            animation: komoNavIconJiggle 0.48s cubic-bezier(0.22, 1.4, 0.36, 1) both;
         }
         html.komo-pager-dragging #komo-pager-track {
             transition: none !important;
         }
         html.komo-pager-dragging #komo-pager-track > .tab-content {
-            opacity: 0.92;
+            opacity: 0.94;
             transform: translate3d(0, 0, 0) scale(0.985);
             animation: none !important;
             transition: transform 0.14s ease-out, opacity 0.14s ease-out !important;
@@ -1038,6 +1102,8 @@
             transition: transform 0.32s cubic-bezier(0.22, 1.36, 0.36, 1), color 0.18s ease;
         }
         @media (prefers-reduced-motion: reduce) {
+            #komo-tab-veil::before,
+            #komo-tab-veil::after,
             #komo-pager-track.pager-animating,
             #komo-pager-track > .tab-content,
             #komo-nav-active-pill,
@@ -1047,7 +1113,7 @@
                 animation: none !important;
             }
             #komo-pager-track > .tab-content.komo-pane-swoosh-in,
-            #komo-pager-track > .tab-content.komo-pane-swoosh-in > :first-child,
+            #komo-pager-track > .tab-content.komo-pane-swoosh-in > *,
             #komo-pager-track > .tab-content.komo-pane-swoosh-out,
             .tab-item .nav-icon-wrap.komo-icon-jiggle {
                 animation: none !important;
@@ -2492,11 +2558,9 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
         }
         html.dark .glass-sheet {
-            background: rgba(255, 255, 255, 0.06) !important;
-            border-color: rgba(255, 255, 255, 0.13) !important;
-            box-shadow:
-                0 14px 34px -12px rgba(0, 0, 0, 0.52),
-                inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+            background: rgba(18, 22, 30, 0.44) !important;
+            border-color: rgba(255, 255, 255, 0.10) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
         }
         html.dark .glass-row {
             border-bottom-color: rgba(255, 255, 255, 0.08) !important;
@@ -3923,8 +3987,7 @@
         }
         #chat-history-list .glass-row,
         #contacts-list .glass-row {
-            content-visibility: auto;
-            contain-intrinsic-size: 0 72px;
+            contain: layout style;
             transition: transform 0.1s ease, background-color 0.12s ease;
         }
         #chat-history-list .glass-row:active,
@@ -4056,23 +4119,23 @@
         html.komo-low-end .glass-card-static,
         html.komo-low-end .glass-sheet,
         html.komo-low-end .auth-liquid-card {
-            background: rgba(248, 250, 252, 0.98) !important;
+            background: rgba(255, 255, 255, 0.64) !important;
         }
         html.dark.komo-low-end .glass-panel,
         html.dark.komo-low-end .glass-nav,
         html.dark.komo-low-end .glass-card-static,
         html.dark.komo-low-end .glass-sheet,
         html.dark.komo-low-end .auth-liquid-card {
-            background: rgba(15, 18, 24, 0.98) !important;
+            background: rgba(18, 23, 32, 0.56) !important;
         }
         html.komo-low-end #komo-dynamic-island {
-            background: rgba(12, 16, 22, 0.97) !important;
+            background: rgba(14, 18, 24, 0.80) !important;
         }
         html.komo-low-end .bubble-sent,
         html.komo-low-end .bubble-recv,
         html.komo-low-end .glass-row,
         html.komo-low-end .glass-card {
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+            box-shadow: none !important;
         }
         html.komo-low-end .ks-aurora,
         html.komo-low-end .ks-ring {
@@ -4781,7 +4844,7 @@
             animation-play-state: paused !important;
         }
         .glass-row {
-            contain: layout style paint;
+            contain: layout style;
             touch-action: manipulation;
         }
         button, a, .tab-item, .bouncy-tap, .di-ctrl-btn {
@@ -4792,10 +4855,14 @@
             backdrop-filter: none !important;
             -webkit-backdrop-filter: none !important;
         }
-        html.dark .glass-row,
         html.dark .glass-card {
             backdrop-filter: blur(10px) saturate(128%);
             -webkit-backdrop-filter: blur(10px) saturate(128%);
+        }
+        html.dark .glass-row {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
         }
         html.komo-low-end .glass-row,
         html.komo-low-end .glass-card,
@@ -7031,7 +7098,9 @@
     </div>
 
     <!-- 4. Main App View -->
-    <div id="view-main" class="fixed inset-0 bg-transparent z-40 hidden flex-col view-slide">
+    <div id="view-main" data-active-tab="chats" class="fixed inset-0 bg-transparent z-40 hidden flex-col view-slide">
+        <!-- GPU-Only Atmospheric Tab Transition Texture Veil -->
+        <div id="komo-tab-veil" aria-hidden="true"></div>
         <!-- Header matching KOMO Clean White & Green Fluid -->
         <header class="header glass-panel rounded-b-3xl flex-col gap-3">
             <div class="komo-inner flex items-center justify-between fade-in-up">
@@ -7300,7 +7369,7 @@
         <nav class="tab-bar glass-nav rounded-t-3xl">
             <div id="komo-nav-row" class="flex justify-around items-center max-w-md mx-auto">
                 <span id="komo-nav-active-pill" aria-hidden="true"></span>
-                <button class="tab-item active flex flex-col items-center nav-btn" id="tab-chats" onclick="if(!window.__komoNavJustDragged) setTab('chats')">
+                <button class="tab-item active flex flex-col items-center nav-btn" id="tab-chats" onclick="if(!window.__komoNavJustDragged && (Date.now()-(window.__komoNavPointerHandledAt||0)>280)) setTab('chats')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:message-4-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:message-4-line" class="tab-icon inactive-icon"></iconify-icon>
@@ -7321,14 +7390,14 @@
                     </div>
                     <span class="tab-label">Drops</span>
                 </button>
-                <button class="tab-item flex flex-col items-center nav-btn" id="tab-contacts" onclick="if(!window.__komoNavJustDragged) setTab('contacts')">
+                <button class="tab-item flex flex-col items-center nav-btn" id="tab-contacts" onclick="if(!window.__komoNavJustDragged && (Date.now()-(window.__komoNavPointerHandledAt||0)>280)) setTab('contacts')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:contacts-3-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:contacts-3-line" class="tab-icon inactive-icon"></iconify-icon>
                     </div>
                     <span class="tab-label">Contacts</span>
                 </button>
-                <button class="tab-item flex flex-col items-center nav-btn" id="tab-me" onclick="if(!window.__komoNavJustDragged) setTab('me')">
+                <button class="tab-item flex flex-col items-center nav-btn" id="tab-me" onclick="if(!window.__komoNavJustDragged && (Date.now()-(window.__komoNavPointerHandledAt||0)>280)) setTab('me')">
                     <div class="nav-icon-wrap">
                         <iconify-icon icon="mingcute:user-4-fill" class="tab-icon active-icon hidden"></iconify-icon>
                         <iconify-icon icon="mingcute:user-4-line" class="tab-icon inactive-icon"></iconify-icon>
@@ -10330,6 +10399,7 @@
                 return {};
             };
             return {
+                id: data.id || data.shortId,
                 username: data.username,
                 userKey: data.userKey || data.username,
                 shortId: data.shortId,
@@ -10722,13 +10792,29 @@
         function notifyAndroidBridgeLogin(user) {
             try {
                 if (!user) return;
-                const uid = String(user.uid || user.shortId || user.id || user.username || '').trim();
+                const uid = String(user.shortId || user.id || user.uid || user.username || '').trim();
                 if (!uid) return;
-                if (window.AndroidBridge && typeof window.AndroidBridge.loginUser === 'function') {
-                    window.AndroidBridge.loginUser(uid);
+                const send = () => {
+                    try {
+                        if (window.AndroidBridge && typeof window.AndroidBridge.loginUser === 'function') {
+                            window.AndroidBridge.loginUser(uid);
+                            return true;
+                        }
+                    } catch (_) {}
+                    return false;
+                };
+                if (!send()) {
+                    setTimeout(send, 500);
+                    setTimeout(send, 1600);
                 }
             } catch (_) {}
         }
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof currentUser !== 'undefined' && currentUser) notifyAndroidBridgeLogin(currentUser);
+        });
+        window.addEventListener('load', () => {
+            if (typeof currentUser !== 'undefined' && currentUser) notifyAndroidBridgeLogin(currentUser);
+        });
 
         function checkNativeAnswerCallParam() {
             try {
@@ -12438,6 +12524,8 @@
                 _komoTabScrollY[prevId] = mainScroll.scrollTop || 0;
             }
             _activeTabId = id;
+            const vmRoot = document.getElementById('view-main');
+            if (vmRoot) vmRoot.setAttribute('data-active-tab', id);
 
             // Keep all pages visible during the swoosh glide, then collapse inactive height cleanly
             clearTimeout(_komoPagerIdleTimer);
@@ -12516,10 +12604,12 @@
                     });
                 };
 
-                // 1) Bottom nav bar effortless slide-to-switch (drag thumb across Chats / Contacts / Me!)
+                // 1) Bottom nav bar effortless tap + slide-to-switch (100% reliable in Android TWA!)
                 let navDragging = false;
                 let navPointerId = null;
+                let navDownBtn = null;
                 let navStartX = 0;
+                let navStartY = 0;
                 let navLastX = 0;
                 let navLastT = 0;
                 let navMoved = false;
@@ -12545,10 +12635,11 @@
                 navRow.addEventListener('pointerdown', (e) => {
                     if (e.button !== undefined && e.button !== 0) return;
                     navTargets = getKomoNavPillTargets();
-                    if (navTargets.length < 2) return;
                     navDragging = true;
                     navPointerId = e.pointerId;
+                    navDownBtn = e.target && e.target.closest ? e.target.closest('.tab-item[id^="tab-"]') : null;
                     navStartX = navLastX = e.clientX;
+                    navStartY = e.clientY;
                     navLastT = performance.now();
                     navMoved = false;
                     navLastTargetIdx = Math.max(0, KOMO_PAGER_TABS.indexOf(_activeTabId));
@@ -12557,9 +12648,12 @@
 
                 navRow.addEventListener('pointermove', (e) => {
                     if (!navDragging || e.pointerId !== navPointerId) return;
+                    if (navTargets.length < 2) return;
                     const dx = e.clientX - navStartX;
+                    const dy = e.clientY - navStartY;
                     if (!navMoved) {
-                        if (Math.abs(dx) < 3) return;
+                        // 12px threshold prevents normal thumb tap jitter in Android TWA from cancelling tab clicks!
+                        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy)) return;
                         navMoved = true;
                         window.__komoNavJustDragged = true;
                         clearTimeout(_komoPagerIdleTimer);
@@ -12591,13 +12685,22 @@
                     if (!navDragging || (e && e.pointerId !== undefined && e.pointerId !== navPointerId)) return;
                     navDragging = false;
                     const wasMoved = navMoved;
+                    const tappedBtn = navDownBtn;
                     navMoved = false;
+                    navDownBtn = null;
                     try { navRow.releasePointerCapture(navPointerId); } catch (_) {}
                     if (wasMoved) {
                         finishDragState();
                         const nextId = KOMO_PAGER_TABS[navLastTargetIdx] || _activeTabId;
+                        window.__komoNavPointerHandledAt = Date.now();
                         setTab(nextId);
-                        setTimeout(() => { window.__komoNavJustDragged = false; }, 160);
+                        setTimeout(() => { window.__komoNavJustDragged = false; }, 180);
+                    } else if (e && e.type === 'pointerup' && tappedBtn && tappedBtn.id && tappedBtn.id !== 'tab-drops') {
+                        const targetTab = tappedBtn.id.replace('tab-', '');
+                        if (KOMO_PAGER_TABS.includes(targetTab)) {
+                            window.__komoNavPointerHandledAt = Date.now();
+                            setTab(targetTab);
+                        }
                     }
                 };
                 navRow.addEventListener('pointerup', endNavDrag, { passive: true });

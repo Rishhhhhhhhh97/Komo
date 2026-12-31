@@ -175,8 +175,53 @@ function buildMusicMediaArtwork(rawSrc?: string): MediaImage[] {
   const abs = resolveAbsoluteArtworkUrl(rawSrc);
   const type = detectArtworkMime(abs);
   const sizes = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'];
-  // Return ONLY the real song cover art URL when available so Android does not pick Kōmō's fallback icon
-  return sizes.map((sz) => ({ src: abs, sizes: sz, type }));
+  const list: MediaImage[] = sizes.map((sz) => ({ src: abs, sizes: sz, type }));
+  if (type !== 'image/png') {
+    list.push({ src: abs, sizes: '512x512', type: 'image/png' });
+  }
+  return list;
+}
+
+function notifyAndroidMusicMetadata(
+  track: Track | null,
+  audio: HTMLAudioElement | null,
+  isPlaying: boolean
+) {
+  try {
+    const bridge = (
+      window as unknown as {
+        AndroidBridge?: {
+          updateMusicMetadata?: (
+            title: string,
+            artist: string,
+            coverImageUrl: string,
+            durationMs: number,
+            isPlaying: boolean
+          ) => void;
+        };
+      }
+    ).AndroidBridge;
+    if (!bridge || typeof bridge.updateMusicMetadata !== 'function') return;
+    if (!track) {
+      bridge.updateMusicMetadata('', '', '', 0, false);
+      return;
+    }
+    const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
+    const durSec =
+      audio && Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : track.durationSec || 0;
+    const durationMs = Math.max(0, Math.round(durSec * 1000));
+    bridge.updateMusicMetadata(
+      track.title || 'Unknown Track',
+      track.artist || 'Komo Music',
+      coverImageUrl,
+      durationMs,
+      isPlaying
+    );
+  } catch {
+    // ignore on non-Android clients
+  }
 }
 
 export const MusicWorldApp: React.FC = () => {
@@ -484,21 +529,25 @@ export const MusicWorldApp: React.FC = () => {
 
   const syncMusicMediaSession = useCallback(
     (track: Track | null, audio: HTMLAudioElement | null, state: 'playing' | 'paused' | 'none') => {
-      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
       if (isCallActiveNow()) return; // Never overwrite active call lock-screen controls!
+      notifyAndroidMusicMetadata(state === 'none' ? null : track, audio, state === 'playing');
+      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
       try {
         if (!track || state === 'none') {
           navigator.mediaSession.playbackState = 'none';
           navigator.mediaSession.metadata = null;
           return;
         }
-        const albumLabel = track.album ? `${track.album} · Kōmō Music` : 'Kōmō Music';
+        const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
         if (typeof MediaMetadata === 'function') {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: track.title || 'Unknown Track',
-            artist: track.artist || 'Kōmō Music',
-            album: albumLabel,
-            artwork: buildMusicMediaArtwork(track.artwork),
+            artist: track.artist || 'Komo Music',
+            album: 'Komo Music',
+            artwork: [
+              { src: coverImageUrl, sizes: '512x512', type: 'image/png' },
+              ...buildMusicMediaArtwork(track.artwork),
+            ],
           });
         }
         navigator.mediaSession.playbackState = state;
@@ -978,6 +1027,7 @@ export const MusicWorldApp: React.FC = () => {
         // ignore
       }
     }
+    notifyAndroidMusicMetadata(currentTrackRef.current, audioRef.current, false);
     setIsPlaying(false);
   }, []);
 
@@ -999,6 +1049,7 @@ export const MusicWorldApp: React.FC = () => {
       }
     }
     playStartTrackRef.current = null;
+    notifyAndroidMusicMetadata(null, null, false);
     setIsPlaying(false);
     setFullPlayerOpen(false);
     setCurrentTrack(null);
