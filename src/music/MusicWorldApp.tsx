@@ -219,7 +219,7 @@ function notifyAndroidMusicMetadata(
       return;
     }
     const title = track.title || 'Unknown Track';
-    const artist = track.artist || 'Komo Music';
+    const artist = track.artist || 'Unknown Artist';
     const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
     const durSec =
       audio && Number.isFinite(audio.duration) && audio.duration > 0
@@ -235,6 +235,35 @@ function notifyAndroidMusicMetadata(
       }
     } else if (typeof bridge.onMusicPause === 'function') {
       bridge.onMusicPause();
+    }
+  } catch {
+    // ignore on non-Android clients
+  }
+}
+
+function notifyAndroidMusicPosition(audio: HTMLAudioElement | null, playing: boolean) {
+  if (!audio) return;
+  const durSec = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+  const posSec = Math.max(0, durSec > 0 ? Math.min(audio.currentTime || 0, durSec) : (audio.currentTime || 0));
+  if (durSec > 0 && typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function') {
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: durSec,
+        playbackRate: audio.playbackRate || 1,
+        position: posSec,
+      });
+    } catch { /* ignore */ }
+  }
+  try {
+    const bridge = (
+      window as unknown as {
+        AndroidBridge?: {
+          onMusicPosition?: (posMs: number, durMs: number, playing: boolean) => void;
+        };
+      }
+    ).AndroidBridge;
+    if (bridge && typeof bridge.onMusicPosition === 'function') {
+      bridge.onMusicPosition(Math.round(posSec * 1000), Math.round(durSec * 1000), playing);
     }
   } catch {
     // ignore on non-Android clients
@@ -547,83 +576,77 @@ export const MusicWorldApp: React.FC = () => {
   const syncMusicMediaSession = useCallback(
     (track: Track | null, audio: HTMLAudioElement | null, state: 'playing' | 'paused' | 'none') => {
       if (isCallActiveNow()) return; // Never overwrite active call lock-screen controls!
-      notifyAndroidMusicMetadata(state === 'none' ? null : track, audio, state === 'playing');
-      if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-      try {
-        if (!track || state === 'none') {
-          navigator.mediaSession.playbackState = 'none';
-          navigator.mediaSession.metadata = null;
-          return;
-        }
-        const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
-        if (typeof MediaMetadata === 'function') {
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: track.title || 'Unknown Track',
-            artist: track.artist || 'Komo Music',
-            album: 'Komo Music',
-            artwork: [
-              { src: coverImageUrl, sizes: '512x512', type: 'image/png' },
-              ...buildMusicMediaArtwork(track.artwork),
-            ],
-          });
-        }
-        navigator.mediaSession.playbackState = state;
-        const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
-          ['play', () => {
-            const a = audioRef.current;
-            if (a && !userDismissedRef.current && !isCallActiveNow()) a.play().catch(() => {});
-          }],
-          ['pause', () => {
-            const a = audioRef.current;
-            if (a) a.pause();
-          }],
-          ['stop', () => {
-            const a = audioRef.current;
-            if (a) a.pause();
-          }],
-          ['nexttrack', () => {
-            if (!userDismissedRef.current && !isCallActiveNow()) playNextRef.current();
-          }],
-          ['previoustrack', () => {
-            if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
-          }],
-          ['seekbackward', (details) => {
-            const a = audioRef.current;
-            if (!a) return;
-            const offset = (details && details.seekOffset) || 10;
-            a.currentTime = Math.max(0, a.currentTime - offset);
-          }],
-          ['seekforward', (details) => {
-            const a = audioRef.current;
-            if (!a) return;
-            const offset = (details && details.seekOffset) || 10;
-            const maxD = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : a.currentTime + offset;
-            a.currentTime = Math.min(maxD, a.currentTime + offset);
-          }],
-          ['seekto', (details) => {
-            const a = audioRef.current;
-            if (!a || !details || typeof details.seekTime !== 'number') return;
-            if (details.fastSeek && 'fastSeek' in a) {
-              try { (a as HTMLAudioElement & { fastSeek: (t: number) => void }).fastSeek(details.seekTime); return; } catch { /* fallback */ }
+      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          if (!track || state === 'none') {
+            navigator.mediaSession.playbackState = 'none';
+            navigator.mediaSession.metadata = null;
+          } else {
+            const coverImageUrl = resolveAbsoluteArtworkUrl(track.artwork);
+            if (typeof MediaMetadata === 'function') {
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title: track.title || 'Unknown Track',
+                artist: track.artist || 'Unknown Artist',
+                album: track.album || '',
+                artwork: [
+                  { src: coverImageUrl, sizes: '512x512', type: 'image/png' },
+                  ...buildMusicMediaArtwork(track.artwork),
+                ],
+              });
             }
-            a.currentTime = Math.max(0, Math.min(details.seekTime, Number.isFinite(a.duration) && a.duration > 0 ? a.duration : details.seekTime));
-          }],
-        ];
-        for (const [action, fn] of handlers) {
-          try { navigator.mediaSession.setActionHandler(action, fn); } catch { /* unsupported action */ }
+            navigator.mediaSession.playbackState = state;
+            const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+              ['play', () => {
+                const a = audioRef.current;
+                if (a && !userDismissedRef.current && !isCallActiveNow()) a.play().catch(() => {});
+              }],
+              ['pause', () => {
+                const a = audioRef.current;
+                if (a) a.pause();
+              }],
+              ['stop', () => {
+                const a = audioRef.current;
+                if (a) a.pause();
+              }],
+              ['nexttrack', () => {
+                if (!userDismissedRef.current && !isCallActiveNow()) playNextRef.current();
+              }],
+              ['previoustrack', () => {
+                if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
+              }],
+              ['seekbackward', (details) => {
+                const a = audioRef.current;
+                if (!a) return;
+                const offset = (details && details.seekOffset) || 10;
+                a.currentTime = Math.max(0, a.currentTime - offset);
+              }],
+              ['seekforward', (details) => {
+                const a = audioRef.current;
+                if (!a) return;
+                const offset = (details && details.seekOffset) || 10;
+                const maxD = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : a.currentTime + offset;
+                a.currentTime = Math.min(maxD, a.currentTime + offset);
+              }],
+              ['seekto', (details) => {
+                const a = audioRef.current;
+                if (!a || !details || typeof details.seekTime !== 'number') return;
+                if (details.fastSeek && 'fastSeek' in a) {
+                  try { (a as HTMLAudioElement & { fastSeek: (t: number) => void }).fastSeek(details.seekTime); return; } catch { /* fallback */ }
+                }
+                a.currentTime = Math.max(0, Math.min(details.seekTime, Number.isFinite(a.duration) && a.duration > 0 ? a.duration : details.seekTime));
+              }],
+            ];
+            for (const [action, fn] of handlers) {
+              try { navigator.mediaSession.setActionHandler(action, fn); } catch { /* unsupported action */ }
+            }
+            notifyAndroidMusicPosition(audio, state === 'playing');
+          }
+        } catch {
+          // ignore
         }
-        if (audio && Number.isFinite(audio.duration) && audio.duration > 0 && typeof navigator.mediaSession.setPositionState === 'function') {
-          try {
-            navigator.mediaSession.setPositionState({
-              duration: audio.duration,
-              playbackRate: audio.playbackRate || 1,
-              position: Math.max(0, Math.min(audio.currentTime || 0, audio.duration)),
-            });
-          } catch { /* ignore */ }
-        }
-      } catch {
-        // ignore
       }
+      // Set navigator.mediaSession.metadata BEFORE notifying AndroidBridge.onMusicPlay
+      notifyAndroidMusicMetadata(state === 'none' ? null : track, audio, state === 'playing');
     },
     [isCallActiveNow]
   );
@@ -637,6 +660,7 @@ export const MusicWorldApp: React.FC = () => {
     audio.setAttribute('webkit-playsinline', 'true');
     audio.setAttribute('x-webkit-airplay', 'allow');
     audio.playbackRate = playbackRate;
+    (window as unknown as { __komoMusicAudioEl?: HTMLAudioElement }).__komoMusicAudioEl = audio;
     audio.addEventListener('loadedmetadata', () => {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
@@ -644,6 +668,7 @@ export const MusicWorldApp: React.FC = () => {
       if (currentTrackRef.current && !isCallActiveNow()) {
         syncMusicMediaSession(currentTrackRef.current, audio, audio.paused ? 'paused' : 'playing');
       }
+      if (!isCallActiveNow()) notifyAndroidMusicPosition(audio, !audio.paused);
     });
     audio.addEventListener('timeupdate', () => {
       setCurrentTime(audio.currentTime || 0);
@@ -654,16 +679,15 @@ export const MusicWorldApp: React.FC = () => {
           playStartTrackRef.current.dur = audio.duration;
         }
         const now = Date.now();
-        if (now - lastMsPosSyncRef.current > 1500 && !isCallActiveNow() && typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function') {
+        if (now - lastMsPosSyncRef.current >= 1000 && !isCallActiveNow()) {
           lastMsPosSyncRef.current = now;
-          try {
-            navigator.mediaSession.setPositionState({
-              duration: audio.duration,
-              playbackRate: audio.playbackRate || 1,
-              position: Math.max(0, Math.min(audio.currentTime || 0, audio.duration)),
-            });
-          } catch { /* ignore */ }
+          notifyAndroidMusicPosition(audio, !audio.paused);
         }
+      }
+    });
+    audio.addEventListener('seeked', () => {
+      if (!isCallActiveNow()) {
+        notifyAndroidMusicPosition(audio, !audio.paused);
       }
     });
     audio.addEventListener('play', () => {
@@ -674,16 +698,19 @@ export const MusicWorldApp: React.FC = () => {
       }
       setIsPlaying(true);
       if (currentTrackRef.current) syncMusicMediaSession(currentTrackRef.current, audio, 'playing');
+      notifyAndroidMusicPosition(audio, true);
     });
     audio.addEventListener('playing', () => {
       if (userDismissedRef.current || isCallActiveNow()) return;
       setIsPlaying(true);
       if (currentTrackRef.current) syncMusicMediaSession(currentTrackRef.current, audio, 'playing');
+      notifyAndroidMusicPosition(audio, true);
     });
     audio.addEventListener('pause', () => {
       setIsPlaying(false);
       if (currentTrackRef.current && !userDismissedRef.current && !isCallActiveNow()) {
         syncMusicMediaSession(currentTrackRef.current, audio, 'paused');
+        notifyAndroidMusicPosition(audio, false);
       }
     });
     audio.addEventListener('ended', () => {
@@ -759,7 +786,11 @@ export const MusicWorldApp: React.FC = () => {
 
       const audio = ensureAudio();
       audio.src = src;
-      audio.title = `${track.title} — ${track.artist} (Kōmō Music)`;
+      const safeTitle = track.title || 'Unknown Track';
+      const safeArtist = track.artist || 'Unknown Artist';
+      audio.title = `${safeTitle} — ${safeArtist}`;
+      audio.setAttribute('data-title', safeTitle);
+      audio.setAttribute('data-artist', safeArtist);
       audio.playbackRate = playbackRate;
       fadeInAudio(audio);
       currentTrackRef.current = track;
@@ -1088,14 +1119,54 @@ export const MusicWorldApp: React.FC = () => {
     window.kmPlayTrack = (t: Track) => playTrackNow(t);
     window.kmTogglePlay = togglePlay;
     window.kmNextTrack = playNext;
+    const extWin = window as unknown as {
+      __komoMusicAudioEl?: HTMLAudioElement | null;
+      kmPlay?: () => void;
+      kmPause?: () => void;
+      kmPrevTrack?: () => void;
+      kmSeekTo?: (sec: number) => void;
+      komoRestoreMusicMediaSession?: () => void;
+    };
+    extWin.__komoMusicAudioEl = audioRef.current;
+    extWin.kmPlay = () => {
+      const a = audioRef.current;
+      if (a && currentTrackRef.current && !isCallActiveNow()) {
+        userDismissedRef.current = false;
+        a.play().catch(() => {});
+      }
+    };
+    extWin.kmPause = () => {
+      const a = audioRef.current;
+      if (a) a.pause();
+    };
+    extWin.kmPrevTrack = () => {
+      if (!userDismissedRef.current && !isCallActiveNow()) playPrevRef.current();
+    };
+    extWin.kmSeekTo = (sec: number) => {
+      const a = audioRef.current;
+      if (!a || typeof sec !== 'number' || !Number.isFinite(sec)) return;
+      const maxD = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : sec;
+      a.currentTime = Math.max(0, Math.min(sec, maxD));
+      setCurrentTime(a.currentTime);
+      notifyAndroidMusicPosition(a, !a.paused);
+    };
     window.kmOpenPlayerFromIsland = () => {
       if (currentTrack) setFullPlayerOpen(true);
     };
     window.kmDismissMusic = dismissMusic;
-    (window as unknown as { komoRestoreMusicMediaSession?: () => void }).komoRestoreMusicMediaSession = () => {
+    extWin.komoRestoreMusicMediaSession = () => {
       if (currentTrackRef.current && audioRef.current && !userDismissedRef.current && !isCallActiveNow()) {
         syncMusicMediaSession(currentTrackRef.current, audioRef.current, audioRef.current.paused ? 'paused' : 'playing');
       }
+    };
+    const keepMediaSessionAlive = () => {
+      if (currentTrackRef.current && audioRef.current && !userDismissedRef.current && !isCallActiveNow()) {
+        syncMusicMediaSession(currentTrackRef.current, audioRef.current, audioRef.current.paused ? 'paused' : 'playing');
+      }
+    };
+    document.addEventListener('visibilitychange', keepMediaSessionAlive);
+    return () => {
+      document.removeEventListener('visibilitychange', keepMediaSessionAlive);
     };
   }, [openWorld, skipIntro, exitWorld, currentTrack, playTrackNow, togglePlay, playNext, dismissMusic, pauseForExternalOrCall, isCallActiveNow, syncMusicMediaSession]);
 

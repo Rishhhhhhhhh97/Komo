@@ -2213,6 +2213,8 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
+            transform: translate3d(0, 0, 0);
+            will-change: transform;
         }
         #vid-local-pip {
             position: absolute;
@@ -2262,7 +2264,7 @@
             #vid-active-controls .vid-dock-btn { width: 46px !important; height: 46px !important; }
             #vid-active-controls .vid-dock-end { width: 52px !important; height: 52px !important; }
         }
-        #vid-local-video { transform: scaleX(-1); }
+        #vid-local-video { transform: scaleX(-1) translate3d(0, 0, 0); will-change: transform; }
         #video-mini-pip {
             position: fixed;
             right: 14px;
@@ -17164,9 +17166,9 @@
             return { quality, fps };
         }
         function getVideoTargetDims(quality) {
-            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 3000000 };
-            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 2200000 };
-            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 950000 };
+            if (quality === '1080p') return { width: 1920, height: 1080, maxBitrate: 3500000 };
+            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 3000000 };
+            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 1200000 };
             // 'auto': razor-sharp 720p on strong Wi-Fi with adaptive ramp-down to 220kbps on weak networks
             return window.__KOMO_LOW_END__
                 ? { width: 640, height: 480, maxBitrate: 1000000 }
@@ -22840,14 +22842,18 @@
 
         async function getMeetCameraStream(facing = 'user') {
             const tries = [
-                { video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
-                { video: { facingMode: facing, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } }, audio: false },
+                { video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, min: 30, max: 60 } }, audio: false },
+                { video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false },
                 { video: true, audio: false }
             ];
             for (const c of tries) {
                 try {
                     const st = await navigator.mediaDevices.getUserMedia(c);
-                    return st.getVideoTracks()[0] || null;
+                    const vt = st.getVideoTracks()[0] || null;
+                    if (vt) {
+                        try { if ('contentHint' in vt) vt.contentHint = 'motion'; } catch (_) {}
+                    }
+                    return vt;
                 } catch (_) {}
             }
             return null;
@@ -23561,13 +23567,9 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-            const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { width: 1280, height: 720 };
-            const fps = Math.min(30, prefs.fps || 30);
-            // Fast-start cascade: 720p@30 -> 640x480@30 -> any camera -> audio-only (connects <500ms, zero stalls!)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: Math.min(1280, dims.width) }, height: { ideal: Math.min(720, dims.height) }, frameRate: { ideal: fps, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, min: 30, max: 60 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } },
                 { audio: audioCfg, video: true }
             ];
             let lastErr = null;
@@ -23591,17 +23593,17 @@
             }
         }
 
-        // Prefer VP8 FIRST (universal clean colors — eliminates rainbow/corrupted H.264 HW encoder frames on Android/WebView!)
+        // Order hardware codecs: H264 first, then VP9, then VP8
         function preferHardwareVideoCodecs(pc) {
             try {
                 if (typeof RTCRtpReceiver === 'undefined' || !RTCRtpReceiver.getCapabilities) return;
                 const caps = RTCRtpReceiver.getCapabilities('video');
                 if (!caps || !Array.isArray(caps.codecs)) return;
-                const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
-                const vp9 = caps.codecs.filter(c => /vp9/i.test(c.mimeType));
                 const h264 = caps.codecs.filter(c => /h264/i.test(c.mimeType));
+                const vp9 = caps.codecs.filter(c => /vp9/i.test(c.mimeType));
+                const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
                 const rest = caps.codecs.filter(c => !/h264|vp8|vp9/i.test(c.mimeType));
-                const ordered = [...vp8, ...vp9, ...h264, ...rest];
+                const ordered = [...h264, ...vp9, ...vp8, ...rest];
                 pc.getTransceivers().forEach(t => {
                     if (t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && typeof t.setCodecPreferences === 'function') {
                         try { t.setCodecPreferences(ordered); } catch (_) {}
@@ -23612,10 +23614,10 @@
 
         function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps) {
             try {
-                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1600000 };
-                const maxFps = Math.max(15, Math.min(30, overrideFps || prefs.fps || 30));
-                const targetBitrate = overrideBitrate || dims.maxBitrate || 1600000;
+                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 60 };
+                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 3500000 };
+                const maxFps = Math.max(15, Math.min(60, overrideFps || 60));
+                const targetBitrate = Math.min(3500000, overrideBitrate || dims.maxBitrate || 3500000);
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
                         try { if ('contentHint' in sender.track) sender.track.contentHint = 'motion'; } catch (_) {}
@@ -23623,6 +23625,7 @@
                         if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
                         params.encodings[0].maxBitrate = targetBitrate;
                         params.encodings[0].maxFramerate = maxFps;
+                        params.encodings[0].scaleResolutionDownBy = 1;
                         params.encodings[0].priority = 'medium';
                         params.encodings[0].networkPriority = 'medium';
                         params.degradationPreference = 'maintain-framerate';
@@ -23642,12 +23645,12 @@
                     await vt.applyConstraints({
                         width: { ideal: dims.width },
                         height: { ideal: dims.height },
-                        frameRate: { ideal: Math.min(30, prefs.fps), max: 30 }
+                        frameRate: { ideal: Math.min(60, prefs.fps || 60), max: 60 }
                     });
                 } catch (_) {}
             }
-            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate);
-            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : prefs.quality} · ${Math.min(30, prefs.fps)}fps`, 'emerald');
+            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, Math.min(60, prefs.fps || 60));
+            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : prefs.quality} · ${Math.min(60, prefs.fps || 60)}fps`, 'emerald');
         }
 
         function setVidQualityTag(label, tone = 'emerald') {
@@ -23672,7 +23675,7 @@
                 if (!pc || pc.connectionState !== 'connected') return;
                 try {
                     const stats = await pc.getStats();
-                    let h = 0, fps = 0, outBps = 0, packetsLost = 0, packetsSent = 0;
+                    let h = 0, fps = 0, packetsLost = 0, packetsSent = 0;
                     stats.forEach(r => {
                         if (r.type === 'inbound-rtp' && r.kind === 'video') {
                             if (r.frameHeight) h = r.frameHeight;
@@ -23688,9 +23691,6 @@
                                 }
                             }
                         }
-                        if (r.type === 'candidate-pair' && r.state === 'succeeded' && r.availableOutgoingBitrate) {
-                            outBps = Number(r.availableOutgoingBitrate) || 0;
-                        }
                         if (r.type === 'remote-inbound-rtp' && r.kind === 'video') {
                             if (typeof r.packetsLost === 'number') packetsLost += r.packetsLost;
                         }
@@ -23699,29 +23699,28 @@
                         }
                     });
                     const prefs = getVideoCallPrefs();
-                    const cap = getVideoTargetDims(prefs.quality).maxBitrate;
-                    const baseFps = Math.min(30, prefs.fps || 30);
+                    const maxBitrate = getVideoTargetDims(prefs.quality).maxBitrate;
                     const lossRatio = packetsSent > 15 ? (packetsLost / Math.max(1, packetsSent)) : 0;
-                    let desired = cap;
-                    if (outBps > 0) {
-                        desired = Math.min(cap, Math.max(220000, Math.round(outBps * 0.72)));
-                    }
+                    let desired = _vidAdaptiveBitrate || maxBitrate;
+                    let targetFps = 60;
                     if (lossRatio > 0.08) {
-                        desired = Math.max(220000, Math.round(desired * 0.55));
-                    } else if (lossRatio > 0.035) {
-                        desired = Math.max(280000, Math.round(desired * 0.75));
+                        desired = 1200000;
+                        targetFps = 30;
+                    } else if (lossRatio < 0.02) {
+                        desired = maxBitrate;
+                        targetFps = 60;
                     }
-                    const targetFps = desired < 340000 ? Math.min(baseFps, 20) : baseFps;
-                    if (Math.abs(desired - _vidAdaptiveBitrate) > 160000) {
+                    if (desired !== _vidAdaptiveBitrate) {
                         _vidAdaptiveBitrate = desired;
                         enforceSmoothVideoEncoding(pc, desired, targetFps);
                     }
-                    const shownFps = Math.min(30, fps || targetFps);
-                    if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
+                    const shownFps = Math.min(60, fps || targetFps);
+                    if (h >= 1000) setVidQualityTag(`1080p · ${shownFps}fps`, 'emerald');
+                    else if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
                     else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 360 || lossRatio > 0.06 ? 'amber' : 'emerald');
                     else setVidQualityTag('Connecting...', 'amber');
                 } catch (_) {}
-            }, 2500);
+            }, 3000);
         }
 
         function unmuteRemoteVideoAudio() {

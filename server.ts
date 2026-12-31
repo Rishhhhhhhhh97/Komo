@@ -701,7 +701,6 @@ async function sendOneSignalToUser(
     app_id: cfg.appId,
     target_channel: "push",
     include_aliases: { external_id: externalIds },
-    android_channel_id: channelId,
     priority: 10,
     headings: { en: safeHeading },
     contents: { en: safeContent },
@@ -731,6 +730,12 @@ async function sendOneSignalToUser(
           sound: "slipping.mp3",
         },
   };
+
+  if (isCall) {
+    oneSignalPayload.android_channel_id = channelId;
+  } else {
+    oneSignalPayload.existing_android_channel_id = ONESIGNAL_MESSAGES_CHANNEL_ID;
+  }
 
   if (safeCallerAvatar) {
     oneSignalPayload.large_icon = safeCallerAvatar;
@@ -771,6 +776,9 @@ async function sendOneSignalToUser(
       errors: resJson?.errors,
     });
     if (r.ok) {
+      if (resJson?.errors) {
+        console.warn("[OneSignal] Response returned errors:", JSON.stringify(resJson.errors));
+      }
       const notificationId = resJson?.id ? String(resJson.id).trim() : "";
       if (isCall && callKey && notificationId) {
         if (cancelledOneSignalCallIds.has(callKey)) {
@@ -783,7 +791,7 @@ async function sendOneSignalToUser(
         existing.push({ id: notificationId, userId, ts: Date.now() });
         oneSignalCallNotifications.set(callKey, existing);
       }
-      return { sent: 1, configured: true, notificationId: notificationId || undefined };
+      return { sent: notificationId ? 1 : 0, configured: true, notificationId: notificationId || undefined };
     }
     console.warn("[OneSignal] Send rejected:", r.status, JSON.stringify(resJson || {}));
     return { sent: 0, configured: true };
@@ -820,6 +828,9 @@ async function sendFcmV1ToUser(
   webPushReady: boolean;
   httpV1Configured: boolean;
   queued: boolean;
+  oneSignalConfigured: boolean;
+  oneSignalSent: number;
+  oneSignalNotificationId?: string;
 }> {
   const uid = String(userId || "").trim().slice(0, 64);
   if (!uid) {
@@ -831,6 +842,9 @@ async function sendFcmV1ToUser(
       webPushReady: Boolean(ensureAutoVapidKeys()),
       httpV1Configured: Boolean(loadFcmServiceAccount()),
       queued: false,
+      oneSignalConfigured: false,
+      oneSignalSent: 0,
+      oneSignalNotificationId: undefined,
     };
   }
 
@@ -857,61 +871,52 @@ async function sendFcmV1ToUser(
     data: payload.extraData,
   });
 
-  // 2. Primary push delivery: OneSignal (single source of truth when configured — prevents double pushes)
-  const osRes = await sendOneSignalToUser(uid, {
-    kind: payload.kind,
-    title: payload.title,
-    body: payload.body,
-    callId: payload.callId,
-    roomId: payload.roomId,
-    groupId: payload.groupId,
-    chatId: payload.chatId,
-    fromId: payload.fromId,
-    fromName: payload.fromName,
-    callerAvatar: payload.callerAvatar || payload.icon,
-    isVideo,
-    clickUrl,
-  });
+  // 2. Send Web Push and OneSignal in parallel
+  const [wpRes, osRes] = await Promise.all([
+    sendWebPushToUser(uid, {
+      kind: payload.kind,
+      title: payload.title,
+      body: payload.body,
+      callId: payload.callId,
+      roomId: payload.roomId,
+      groupId: payload.groupId,
+      fromId: payload.fromId,
+      fromName: payload.fromName,
+      isVideo,
+      icon: payload.icon,
+      clickUrl,
+      explicitSubscription: payload.explicitSubscription,
+    }),
+    sendOneSignalToUser(uid, {
+      kind: payload.kind,
+      title: payload.title,
+      body: payload.body,
+      callId: payload.callId,
+      roomId: payload.roomId,
+      groupId: payload.groupId,
+      chatId: payload.chatId,
+      fromId: payload.fromId,
+      fromName: payload.fromName,
+      callerAvatar: payload.callerAvatar || payload.icon,
+      isVideo,
+      clickUrl,
+    }),
+  ]);
 
-  if (osRes.configured) {
-    return {
-      ok: true,
-      sent: osRes.sent,
-      failed: 0,
-      webPushSent: 0,
-      webPushReady: false,
-      httpV1Configured: false,
-      queued: true,
-    };
-  }
-
-  // Fallback only when ONESIGNAL_REST_API_KEY is not configured in the environment
-  const wpRes = await sendWebPushToUser(uid, {
-    kind: payload.kind,
-    title: payload.title,
-    body: payload.body,
-    callId: payload.callId,
-    roomId: payload.roomId,
-    groupId: payload.groupId,
-    fromId: payload.fromId,
-    fromName: payload.fromName,
-    isVideo,
-    icon: payload.icon,
-    clickUrl,
-    explicitSubscription: payload.explicitSubscription,
-  });
-
-  // 3. Optional FCM HTTP v1 fallback (only runs if OneSignal is unset AND a Firebase Service Account is configured)
+  // 3. Optional FCM HTTP v1 fallback (only runs if a Firebase Service Account is configured)
   const accessToken = await getFcmAccessToken();
   if (!accessToken) {
     return {
       ok: true,
-      sent: wpRes.sent,
+      sent: wpRes.sent + osRes.sent,
       failed: wpRes.failed,
       webPushSent: wpRes.sent,
       webPushReady: wpRes.ready,
       httpV1Configured: false,
       queued: true,
+      oneSignalConfigured: osRes.configured,
+      oneSignalSent: osRes.sent,
+      oneSignalNotificationId: osRes.notificationId,
     };
   }
 
@@ -923,12 +928,15 @@ async function sendFcmV1ToUser(
   if (targets.length === 0) {
     return {
       ok: true,
-      sent: wpRes.sent,
+      sent: wpRes.sent + osRes.sent,
       failed: wpRes.failed,
       webPushSent: wpRes.sent,
       webPushReady: wpRes.ready,
       httpV1Configured: true,
       queued: true,
+      oneSignalConfigured: osRes.configured,
+      oneSignalSent: osRes.sent,
+      oneSignalNotificationId: osRes.notificationId,
     };
   }
 
@@ -1047,12 +1055,15 @@ async function sendFcmV1ToUser(
 
   return {
     ok: true,
-    sent: wpRes.sent + sent,
+    sent: wpRes.sent + osRes.sent + sent,
     failed: wpRes.failed + failed,
     webPushSent: wpRes.sent,
     webPushReady: wpRes.ready,
     httpV1Configured: true,
     queued: true,
+    oneSignalConfigured: osRes.configured,
+    oneSignalSent: osRes.sent,
+    oneSignalNotificationId: osRes.notificationId,
   };
 }
 
