@@ -2231,8 +2231,6 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            transform: translate3d(0, 0, 0);
-            will-change: transform;
         }
         #vid-local-pip {
             position: absolute;
@@ -2282,7 +2280,7 @@
             #vid-active-controls .vid-dock-btn { width: 46px !important; height: 46px !important; }
             #vid-active-controls .vid-dock-end { width: 52px !important; height: 52px !important; }
         }
-        #vid-local-video { transform: scaleX(-1) translate3d(0, 0, 0); will-change: transform; }
+        #vid-local-video { transform: scaleX(-1); }
         #video-mini-pip {
             position: fixed;
             right: 14px;
@@ -11013,6 +11011,14 @@
             return false;
         }
         window.komoAnswerCallFromNative = function (callId, isVideo) {
+            if (isVideo && typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) {
+                if (typeof expandVideoCall === 'function') expandVideoCall();
+                return;
+            }
+            if (!isVideo && typeof activeCallId !== 'undefined' && activeCallId) {
+                if (typeof expandCallUI === 'function') expandCallUI();
+                return;
+            }
             window.__KOMO_PENDING_ANSWER_CALL__ = String(callId || 'active');
             tryAutoAnswerPendingCall(callId, !!isVideo);
         };
@@ -12065,31 +12071,36 @@
                 // Don't notify if we are currently chatting with this user and the app is focused
                 if (currentChatId === contactId && document.visibilityState === 'visible') return;
 
-                // Add to unread
-                unreadChats.add(contactId);
-                renderChats();
-                renderContacts();
-
                 const txt = decodedPreview || "New Message";
                 const senderName = customNames[contactId] || data.senderName;
                 const contactMeta = windowContactCache[contactId];
                 const muted = typeof isChatMuted === 'function' && isChatMuted(contactId);
 
-                if (!muted) {
-                    if (typeof playKomoNotifSound === 'function') playKomoNotifSound();
-                    if (document.visibilityState === 'visible') {
-                        showToast(senderName, txt, data.senderDp || defaultDP, contactId, contactMeta);
-                    } else if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0') {
-                        sendSwMessage({
-                            type: 'SHOW_MSG_NOTIFICATION',
-                            title: senderName,
-                            body: txt.length > 60 ? txt.substring(0, 60) + '...' : txt,
-                            icon: data.senderDp || '/pwa-192x192.png?v=2',
-                            contactId
-                        });
-                    }
-                    komoHaptic('msg');
+                if (muted) {
+                    // Muted chat: do NOT mark unread, do NOT notify, do NOT play sound or vibrate!
+                    unreadChats.delete(contactId);
+                    renderChats();
+                    return;
                 }
+
+                // Add to unread & notify only when NOT muted
+                unreadChats.add(contactId);
+                renderChats();
+                renderContacts();
+
+                if (typeof playKomoNotifSound === 'function') playKomoNotifSound();
+                if (document.visibilityState === 'visible') {
+                    showToast(senderName, txt, data.senderDp || defaultDP, contactId, contactMeta);
+                } else if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('komo_bg_alerts') !== '0') {
+                    sendSwMessage({
+                        type: 'SHOW_MSG_NOTIFICATION',
+                        title: senderName,
+                        body: txt.length > 60 ? txt.substring(0, 60) + '...' : txt,
+                        icon: data.senderDp || '/pwa-192x192.png?v=2',
+                        contactId
+                    });
+                }
+                komoHaptic('msg');
             });
         }
 
@@ -12254,6 +12265,26 @@
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: '_bulk', alias: '', bulk: missingOnServer })
                                 }).catch(() => {});
+                            }
+                        } catch (_) {}
+                        // 2b) Sync authoritative mutedChats list with server so mutes/unmutes persist & control push requests
+                        try {
+                            const srvMuted = Array.isArray(bundleRes.mutedChats) ? bundleRes.mutedChats.map(String).filter(Boolean) : [];
+                            const localMuted = (typeof _getScopedList === 'function') ? _getScopedList('komo_muted_chats_') : [];
+                            if (bundleRes.mutedChatsSynced) {
+                                if (typeof _setScopedList === 'function') _setScopedList('komo_muted_chats_', srvMuted);
+                                srvMuted.forEach(id => unreadChats.delete(id));
+                            } else {
+                                const mergedMuted = [...new Set([...srvMuted, ...localMuted])];
+                                if (typeof _setScopedList === 'function') _setScopedList('komo_muted_chats_', mergedMuted);
+                                mergedMuted.forEach(id => unreadChats.delete(id));
+                                if (localMuted.length > 0) {
+                                    fetch('/api/users/mute-chat', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ ns: NS, shortId: currentUser.shortId, targetId: '_bulk', bulk: localMuted })
+                                    }).catch(() => {});
+                                }
                             }
                         } catch (_) {}
                         // 3) Sync deleted & blocked arrays from server before merging contacts
@@ -12595,8 +12626,8 @@
                                 if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) endVideoCall(false);
                                 else if (typeof activeCallId !== 'undefined' && activeCallId) endCall(false);
                             } else if (msg.action === 'return') {
-                                if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof restoreVideoCallUI === 'function') restoreVideoCallUI();
-                                else if (typeof restoreCallUI === 'function' && activeCallId) restoreCallUI();
+                                if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof expandVideoCall === 'function') expandVideoCall();
+                                else if (typeof expandCallUI === 'function' && activeCallId) expandCallUI();
                             } else if (msg.isVideo || msg.kind === 'video_call') {
                                 if (msg.action === 'accept' && _vidIncomingData && (!msg.callId || _vidIncomingData.callId === msg.callId)) {
                                     acceptVideoCall();
@@ -13215,9 +13246,9 @@
                 const dName = customNames[sid] || u.username || ('komo_' + sid);
                 const jsChatName = String(u.username || dName).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                 const btHtml = renderBlueTickHtml(u);
-                const hasUnread = unreadChats.has(sid);
                 const isPinned = typeof isChatPinned === 'function' && isChatPinned(sid);
                 const isMuted = typeof isChatMuted === 'function' && isChatMuted(sid);
+                const hasUnread = !isMuted && unreadChats.has(sid);
                 const pinBadge = isPinned ? '<iconify-icon icon="lucide:pin" class="text-[11px] text-emerald-600 shrink-0" title="Pinned"></iconify-icon>' : '';
                 const muteBadge = isMuted ? '<iconify-icon icon="lucide:bell-off" class="text-[11px] text-slate-400 shrink-0" title="Muted"></iconify-icon>' : '';
                 const online = isUserOnline(sid);
@@ -13230,7 +13261,7 @@
                     const dotCls = isOpened ? 'is-opened' : (dm.mediaType === 'video' ? (dm.hasAudio ? 'is-video-sound' : 'is-video-muted') : 'is-photo-silent');
                     const lbl = isOpened ? 'Opened' : (last.isMe ? (dm.mediaType === 'video' ? (dm.hasAudio ? 'Delivered · Sound' : 'Delivered · Silent') : 'Delivered') : (dm.mediaType === 'video' ? (dm.hasAudio ? 'New Drop · Sound' : 'New Drop · Silent') : 'New Drop'));
                     const txtCls = isOpened ? 'text-slate-400 font-medium' : (dm.mediaType === 'video' ? (dm.hasAudio ? 'text-emerald-500 font-bold' : 'text-orange-500 font-bold') : 'text-rose-500 font-bold');
-                    hasUnreadDrop = !isOpened && !last.isMe;
+                    hasUnreadDrop = !isMuted && !isOpened && !last.isMe;
                     subText = `<span class="inline-flex items-center ${txtCls}"><span class="komo-drop-dot ${dotCls}"></span>${escapeHtml(lbl)}</span>`;
                 } else {
                     const cleanLastTxt = last ? formatKomoPreviewText(last.text) : '';
@@ -13284,9 +13315,9 @@
             myGroups.forEach(g => {
                 const btHtml = renderBlueTickHtml(g);
                 const last = lastMsgMap[g.id];
-                const hasUnread = unreadChats.has(g.id);
                 const isPinned = typeof isChatPinned === 'function' && isChatPinned(g.id);
                 const isMuted = typeof isChatMuted === 'function' && isChatMuted(g.id);
+                const hasUnread = !isMuted && unreadChats.has(g.id);
                 const pinBadge = isPinned ? '<iconify-icon icon="lucide:pin" class="text-[11px] text-emerald-600 shrink-0" title="Pinned"></iconify-icon>' : '';
                 const muteBadge = isMuted ? '<iconify-icon icon="lucide:bell-off" class="text-[11px] text-slate-400 shrink-0" title="Muted"></iconify-icon>' : '';
                 const safeGName = escapeHtml(g.name || 'Group');
@@ -16354,7 +16385,7 @@
                             fromId: currentUser.shortId,
                             fromName: currentUser.username || 'Komo User',
                             senderName: currentUser.username || 'Komo User',
-                            chatId: currentChatId
+                            chatId: currentUser.shortId
                         })
                     }).catch(() => {});
                 } catch (_) {}
@@ -17572,17 +17603,40 @@
         }
         function toggleMuteCurrentChat() {
             if (!currentChatId || currentChatId === 'community') return;
+            const targetId = currentChatId;
             const list = _getScopedList('komo_muted_chats_');
-            const idx = list.indexOf(currentChatId);
-            if (idx >= 0) {
+            const idx = list.indexOf(targetId);
+            const nowMuted = idx < 0;
+            if (!nowMuted) {
                 list.splice(idx, 1);
                 showToast('Unmuted', 'Notifications turned back on.', 'success');
             } else {
-                list.push(currentChatId);
+                list.push(targetId);
+                unreadChats.delete(targetId);
                 showToast('Muted', 'Notifications silenced for this chat.', 'info');
             }
             _setScopedList('komo_muted_chats_', list);
+            const muteLbl = document.getElementById('lbl-menu-mute-chat');
+            if (muteLbl) muteLbl.innerText = nowMuted ? 'Unmute Chat' : 'Mute Chat';
+            if (currentUser && currentUser.shortId) {
+                fetch('/api/users/mute-chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ns: NS,
+                        shortId: currentUser.shortId,
+                        targetId,
+                        muted: nowMuted
+                    })
+                }).then(r => r.json()).then(res => {
+                    if (res && res.ok && Array.isArray(res.mutedChats)) {
+                        _setScopedList('komo_muted_chats_', res.mutedChats);
+                        if (typeof renderChats === 'function') renderChats();
+                    }
+                }).catch(() => {});
+            }
             if (typeof renderChats === 'function') renderChats();
+            if (typeof renderContacts === 'function') renderContacts();
         }
         window._chatSearchQuery = '';
         function toggleChatSearch(open) {
@@ -17619,19 +17673,19 @@
                 const q = localStorage.getItem('komo_vid_quality');
                 if (q && ['auto', '1080p', '720p', '480p'].includes(q)) quality = q;
                 const f = Number(localStorage.getItem('komo_vid_fps'));
-                if ([24, 30, 60].includes(f)) fps = f;
+                if ([30].includes(f)) fps = f;
             } catch (_) {}
-            fps = Math.min(60, Math.max(24, fps || 30));
+            fps = 30;
             return { quality, fps };
         }
         function getVideoTargetDims(quality) {
-            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 1800000 };
+            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 1600000 };
             if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 1500000 };
-            if (quality === '480p') return { width: 854, height: 480, maxBitrate: 850000 };
-            // 'auto': crisp 720p/540p with smooth adaptive downscale to 360p so weak networks never stutter
+            if (quality === '480p') return { width: 640, height: 480, maxBitrate: 900000 };
+            // 'auto': strict mod-16 resolutions (1280x720 / 640x480) locked at 30fps — prevents Android chroma/thermal glitches
             return window.__KOMO_LOW_END__
-                ? { width: 960, height: 540, maxBitrate: 1200000 }
-                : { width: 1280, height: 720, maxBitrate: 1500000 };
+                ? { width: 640, height: 480, maxBitrate: 900000 }
+                : { width: 1280, height: 720, maxBitrate: 1400000 };
         }
         function setVideoQualityPref(q) {
             if (!['auto', '1080p', '720p', '480p'].includes(q)) return;
@@ -17640,7 +17694,7 @@
             if (typeof _vidPc !== 'undefined' && _vidPc && typeof applyLiveVideoPrefsToCall === 'function') applyLiveVideoPrefsToCall();
         }
         function setVideoFpsPref(f) {
-            const fps = Math.min(60, [24, 30, 60].includes(Number(f)) ? Number(f) : 60);
+            const fps = 30;
             try { localStorage.setItem('komo_vid_fps', String(fps)); } catch (_) {}
             syncPerfAndVideoSettingsUI();
             if (typeof _vidPc !== 'undefined' && _vidPc && typeof applyLiveVideoPrefsToCall === 'function') applyLiveVideoPrefsToCall();
@@ -19688,19 +19742,43 @@
             } catch (e) {}
         }
 
+        function ensureActiveCallUIVisible() {
+            try {
+                if (typeof activeCallId !== 'undefined' && activeCallId) {
+                    const ui = document.getElementById('call-ui');
+                    if (ui && ui.classList.contains('hidden') && !isCallMinimized) {
+                        if (typeof expandCallUI === 'function') expandCallUI();
+                    }
+                    syncDynamicIslandCall();
+                } else if (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId) {
+                    const vui = document.getElementById('video-call-ui');
+                    if (vui && vui.classList.contains('hidden') && !_isVideoMinimized) {
+                        if (typeof expandVideoCall === 'function') expandVideoCall();
+                    }
+                    syncDynamicIslandCall();
+                }
+            } catch (_) {}
+        }
+
         if (!window._komoCallResumeBound) {
             window._komoCallResumeBound = true;
             document.addEventListener('visibilitychange', () => {
                 if (_hasAnyLiveCall()) {
                     resumeCallAudioIfNeeded();
-                    if (document.visibilityState === 'visible') acquireCallWakeLock();
+                    if (document.visibilityState === 'visible') {
+                        acquireCallWakeLock();
+                        ensureActiveCallUIVisible();
+                    }
                 }
             });
             ['pageshow', 'focus', 'online'].forEach(evt => {
                 window.addEventListener(evt, () => {
                     if (_hasAnyLiveCall()) {
                         resumeCallAudioIfNeeded();
-                        if (document.visibilityState === 'visible') acquireCallWakeLock();
+                        if (document.visibilityState === 'visible') {
+                            acquireCallWakeLock();
+                            ensureActiveCallUIVisible();
+                        }
                     }
                 });
             });
@@ -19924,10 +20002,16 @@
             if (callRingSafetyTimeout) { clearTimeout(callRingSafetyTimeout); callRingSafetyTimeout = null; }
             acquireCallWakeLock();
             startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
+            const incCtrl = document.getElementById('call-incoming-controls');
+            const actCtrl = document.getElementById('call-active-controls');
+            if (incCtrl) incCtrl.classList.add('hidden');
+            if (actCtrl) actCtrl.classList.remove('hidden');
+            ensureActiveCallUIVisible();
             if (!callTimerInt) {
                 playConnectedChime();
                 callSecs = 0;
-                document.getElementById('call-subtitle').innerText = '0:00';
+                const subEl = document.getElementById('call-subtitle');
+                if (subEl) subEl.innerText = '0:00';
                 activeCallStatusText = '0:00';
                 syncDynamicIslandCall();
                 callTimerInt = setInterval(() => {
@@ -20135,8 +20219,13 @@
                 return;
             }
 
-            currentIncomingCall = { callId, ...data, fromDp: resolvedDp };
-            if (typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, false)) {
+            currentIncomingCall = { callId, ...data, fromDp: resolvedDp, fromMeta: meta, displayName };
+            activeCallPeerName = displayName;
+            activeCallDp = resolvedDp;
+            activeCallMeta = meta;
+            const autoAnsVoice = typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, false);
+            if (autoAnsVoice) {
+                showCallScreen(displayName, resolvedDp, 'Connecting audio...', false, meta);
                 return;
             }
             showCallScreen(displayName, resolvedDp, 'Incoming voice call...', true, meta);
@@ -20247,19 +20336,29 @@
                 return;
             }
 
+            const cachedInc = windowContactCache[inc.fromId] || {};
             activeCallId = inc.callId;
             activeCallPeerId = inc.fromId;
-            activeCallPeerName = customNames[inc.fromId] || inc.fromName || 'Contact';
+            activeCallPeerName = customNames[inc.fromId] || inc.displayName || inc.fromName || cachedInc.username || 'Contact';
+            activeCallDp = inc.fromDp || cachedInc.dp || defaultDP;
+            activeCallMeta = inc.fromMeta || {
+                verifiedBlueTick: !!(inc.fromVerified || cachedInc.verifiedBlueTick || (verifiedBlueTickMap[inc.fromId] && verifiedBlueTickMap[inc.fromId].verifiedBlueTick)),
+                enterpriseName: inc.fromEnterprise || cachedInc.enterpriseName || ''
+            };
             activeCallRole = 'callee';
             pendingIceCandidates = [];
             isMuted = false;
             isHoldOn = false;
             isPeerOnHold = false;
+            isCallMinimized = false;
+            komoSetCallActiveState(true);
+            showCallScreen(activeCallPeerName, activeCallDp, 'Connecting audio...', false, activeCallMeta);
             updateMuteVisual();
             updateHoldVisual();
             acquireCallWakeLock();
             notifyAndroidCallAnswered();
             startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
+            syncDynamicIslandCall();
 
             document.getElementById('call-incoming-controls').classList.add('hidden');
             document.getElementById('call-active-controls').classList.remove('hidden');
@@ -23411,8 +23510,7 @@
         async function getMeetCameraStream(facing = 'user') {
             const tries = [
                 { video: { facingMode: { ideal: facing }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
-                { video: { facingMode: facing, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
-                { video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
+                { video: { facingMode: facing, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }, audio: false },
                 { video: true, audio: false }
             ];
             for (const c of tries) {
@@ -24136,11 +24234,12 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            // Universal clean-color cascade: 720p@30 -> 540p@30 -> 480p@30 (avoids Android HW stride/green frame glitches)
+            // Strict mod-16 resolutions (1280x720 / 640x480) locked at 30fps — prevents Android YUV stride / thermal-camera color glitches!
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { min: 24, ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: true }
             ];
             let lastErr = null;
@@ -24149,6 +24248,9 @@
                     const stream = await navigator.mediaDevices.getUserMedia(c);
                     stream.getVideoTracks().forEach(t => {
                         try { if ('contentHint' in t) t.contentHint = 'motion'; } catch (_) {}
+                        if (typeof t.applyConstraints === 'function') {
+                            try { t.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(() => {}); } catch (_) {}
+                        }
                     });
                     return stream;
                 } catch (e) {
@@ -24164,17 +24266,18 @@
             }
         }
 
-        // Prefer VP8 FIRST -> VP9 -> H264 (eliminates green/pink/rainbow hardware H.264 corruption on Android/WebView!)
+        // Prefer VP8 FIRST -> H264 Constrained Baseline -> other H264 (EXCLUDES buggy VP9/AV1 that cause thermal/rainbow faces on Android WebView!)
         function preferHardwareVideoCodecs(pc) {
             try {
                 if (typeof RTCRtpReceiver === 'undefined' || !RTCRtpReceiver.getCapabilities) return;
                 const caps = RTCRtpReceiver.getCapabilities('video');
                 if (!caps || !Array.isArray(caps.codecs)) return;
                 const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
-                const vp9 = caps.codecs.filter(c => /vp9/i.test(c.mimeType));
-                const h264 = caps.codecs.filter(c => /h264/i.test(c.mimeType));
-                const rest = caps.codecs.filter(c => !/h264|vp8|vp9/i.test(c.mimeType));
-                const ordered = [...vp8, ...vp9, ...h264, ...rest];
+                const h264Base = caps.codecs.filter(c => /h264/i.test(c.mimeType) && /profile-level-id=(42e0|4200)/i.test(c.sdpFmtpLine || ''));
+                const h264Other = caps.codecs.filter(c => /h264/i.test(c.mimeType) && !/profile-level-id=(42e0|4200)/i.test(c.sdpFmtpLine || ''));
+                const keepAux = caps.codecs.filter(c => /(rtx|red|ulpfec|flexfec)/i.test(c.mimeType));
+                const ordered = [...vp8, ...h264Base, ...h264Other, ...keepAux];
+                if (!ordered.length) return;
                 pc.getTransceivers().forEach(t => {
                     const isVid = (t.receiver && t.receiver.track && t.receiver.track.kind === 'video')
                         || (t.sender && t.sender.track && t.sender.track.kind === 'video');
@@ -24185,13 +24288,53 @@
             } catch (e) {}
         }
 
+        // Reorder m=video SDP payload types so VP8 is ALWAYS negotiated first, then H264 Baseline, pushing VP9/AV1 to the back.
+        function preferCleanVideoSdp(sdp) {
+            if (!sdp || typeof sdp !== 'string') return sdp;
+            try {
+                const lines = sdp.split(/\r\n/);
+                const mIdx = lines.findIndex(l => l.startsWith('m=video '));
+                if (mIdx < 0) return sdp;
+                const mParts = lines[mIdx].split(' ');
+                if (mParts.length <= 3) return sdp;
+                const header = mParts.slice(0, 3);
+                const pts = mParts.slice(3);
+                const codecByPt = {};
+                const fmtpByPt = {};
+                for (let i = mIdx + 1; i < lines.length; i++) {
+                    if (lines[i].startsWith('m=')) break;
+                    const rm = /^a=rtpmap:(\d+)\s+([^/\s]+)/i.exec(lines[i]);
+                    if (rm) codecByPt[rm[1]] = rm[2].toLowerCase();
+                    const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
+                    if (fm) fmtpByPt[fm[1]] = fm[2].toLowerCase();
+                }
+                const score = (pt) => {
+                    const name = codecByPt[pt] || '';
+                    const fmtp = fmtpByPt[pt] || '';
+                    if (name === 'vp8') return 0;
+                    if (name === 'h264' && /profile-level-id=(42e0|4200)/.test(fmtp)) return 1;
+                    if (name === 'h264') return 2;
+                    if (name === 'rtx' || name === 'red' || name === 'ulpfec' || name === 'flexfec-03') return 3;
+                    if (name === 'vp9' || name === 'av1') return 9;
+                    return 4;
+                };
+                const sorted = [...pts].sort((a, b) => score(a) - score(b));
+                lines[mIdx] = [...header, ...sorted].join(' ');
+                return lines.join('\r\n');
+            } catch (_) {
+                return sdp;
+            }
+        }
+
         function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps, overrideScaleDown) {
             try {
                 const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1500000 };
-                const maxFps = Math.max(20, Math.min(30, overrideFps || 30));
-                const targetBitrate = Math.min(1800000, Math.max(300000, overrideBitrate || dims.maxBitrate || 1500000));
-                const scaleDown = Math.max(1.0, Math.min(2.5, overrideScaleDown || 1.0));
+                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1400000 };
+                // Strictly lock video calls to 30 FPS — only resolution & bitrate adapt to network conditions!
+                const maxFps = 30;
+                const targetBitrate = Math.min(1800000, Math.max(280000, overrideBitrate || dims.maxBitrate || 1400000));
+                // Integer power-of-2 scale factor ONLY (1.0 or 2.0) — prevents odd/fractional YUV chroma plane corruption!
+                const scaleDown = (overrideScaleDown && overrideScaleDown >= 1.75) ? 2.0 : 1.0;
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
                         try { if ('contentHint' in sender.track) sender.track.contentHint = 'motion'; } catch (_) {}
@@ -24200,8 +24343,8 @@
                         params.encodings[0].maxBitrate = targetBitrate;
                         params.encodings[0].maxFramerate = maxFps;
                         params.encodings[0].scaleResolutionDownBy = scaleDown;
-                        params.encodings[0].priority = 'medium';
-                        params.encodings[0].networkPriority = 'medium';
+                        params.encodings[0].priority = 'high';
+                        params.encodings[0].networkPriority = 'high';
                         params.degradationPreference = 'maintain-framerate';
                         sender.setParameters(params).catch(() => {});
                     }
@@ -24214,18 +24357,17 @@
             const prefs = getVideoCallPrefs();
             const dims = getVideoTargetDims(prefs.quality);
             const vt = _vidLocalStream.getVideoTracks()[0];
-            const fps = Math.min(30, prefs.fps || 30);
             if (vt && typeof vt.applyConstraints === 'function') {
                 try {
                     await vt.applyConstraints({
                         width: { ideal: dims.width, max: 1280 },
                         height: { ideal: dims.height, max: 720 },
-                        frameRate: { ideal: fps, max: 30 }
+                        frameRate: { ideal: 30, max: 30 }
                     });
                 } catch (_) {}
             }
-            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, fps, 1.0);
-            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : (dims.height + 'p')} · ${fps}fps`, 'emerald');
+            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, 30, 1.0);
+            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : (dims.height + 'p')} · 30fps`, 'emerald');
         }
 
         function setVidQualityTag(label, tone = 'emerald') {
@@ -24287,26 +24429,23 @@
 
                     const prefs = getVideoCallPrefs();
                     const cap = getVideoTargetDims(prefs.quality).maxBitrate;
+                    // Strictly lock targetFps = 30 on ALL tiers; only bitrate & integer scale factor (1.0 / 2.0) drop on weak networks!
                     let desired = cap;
-                    let targetFps = 30;
+                    const targetFps = 30;
                     let targetScale = 1.0;
 
-                    if (lossRatio > 0.09 || (outBps > 0 && outBps < 420000)) {
-                        desired = 350000;
-                        targetFps = 24;
-                        targetScale = 2.0; // ~360p super smooth, zero stuttering
-                    } else if (lossRatio > 0.05 || (outBps > 0 && outBps < 720000)) {
-                        desired = 600000;
-                        targetFps = 24;
-                        targetScale = 1.5; // ~480p clean & smooth
-                    } else if (lossRatio > 0.02 || (outBps > 0 && outBps < 1250000)) {
-                        desired = 1000000;
-                        targetFps = 30;
-                        targetScale = 1.2; // ~600p crisp 30fps
+                    if (lossRatio > 0.09 || (outBps > 0 && outBps < 400000)) {
+                        desired = 300000;
+                        targetScale = 2.0; // integer 2x downscale, locked 30fps, zero stuttering
+                    } else if (lossRatio > 0.05 || (outBps > 0 && outBps < 700000)) {
+                        desired = 520000;
+                        targetScale = 2.0; // clean mod-safe downscale, locked 30fps
+                    } else if (lossRatio > 0.02 || (outBps > 0 && outBps < 1200000)) {
+                        desired = 900000;
+                        targetScale = 1.0; // full resolution, lower bitrate, locked 30fps
                     } else {
                         desired = cap;
-                        targetFps = 30;
-                        targetScale = 1.0; // full crisp 720p 30fps
+                        targetScale = 1.0; // crisp HD 30fps
                     }
 
                     if (desired !== _vidAdaptiveBitrate || targetScale !== _vidAdaptiveScale) {
@@ -24314,10 +24453,10 @@
                         _vidAdaptiveScale = targetScale;
                         enforceSmoothVideoEncoding(pc, desired, targetFps, targetScale);
                     }
-                    const shownFps = Math.min(30, fps || targetFps);
+                    const shownFps = Math.min(30, fps || 30);
                     if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
-                    else if (h >= 520) setVidQualityTag(`${h}p · ${shownFps}fps`, 'emerald');
-                    else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 360 || lossRatio > 0.06 ? 'amber' : 'emerald');
+                    else if (h >= 460) setVidQualityTag(`${h}p · ${shownFps}fps`, 'emerald');
+                    else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 340 || lossRatio > 0.06 ? 'amber' : 'emerald');
                     else setVidQualityTag('Connecting...', 'amber');
                 } catch (_) {}
             }, 2500);
@@ -24791,7 +24930,7 @@
             });
 
             const rawOffer = await _vidPc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-            const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+            const offer = { type: rawOffer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawOffer.sdp)) };
             await _vidPc.setLocalDescription(offer);
 
             const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
@@ -24845,8 +24984,10 @@
         }
 
         function handleIncomingVideoCall(callId, data, displayName, meta) {
-            _vidIncomingData = { callId, ...data };
-            if (typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, true)) {
+            _vidIncomingData = { callId, ...data, displayName, meta };
+            const autoAnsVid = typeof tryAutoAnswerPendingCall === 'function' && tryAutoAnswerPendingCall(callId, true);
+            if (autoAnsVid) {
+                showVideoOverlay(displayName, data.fromDp || defaultDP, 'Connecting video...', false, meta);
                 return;
             }
             komoSetCallActiveState(true);
@@ -24908,7 +25049,7 @@
             _vidRole = 'callee';
             _vidFacingMode = 'user';
             _vidMuted = false; _vidCamOff = false; _vidPendingIce = [];
-
+            showVideoOverlay(inc.displayName || inc.fromName || 'Contact', inc.fromDp || defaultDP, 'Opening camera...', false, inc.meta || {});
             document.getElementById('vid-incoming-controls').classList.add('hidden');
             document.getElementById('vid-active-controls').classList.remove('hidden');
             document.getElementById('vid-status-text').innerText = 'Opening camera...';
@@ -24963,7 +25104,7 @@
                     try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
                 }
                 const rawAnswer = await _vidPc.createAnswer();
-                const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
+                const answer = { type: rawAnswer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawAnswer.sdp)) };
                 await _vidPc.setLocalDescription(answer);
                 document.getElementById('vid-status-text').innerText = 'Connecting video...';
 
@@ -25855,8 +25996,10 @@
                 }
                 if (!isMe && currentUser && data.ts && (Date.now() - data.ts < 60000) && !(currentChatId === gid && document.visibilityState === 'visible') && !globalMessageSeen.has('g_' + mid)) {
                     globalMessageSeen.add('g_' + mid);
-                    unreadChats.add(gid);
-                    if (!(typeof isChatMuted === 'function' && isChatMuted(gid))) {
+                    if (typeof isChatMuted === 'function' && isChatMuted(gid)) {
+                        unreadChats.delete(gid);
+                    } else {
+                        unreadChats.add(gid);
                         const gObj = windowGroupsMap[gid];
                         showToast((gObj && gObj.name) || 'Group', `${data.senderName || 'Member'}: ${previewTxt}`, (gObj && gObj.dp) || defaultDP, gid, gObj || null);
                     }

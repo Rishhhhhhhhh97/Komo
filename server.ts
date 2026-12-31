@@ -852,6 +852,30 @@ async function sendFcmV1ToUser(
   const isCall = payload.kind === "call" || payload.kind === "video_call" || payload.kind === "group_call";
   const isVideo = payload.kind === "video_call" || Boolean(payload.isVideo);
   const isCancel = payload.kind === "call_cancelled";
+
+  // Hard-block message notification requests if recipient has muted this sender or group!
+  if (payload.kind === "message") {
+    const muteCandidates = [
+      payload.fromId,
+      payload.groupId,
+      payload.chatId && payload.chatId !== uid ? payload.chatId : undefined,
+    ].filter(Boolean) as string[];
+    if (muteCandidates.length > 0 && isChatMutedForUser(DEFAULT_NS, uid, muteCandidates)) {
+      return {
+        ok: true,
+        sent: 0,
+        failed: 0,
+        webPushSent: 0,
+        webPushReady: Boolean(ensureAutoVapidKeys()),
+        httpV1Configured: Boolean(loadFcmServiceAccount()),
+        queued: false,
+        oneSignalConfigured: Boolean(process.env.ONESIGNAL_REST_API_KEY),
+        oneSignalSent: 0,
+        oneSignalNotificationId: undefined,
+      };
+    }
+  }
+
   const clickUrl = isCall
     ? `/?openCall=${encodeURIComponent(payload.callId || payload.roomId || "active")}&isVideo=${isVideo ? "1" : "0"}${payload.roomId ? `&roomId=${encodeURIComponent(payload.roomId)}` : ""}`
     : payload.fromId
@@ -1107,6 +1131,7 @@ function isProtectedEntityId(id: string): boolean {
     id.includes("_groups|") ||
     id.includes("_dp_store|") ||
     id.includes("_aliases|") ||
+    id.includes("_muted_chats|") ||
     id.includes("_chat_clears|") ||
     id.includes("_email_to_user|") ||
     id.includes("_phone_to_user|") ||
@@ -1134,6 +1159,7 @@ function isCriticalKey(id: string): boolean {
     id.includes("_registry|") ||
     id.includes("_bans|") ||
     id.includes("_aliases|") ||
+    id.includes("_muted_chats|") ||
     id.includes("_chat_clears|") ||
     id.includes("_email_to_user|") ||
     id.includes("_phone_to_user|") ||
@@ -1814,6 +1840,40 @@ function getMergedAliasesForUser(ns: string, shortId: string, userDoc?: StoredDo
     if (sk && sv) merged[sk] = sv;
   }
   return merged;
+}
+
+function getMutedChatsMapForUser(ns: string, shortId: string, userDoc?: StoredDoc): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const uDoc = userDoc || findUserDocByShortId(ns, shortId)?.doc;
+  const fromUserArr = parseJsonArr(uDoc?.mutedChats);
+  for (const id of fromUserArr) {
+    const s = String(id || "").trim();
+    if (s) out[s] = true;
+  }
+  const rec = store.get(`${ns}_muted_chats|${shortId}`);
+  const fromStore = parseJsonObj(rec ? unwrapDoc(rec) : null);
+  for (const [k, v] of Object.entries(fromStore)) {
+    const sk = String(k || "").trim();
+    if (!sk || sk.startsWith("_")) continue;
+    if (v === true || v === "true" || v === 1) out[sk] = true;
+    else if (v === false || v === "false" || v === 0) out[sk] = false;
+  }
+  return out;
+}
+
+function getMutedChatsForUser(ns: string, shortId: string, userDoc?: StoredDoc): string[] {
+  const map = getMutedChatsMapForUser(ns, shortId, userDoc);
+  return Object.keys(map).filter((k) => map[k] === true);
+}
+
+function isChatMutedForUser(ns: string, userId: string, candidateIds: Array<string | undefined>): boolean {
+  if (!userId) return false;
+  const map = getMutedChatsMapForUser(ns, userId);
+  for (const cid of candidateIds) {
+    const s = String(cid || "").trim();
+    if (s && map[s] === true) return true;
+  }
+  return false;
 }
 
 function getChatClearRecord(ns: string, parent: string): Record<string, number> {
@@ -4889,29 +4949,31 @@ async function startServer() {
         emitToUser(toSid, "streak:update", { streak: viewForRecipient });
         emitToUser(fromSid, "streak:update", { streak: viewForSender });
 
-        // Fire gentle push notification so offline recipients see the Snap
-        const notifBody = gameScore > 0
-          ? `Sent a Snap · Scored ${gameScore} in ${filterName}!`
-          : (caption ? `Snap: ${caption.slice(0, 60)}` : `Sent you a Snap (${filterName})`);
-        const streakSuffix = count > 0 ? ` · 🔥 ${count}` : "";
-        // Fire push via OneSignal (fall back to Web Push only if OneSignal is not configured)
-        const osSnapRes = await sendOneSignalToUser(toSid, {
-          kind: "message",
-          title: `${fromName}${streakSuffix}`,
-          body: notifBody,
-          fromId: fromSid,
-          fromName,
-          clickUrl: "/?openSnaps=1",
-        }).catch(() => ({ configured: false, sent: 0 }));
-        if (!osSnapRes.configured) {
-          sendWebPushToUser(toSid, {
+        // Fire gentle push notification so offline recipients see the Snap (skip if muted!)
+        if (!isChatMutedForUser(DEFAULT_NS, toSid, [fromSid])) {
+          const notifBody = gameScore > 0
+            ? `Sent a Snap · Scored ${gameScore} in ${filterName}!`
+            : (caption ? `Snap: ${caption.slice(0, 60)}` : `Sent you a Snap (${filterName})`);
+          const streakSuffix = count > 0 ? ` · 🔥 ${count}` : "";
+          // Fire push via OneSignal (fall back to Web Push only if OneSignal is not configured)
+          const osSnapRes = await sendOneSignalToUser(toSid, {
             kind: "message",
             title: `${fromName}${streakSuffix}`,
             body: notifBody,
             fromId: fromSid,
             fromName,
             clickUrl: "/?openSnaps=1",
-          }).catch(() => {});
+          }).catch(() => ({ configured: false, sent: 0 }));
+          if (!osSnapRes.configured) {
+            sendWebPushToUser(toSid, {
+              kind: "message",
+              title: `${fromName}${streakSuffix}`,
+              body: notifBody,
+              fromId: fromSid,
+              fromName,
+              clickUrl: "/?openSnaps=1",
+            }).catch(() => {});
+          }
         }
       }
 
@@ -5444,6 +5506,8 @@ async function startServer() {
       scanClearRoom(`${ns}_chat_community`, "community");
 
       const mergedAliases = getMergedAliasesForUser(ns, shortId, userDoc);
+      const hasMutedRecord = store.has(`${ns}_muted_chats|${shortId}`) || Boolean(userDoc && userDoc.mutedChats !== undefined);
+      const mutedChats = getMutedChatsForUser(ns, shortId, userDoc);
 
       const cleanUser = userDoc
         ? {
@@ -5453,6 +5517,7 @@ async function startServer() {
             joinedGroups: Array.from(joinedGroupsSet),
             leftGroups: Array.from(leftGroupsSet),
             aliases: JSON.stringify(mergedAliases),
+            mutedChats: JSON.stringify(mutedChats),
           }
         : null;
       return res.json({
@@ -5469,6 +5534,8 @@ async function startServer() {
         devices,
         lastMsgs,
         aliases: mergedAliases,
+        mutedChats,
+        mutedChatsSynced: hasMutedRecord,
         chatClears,
         serverTs: Date.now(),
       });
@@ -5516,6 +5583,38 @@ async function startServer() {
       return res.json({ ok: true, aliases });
     } catch (err: any) {
       return res.status(500).json({ ok: false, error: err?.message || "Failed to save nickname" });
+    }
+  });
+
+  // Persistent Muted Chats API — blocks message/snap notifications & unread marks across devices & server restarts
+  app.post("/api/users/mute-chat", (req, res) => {
+    try {
+      const ns = String(req.body?.ns || DEFAULT_NS).trim().replace(/[^a-zA-Z0-9_-]/g, "") || DEFAULT_NS;
+      const shortId = sanitizeId(req.body?.shortId);
+      const targetId = sanitizeId(req.body?.targetId);
+      if (!shortId) {
+        return res.status(400).json({ ok: false, error: "shortId required" });
+      }
+      const userEntry = findUserDocByShortId(ns, shortId);
+      const muteMap = getMutedChatsMapForUser(ns, shortId, userEntry?.doc);
+      if (Array.isArray(req.body?.bulk)) {
+        for (const id of req.body.bulk) {
+          const sid = sanitizeId(id);
+          if (sid && muteMap[sid] === undefined) muteMap[sid] = true;
+        }
+      }
+      if (targetId && targetId !== "_bulk") {
+        muteMap[targetId] = Boolean(req.body?.muted);
+      }
+      const mutedList = Object.keys(muteMap).filter((k) => muteMap[k] === true);
+      applyPut(io, [`${ns}_muted_chats`, shortId], muteMap);
+      if (userEntry) {
+        applyPut(io, [`${ns}_users`, userEntry.key], { mutedChats: JSON.stringify(mutedList) });
+      }
+      flushDatabaseNow();
+      return res.json({ ok: true, mutedChats: mutedList });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to update mute state" });
     }
   });
 
