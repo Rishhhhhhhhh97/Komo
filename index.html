@@ -8784,7 +8784,7 @@
 
     <!-- Fullscreen Liquid Glass HD Video Call UI -->
     <div id="video-call-ui" class="hidden">
-        <video id="vid-remote-video" autoplay playsinline webkit-playsinline class="w-full h-full object-cover bg-[#050a07]"></video>
+        <video id="vid-remote-video" autoplay playsinline webkit-playsinline class="w-full h-full object-cover bg-[#050a07] opacity-0 transition-opacity duration-300 ease-out"></video>
         <div id="vid-remote-placeholder" class="absolute inset-0 flex flex-col items-center justify-center gap-5" style="background: radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.2) 0%, rgba(6, 78, 59, 0.22) 38%, rgba(8, 13, 12, 0.98) 72%, #050a08 100%);">
             <div id="vid-avatar-wrap" class="call-avatar-wrap compact is-ringing">
                 <div class="call-pulse-ring call-avatar-ring"></div>
@@ -24433,6 +24433,9 @@
         let _vidCleanCrop = { vw: 0, vh: 0, cw: 0, ch: 0, sx: 0, sy: 0, sw: 0, sh: 0 };
         let _vidQualityLocked = false;
         let _vidQualityLastChangeAt = 0;
+        let _vidFirstFrameAt = 0;
+        let _vidRemoteRevealed = false;
+        let _vidConnectedAt = 0;
 
         function _getCleanTierSpec(tier, isPortrait) {
             // Exact proven rainbow-free mod-16 tiers (zero green/yellow/rainbow tearing + crisp quality!)
@@ -24512,14 +24515,26 @@
             if (!rawTrack) return null;
             teardownCleanColorPipeline();
             try {
+                // Match initial camera orientation from frame #0 so canvas never flips portrait<->landscape mid-handshake
+                const rs = (typeof rawTrack.getSettings === 'function' ? rawTrack.getSettings() : {}) || {};
+                const initPortrait = _IS_MOBILE_OR_ANDROID
+                    ? (window.innerHeight >= window.innerWidth)
+                    : ((rs.height || 640) >= (rs.width || 480));
+                _vidCleanTier = 3; // start crisp & rainbow-free at 480x640@30 (zero mid-connect resize!)
+                const initSpec = _getCleanTierSpec(_vidCleanTier, initPortrait);
                 _vidCleanCanvas = document.createElement('canvas');
-                _vidCleanCanvas.width = 480;
-                _vidCleanCanvas.height = 640;
+                _vidCleanCanvas.width = initSpec.w;
+                _vidCleanCanvas.height = initSpec.h;
                 _vidCleanCtx = _vidCleanCanvas.getContext('2d', { alpha: false, desynchronized: true }) || _vidCleanCanvas.getContext('2d');
                 if (!_vidCleanCtx || typeof _vidCleanCanvas.captureStream !== 'function') {
                     teardownCleanColorPipeline();
                     return null;
                 }
+                // Pre-paint a solid dark frame before captureStream so GPU backing buffer never emits uninitialized garbage
+                try {
+                    _vidCleanCtx.fillStyle = '#050a07';
+                    _vidCleanCtx.fillRect(0, 0, initSpec.w, initSpec.h);
+                } catch (_) {}
                 _vidCleanSrcVideo = document.createElement('video');
                 _vidCleanSrcVideo.muted = true;
                 _vidCleanSrcVideo.playsInline = true;
@@ -24533,7 +24548,6 @@
                 _vidCleanSrcVideo.srcObject = _vidCleanSrcStream;
                 _vidCleanSrcVideo.play().catch(() => {});
                 _vidCleanActive = true;
-                _vidCleanTier = 3; // start crisp & rainbow-free at 480x640@30, then LOCK by ping!
                 _vidCleanOutStream = _vidCleanCanvas.captureStream(30);
                 _vidCleanOutTrack = _vidCleanOutStream.getVideoTracks()[0] || null;
                 if (_vidCleanOutTrack) {
@@ -24717,7 +24731,8 @@
                     if (cname === 'h264' || cname === 'vp8') {
                         let fStr = fm[2]
                             .replace(/;?x-google-(?:start|min|max)-bitrate=\d+/gi, '');
-                        fStr += ';x-google-min-bitrate=180;x-google-start-bitrate=700;x-google-max-bitrate=2200';
+                        // Gentle 350 kbps start prevents first-IDR packet loss (startup rainbow/green tearing!)
+                        fStr += ';x-google-min-bitrate=180;x-google-start-bitrate=350;x-google-max-bitrate=2200';
                         lines[i] = `a=fmtp:${fm[1]} ${fStr}`;
                     }
                 }
@@ -24739,7 +24754,9 @@
                 const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
                 const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1650000 };
                 const maxFps = Math.max(24, Math.min(_vidCleanActive ? 30 : 60, overrideFps || (_vidCleanActive ? 30 : (prefs.fps || 30))));
-                const targetBitrate = Math.min(2200000, Math.max(240000, overrideBitrate || dims.maxBitrate || 1200000));
+                // Cap startup bitrate gently until initial ping calibration finishes so first IDR keyframe never drops slices
+                const rawTarget = overrideBitrate || (!_vidQualityLocked && _vidCleanActive ? 480000 : (dims.maxBitrate || 1200000));
+                const targetBitrate = Math.min(2200000, Math.max(240000, rawTarget));
                 // Clean-Color canvas handles resolution scaling in crisp mod-16 steps, so encoder scale stays 1.0!
                 const scaleDown = _vidCleanActive ? 1.0 : ((overrideScaleDown && overrideScaleDown >= 1.9) ? 2.0 : 1.0);
                 pc.getSenders().forEach(sender => {
@@ -24874,22 +24891,23 @@
                     ewmaLoss = ewmaLoss * 0.6 + instLoss * 0.4;
                     if (rttMs > 0) rttSamples.push(rttMs);
 
-                    const applyTier = (tier) => {
+                    const applyTier = (tier, allowCanvasResize = true) => {
                         const spec = _getCleanTierSpec(tier, true);
                         _vidAdaptiveTier = tier;
                         _vidAdaptiveBitrate = spec.bps;
                         _vidAdaptiveFps = spec.fps;
                         _vidQualityLastChangeAt = Date.now();
-                        if (_vidCleanActive) {
+                        if (_vidCleanActive && allowCanvasResize) {
                             _vidCleanTier = tier;
                             _vidCleanCrop.cw = 0;
                             _syncCleanCanvasDimensions();
                         }
-                        enforceSmoothVideoEncoding(pc, spec.bps, _vidCleanActive ? 30 : Math.max(30, spec.fps), tier === 1 ? 2.0 : 1.0);
+                        enforceSmoothVideoEncoding(pc, spec.bps, _vidCleanActive ? 30 : Math.max(30, spec.fps), (!allowCanvasResize && _vidCleanActive) ? 1.0 : (tier === 1 ? 2.0 : 1.0));
                     };
 
                     if (!_vidQualityLocked) {
-                        // Phase 1: Initial ping calibration (~4s max) -> pick best smooth tier and LOCK it!
+                        // Phase 1: Initial ping calibration (~2-4s) -> ramp BITRATE smoothly, DO NOT resize live canvas mid-connect!
+                        // (Resizing canvas right after connect forces Android H.264 decoder flush = 2-3s rainbow glitch!)
                         calibTicks++;
                         if (calibTicks >= 2 || rttSamples.length >= 2) {
                             const avgRtt = rttSamples.length
@@ -24901,7 +24919,7 @@
                             else if (avgRtt < 85 && ewmaLoss < 0.01 && (outBps === 0 || outBps >= 1200000) && limitReason !== 'cpu') pick = 4;
                             else pick = 3;
                             _vidQualityLocked = true;
-                            applyTier(pick);
+                            applyTier(pick, false);
                         }
                     } else {
                         // Phase 2: LOCKED steady cruise — only change once per 35-45s on REAL sustained network change!
@@ -25031,9 +25049,10 @@
 
             const updateFallbackVis = () => {
                 if (!fallback || !mv) return;
-                const showingLive = !!(mv.srcObject && mv.videoWidth > 0 && mv.videoHeight > 0 && !mv.paused);
+                const decoderReady = !remoteHasLiveVid || _vidRemoteRevealed;
+                const showingLive = !!(mv.srcObject && mv.videoWidth > 0 && mv.videoHeight > 0 && !mv.paused && decoderReady);
                 fallback.classList.toggle('hidden', showingLive);
-                if (stEl) stEl.innerText = remoteHasLiveVid ? 'Live video' : 'Connecting...';
+                if (stEl) stEl.innerText = remoteHasLiveVid ? (decoderReady ? 'Live video' : 'Stabilizing...') : 'Connecting...';
             };
 
             if (mv) {
@@ -25113,6 +25132,14 @@
             if (pip) { pip.style.left = ''; pip.style.top = ''; pip.style.right = ''; }
             if (mini) { mini.classList.add('hidden'); mini.style.left = ''; mini.style.top = ''; mini.style.right = ''; mini.style.bottom = ''; }
             if (lv) lv.style.transform = 'scaleX(-1)';
+            const rvReset = document.getElementById('vid-remote-video');
+            if (rvReset) {
+                rvReset.classList.remove('opacity-100');
+                rvReset.classList.add('opacity-0');
+            }
+            _vidFirstFrameAt = 0;
+            _vidRemoteRevealed = false;
+            _vidConnectedAt = 0;
             if (timer) timer.innerText = '0:00';
             if (miniTimer) miniTimer.innerText = '0:00';
         }
@@ -25168,37 +25195,64 @@
             }, 1000);
         }
 
+        function _tryRevealRemoteVideo() {
+            const rv = document.getElementById('vid-remote-video');
+            const ph = document.getElementById('vid-remote-placeholder');
+            if (!rv || !ph || rv.videoWidth <= 0 || rv.videoHeight <= 0) return false;
+            if (_vidRemoteRevealed) {
+                rv.classList.remove('opacity-0');
+                rv.classList.add('opacity-100');
+                ph.classList.add('hidden');
+                return true;
+            }
+            if (!_vidFirstFrameAt) {
+                _vidFirstFrameAt = Date.now();
+                startVideoTimer();
+                const stEl = document.getElementById('vid-status-text');
+                if (stEl) stEl.innerText = 'Stabilizing HD video...';
+            }
+            // Wait briefly for Android HW H.264 decoder to finish syncing a clean IDR keyframe
+            // so the user NEVER sees the 1-2s startup rainbow/green macroblock flash!
+            const elapsed = Date.now() - _vidFirstFrameAt;
+            const ready = (rv.readyState >= 2) && (
+                (elapsed >= 1200) ||
+                (elapsed >= 700 && _lastDecodedFrames >= 14) ||
+                (elapsed >= 1650)
+            );
+            if (!ready) return false;
+            _vidRemoteRevealed = true;
+            rv.classList.remove('opacity-0');
+            rv.classList.add('opacity-100');
+            ph.classList.add('hidden');
+            startVideoTimer();
+            if (_isVideoMinimized) syncVideoMiniPip();
+            return true;
+        }
+
         function startRemoteVideoRevealPoll() {
             if (_vidRevealInt) clearInterval(_vidRevealInt);
             let ticks = 0;
             _vidRevealInt = setInterval(() => {
                 ticks++;
-                const rv = document.getElementById('vid-remote-video');
-                const ph = document.getElementById('vid-remote-placeholder');
-                if (rv && ph && rv.videoWidth > 0 && rv.videoHeight > 0) {
-                    ph.classList.add('hidden');
-                    startVideoTimer();
-                    if (_isVideoMinimized) syncVideoMiniPip();
+                if (_tryRevealRemoteVideo()) {
                     clearInterval(_vidRevealInt);
                     _vidRevealInt = null;
-                } else if (rv && rv.srcObject && rv.paused) {
+                    return;
+                }
+                const rv = document.getElementById('vid-remote-video');
+                if (rv && rv.srcObject && rv.paused) {
                     rv.play().catch(() => {});
                 }
-                if (ticks > 80 && _vidRevealInt) {
+                if (ticks > 160 && _vidRevealInt) {
                     clearInterval(_vidRevealInt);
                     _vidRevealInt = null;
                 }
-            }, 250);
+            }, 120);
         }
 
         function revealRemoteVideoWhenReady() {
-            const rv = document.getElementById('vid-remote-video');
-            const ph = document.getElementById('vid-remote-placeholder');
-            if (rv && ph && rv.videoWidth > 0) {
-                ph.classList.add('hidden');
+            if (_tryRevealRemoteVideo()) {
                 if (_vidRevealInt) { clearInterval(_vidRevealInt); _vidRevealInt = null; }
-                startVideoTimer();
-                if (_isVideoMinimized) syncVideoMiniPip();
             } else {
                 startRemoteVideoRevealPoll();
             }
@@ -25836,11 +25890,17 @@
             if (_vidPc) { try { _vidPc.close(); } catch (e) {} _vidPc = null; }
             if (_vidLocalStream) { _vidLocalStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); _vidLocalStream = null; }
             _vidRemoteStream = null;
-            const rv = document.getElementById('vid-remote-video'); if (rv) rv.srcObject = null;
+            const rv = document.getElementById('vid-remote-video');
+            if (rv) {
+                rv.srcObject = null;
+                rv.classList.remove('opacity-100');
+                rv.classList.add('opacity-0');
+            }
             const lv = document.getElementById('vid-local-video'); if (lv) lv.srcObject = null;
             const mv = document.getElementById('vid-mini-remote'); if (mv) mv.srcObject = null;
             _vidActiveCallId = null; _vidPeerId = null; _vidIncomingData = null; _vidPendingIce = [];
             _vidMuted = false; _vidCamOff = false; _vidSecs = 0;
+            _vidFirstFrameAt = 0; _vidRemoteRevealed = false; _vidConnectedAt = 0;
             _isVideoMinimized = false; _vidFlipping = false; _vidCurrentDeviceId = '';
             resetVideoControlsUI();
             const endUi = document.getElementById('video-call-ui');
