@@ -7844,7 +7844,7 @@
     </div>
 
     <!-- OnePlus-Style Official Clean Full-Screen Call Dialer UI -->
-    <div id="call-ui" class="fixed inset-0 z-[200] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: linear-gradient(180deg, #0c1713 0%, #070e0b 55%, #040706 100%);">
+    <div id="call-ui" class="fixed inset-0 z-[260] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: linear-gradient(180deg, #0c1713 0%, #070e0b 55%, #040706 100%);">
         <!-- Real WebRTC remote audio output -->
         <audio id="call-remote-audio" autoplay playsinline class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></audio>
         <img id="call-bg-blur" src="" alt="" class="hidden">
@@ -11613,6 +11613,11 @@
             const island = document.getElementById('komo-dynamic-island');
             if (!island || !island.classList.contains('island-call')) return;
             komoHaptic('light');
+            // Always return directly to the full active call screen (Focus, Mute, Speaker, Hold, Keypad, Add, Video, End)
+            if (typeof expandActiveIslandCall === 'function') {
+                expandActiveIslandCall();
+                return;
+            }
             _diCallExpanded = !_diCallExpanded;
             island.classList.toggle('di-expanded', _diCallExpanded);
             island.classList.remove('di-settle');
@@ -11737,9 +11742,13 @@
 
             bindDynamicIslandSwipe();
 
+            const _callUiEl = document.getElementById('call-ui');
+            const _callUiHidden = !_callUiEl || _callUiEl.classList.contains('hidden') || _callUiEl.classList.contains('translate-y-full');
+            const _vidUiEl = document.getElementById('video-call-ui');
+            const _vidUiHidden = !_vidUiEl || _vidUiEl.classList.contains('hidden');
             const isMeetMode = !!(typeof meetJoined !== 'undefined' && meetJoined && typeof _isMeetMinimized !== 'undefined' && _isMeetMinimized);
-            const isVideoMode = !isMeetMode && !!(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized);
-            const isAudioMode = !isMeetMode && !isVideoMode && !!(((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && typeof isCallMinimized !== 'undefined' && isCallMinimized);
+            const isVideoMode = !isMeetMode && !!(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId && ((typeof _isVideoMinimized !== 'undefined' && _isVideoMinimized) || _vidUiHidden));
+            const isAudioMode = !isMeetMode && !isVideoMode && !!(((typeof activeCallId !== 'undefined' && activeCallId) || (typeof currentIncomingCall !== 'undefined' && currentIncomingCall)) && ((typeof isCallMinimized !== 'undefined' && isCallMinimized) || _callUiHidden));
 
             if (!isMeetMode && !isVideoMode && !isAudioMode) {
                 if (_diCallCollapseTimer) { clearTimeout(_diCallCollapseTimer); _diCallCollapseTimer = null; }
@@ -11990,6 +11999,7 @@
                 const dc = (raw.match(/komo-doc-card/gi) || []).length;
                 return dc > 1 ? `${dc} Documents` : 'Document';
             }
+            if (/komo-loc-card|maps\.google\.com/i.test(raw)) return 'Location';
             if (/komo-doc-card/i.test(raw)) return 'Document';
             if (/komo-photo-grid/i.test(raw)) return 'Photos';
             if (/<img/i.test(raw)) return 'Photo';
@@ -17668,24 +17678,24 @@
         }
         function getVideoCallPrefs() {
             let quality = 'auto';
-            let fps = 30;
+            let fps = 60;
             try {
                 const q = localStorage.getItem('komo_vid_quality');
                 if (q && ['auto', '1080p', '720p', '480p'].includes(q)) quality = q;
                 const f = Number(localStorage.getItem('komo_vid_fps'));
-                if ([30].includes(f)) fps = f;
+                if ([30, 60].includes(f)) fps = f;
             } catch (_) {}
-            fps = 30;
+            fps = fps === 30 ? 30 : 60;
             return { quality, fps };
         }
         function getVideoTargetDims(quality) {
-            if (quality === '1080p') return { width: 1280, height: 720, maxBitrate: 1600000 };
-            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 1500000 };
-            if (quality === '480p') return { width: 640, height: 480, maxBitrate: 900000 };
-            // 'auto': strict mod-16 resolutions (1280x720 / 640x480) locked at 30fps — prevents Android chroma/thermal glitches
+            if (quality === '1080p') return { width: 1920, height: 1080, maxBitrate: 3500000 };
+            if (quality === '720p') return { width: 1280, height: 720, maxBitrate: 3000000 };
+            if (quality === '480p') return { width: 640, height: 480, maxBitrate: 1500000 };
+            // 'auto': crisp H.264 720p @ up to 60fps, rock-solid smooth across devices
             return window.__KOMO_LOW_END__
-                ? { width: 640, height: 480, maxBitrate: 900000 }
-                : { width: 1280, height: 720, maxBitrate: 1400000 };
+                ? { width: 640, height: 480, maxBitrate: 1600000 }
+                : { width: 1280, height: 720, maxBitrate: 2800000 };
         }
         function setVideoQualityPref(q) {
             if (!['auto', '1080p', '720p', '480p'].includes(q)) return;
@@ -17694,7 +17704,7 @@
             if (typeof _vidPc !== 'undefined' && _vidPc && typeof applyLiveVideoPrefsToCall === 'function') applyLiveVideoPrefsToCall();
         }
         function setVideoFpsPref(f) {
-            const fps = 30;
+            const fps = Number(f) === 30 ? 30 : 60;
             try { localStorage.setItem('komo_vid_fps', String(fps)); } catch (_) {}
             syncPerfAndVideoSettingsUI();
             if (typeof _vidPc !== 'undefined' && _vidPc && typeof applyLiveVideoPrefsToCall === 'function') applyLiveVideoPrefsToCall();
@@ -19290,13 +19300,13 @@
                                 try { await _vidPc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
                             }
                             const remOffer = typeof signal.offer === 'string' ? JSON.parse(signal.offer) : signal.offer;
-                            if (remOffer && remOffer.sdp) remOffer.sdp = enhanceOpusSdp(remOffer.sdp);
+                            if (remOffer && remOffer.sdp) remOffer.sdp = preferCleanVideoSdp(enhanceOpusSdp(remOffer.sdp));
                             await _vidPc.setRemoteDescription(new RTCSessionDescription(remOffer));
                             while (_vidPendingIce.length) {
                                 try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
                             }
                             const rawAns = await _vidPc.createAnswer();
-                            const ans = { type: rawAns.type, sdp: enhanceOpusSdp(rawAns.sdp) };
+                            const ans = { type: rawAns.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawAns.sdp)) };
                             await _vidPc.setLocalDescription(ans);
                             emitRtcSignal(callId, { type: 'answer', answer: JSON.stringify(ans), iceRestart: true });
                             enforceSmoothVideoEncoding(_vidPc);
@@ -19308,7 +19318,7 @@
                         document.getElementById('vid-status-text').innerText = 'Connecting video...';
                         try {
                             const ansObj = typeof signal.answer === 'string' ? JSON.parse(signal.answer) : signal.answer;
-                            if (ansObj && ansObj.sdp) ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
+                            if (ansObj && ansObj.sdp) ansObj.sdp = preferCleanVideoSdp(enhanceOpusSdp(ansObj.sdp));
                             await _vidPc.setRemoteDescription(new RTCSessionDescription(ansObj));
                             while (_vidPendingIce.length) {
                                 try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
@@ -19352,7 +19362,7 @@
                         map['sprop-stereo'] = '0';
                         map['maxplaybackrate'] = '48000';
                         map['sprop-maxcapturerate'] = '48000';
-                        map['maxaveragebitrate'] = '48000';
+                        map['maxaveragebitrate'] = '64000';
                         map['minptime'] = '10';
                         map['ptime'] = '20';
                         lines[i] = fmtpPrefix + Object.keys(map).map(k => `${k}=${map[k]}`).join(';');
@@ -19362,7 +19372,7 @@
                 if (!found) {
                     const rtpIdx = lines.findIndex(l => l.startsWith(`a=rtpmap:${opusPt} `));
                     if (rtpIdx >= 0) {
-                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;ptime=20;stereo=0;sprop-stereo=0;maxplaybackrate=48000;sprop-maxcapturerate=48000;useinbandfec=1;usedtx=0;cbr=0;maxaveragebitrate=48000`);
+                        lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}minptime=10;ptime=20;stereo=0;sprop-stereo=0;maxplaybackrate=48000;sprop-maxcapturerate=48000;useinbandfec=1;usedtx=0;cbr=0;maxaveragebitrate=64000`);
                     }
                 }
                 return lines.join('\r\n');
@@ -19378,10 +19388,10 @@
                     const track = receiver.track;
                     if (!track) return;
                     if ('playoutDelayHint' in receiver) {
-                        receiver.playoutDelayHint = track.kind === 'video' ? 0.08 : 0.03;
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.05 : 0.02;
                     }
                     if ('jitterBufferTarget' in receiver) {
-                        receiver.jitterBufferTarget = track.kind === 'video' ? 110 : 40;
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 60 : 30;
                     }
                 });
             } catch (_) {}
@@ -19402,7 +19412,7 @@
                             if (params && params.encodings && params.encodings[0]) {
                                 params.encodings[0].networkPriority = 'high';
                                 params.encodings[0].priority = 'high';
-                                params.encodings[0].maxBitrate = 48000;
+                                params.encodings[0].maxBitrate = 64000;
                                 sender.setParameters(params).catch(() => {});
                             }
                         } catch (_) {}
@@ -19746,7 +19756,8 @@
             try {
                 if (typeof activeCallId !== 'undefined' && activeCallId) {
                     const ui = document.getElementById('call-ui');
-                    if (ui && ui.classList.contains('hidden') && !isCallMinimized) {
+                    const hiddenOrOff = !ui || ui.classList.contains('hidden') || ui.classList.contains('translate-y-full');
+                    if (hiddenOrOff && !isCallMinimized) {
                         if (typeof expandCallUI === 'function') expandCallUI();
                     }
                     syncDynamicIslandCall();
@@ -19979,20 +19990,21 @@
             resumeCallAudioIfNeeded();
         }
 
+        let _hideCallUiTimer = null;
         function expandCallUI() {
             if (!activeCallId && !currentIncomingCall) {
                 isCallMinimized = false;
                 syncDynamicIslandCall();
                 return;
             }
+            if (_hideCallUiTimer) { clearTimeout(_hideCallUiTimer); _hideCallUiTimer = null; }
             isCallMinimized = false;
-            syncDynamicIslandCall();
             const ui = document.getElementById('call-ui');
             if (ui) {
-                ui.classList.remove('hidden');
+                ui.classList.remove('hidden', 'translate-y-full');
                 ui.classList.add('flex');
-                requestAnimationFrame(() => ui.classList.remove('translate-y-full'));
             }
+            syncDynamicIslandCall();
             pushNavLayer('call-screen', () => minimizeCallUI(true));
             resumeCallAudioIfNeeded();
         }
@@ -20055,16 +20067,18 @@
         }
 
         function showCallScreen(peerName, dp, statusText, isIncoming, meta) {
+            if (_hideCallUiTimer) { clearTimeout(_hideCallUiTimer); _hideCallUiTimer = null; }
             isCallMinimized = false;
             activeCallDp = dp || defaultDP;
             activeCallMeta = meta || {};
             activeCallStatusText = statusText || 'Calling...';
-            syncDynamicIslandCall();
 
             const ui = document.getElementById('call-ui');
-            ui.classList.remove('hidden');
-            ui.classList.add('flex');
-            requestAnimationFrame(() => ui.classList.remove('translate-y-full'));
+            if (ui) {
+                ui.classList.remove('hidden', 'translate-y-full');
+                ui.classList.add('flex');
+            }
+            syncDynamicIslandCall();
             pushNavLayer('call-screen', () => minimizeCallUI(true));
 
             document.getElementById('call-title').innerText = peerName || 'Contact';
@@ -20668,13 +20682,17 @@
 
         function hideCallScreen() {
             const ui = document.getElementById('call-ui');
+            if (!ui) return;
+            if (_hideCallUiTimer) { clearTimeout(_hideCallUiTimer); _hideCallUiTimer = null; }
             if (isCallMinimized && (activeCallId || currentIncomingCall)) {
                 ui.classList.add('translate-y-full');
-                setTimeout(() => {
+                _hideCallUiTimer = setTimeout(() => {
+                    _hideCallUiTimer = null;
                     if (isCallMinimized) {
                         ui.classList.add('hidden');
                         ui.classList.remove('flex');
                     }
+                    syncDynamicIslandCall();
                 }, 300);
                 return;
             }
@@ -20686,9 +20704,15 @@
             stopVoiceLevelRing();
             stopCallKeepalive();
             releaseCallWakeLock();
-            setTimeout(() => {
+            _hideCallUiTimer = setTimeout(() => {
+                _hideCallUiTimer = null;
+                if (activeCallId || currentIncomingCall) {
+                    ensureActiveCallUIVisible();
+                    return;
+                }
                 ui.classList.add('hidden');
                 ui.classList.remove('flex');
+                syncDynamicIslandCall();
             }, 340);
         }
 
@@ -21029,11 +21053,66 @@
         }
 
         function sendLocation() {
-            if(!navigator.geolocation) return showToast('Geolocation not supported', 'error');
-            navigator.geolocation.getCurrentPosition(pos => {
-                const lat = pos.coords.latitude, lng = pos.coords.longitude;
-                sendHTML(`<div class="flex items-center gap-2 px-2 py-1"><iconify-icon icon="lucide:map-pin" class="text-red-500 text-xl"></iconify-icon><a href="https://maps.google.com/?q=${lat},${lng}" target="_blank" class="underline text-blue-600 hover:text-blue-800">My Location</a></div>`);
-            }, err => showToast('Could not get location.', 'error'));
+            if (!currentChatId || !currentUser) {
+                showToast('Location', 'Open a chat first to share your location.', 'info');
+                return;
+            }
+            if (!navigator.geolocation) {
+                showToast('Location Unavailable', 'Your device or browser does not support GPS location.', 'error');
+                return;
+            }
+            const targetChatId = currentChatId;
+            showToast('Location', 'Getting your location...', 'info');
+            const deliverPos = (pos) => {
+                const lat = Number(pos.coords.latitude).toFixed(6);
+                const lng = Number(pos.coords.longitude).toFixed(6);
+                const acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : 0;
+                const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
+                const cardHtml = `<div class="flex items-center gap-2.5 komo-loc-card min-w-[200px] py-1"><div class="w-9 h-9 rounded-full bg-red-500/15 border border-red-400/30 text-red-500 flex items-center justify-center shrink-0"><iconify-icon icon="lucide:map-pin" class="text-lg"></iconify-icon></div><div class="min-w-0 flex-1"><div class="text-[13px] font-bold leading-tight">Shared Location</div><div class="text-[11px] opacity-75 truncate">${lat}, ${lng}${acc ? ` · ±${acc}m` : ''}</div><a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-block mt-0.5 text-[11.5px] font-semibold underline text-sky-600 dark:text-sky-400">Open in Google Maps</a></div></div>`;
+                const prevChat = currentChatId;
+                currentChatId = targetChatId;
+                sendHTML(cardHtml);
+                currentChatId = prevChat;
+                showToast('Location Sent', 'Shared your current location.', 'success');
+                if (targetChatId !== 'community' && typeof isGroupChatId === 'function' && !isGroupChatId(targetChatId)) {
+                    fetch('/api/push/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            toId: targetChatId,
+                            kind: 'message',
+                            title: currentUser.username || 'New Message',
+                            body: 'Shared a location',
+                            fromId: currentUser.shortId,
+                            fromName: currentUser.username || 'Komo User',
+                            senderName: currentUser.username || 'Komo User',
+                            chatId: currentUser.shortId
+                        })
+                    }).catch(() => {});
+                }
+            };
+            const handleErr = (err, didFallback) => {
+                if (!didFallback && err && (err.code === 2 || err.code === 3)) {
+                    navigator.geolocation.getCurrentPosition(
+                        deliverPos,
+                        (err2) => handleErr(err2, true),
+                        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+                    );
+                    return;
+                }
+                if (err && err.code === 1) {
+                    showToast('Permission Needed', 'Please allow Location permission in app/browser settings.', 'error');
+                } else if (err && err.code === 3) {
+                    showToast('Location Timeout', 'Turn on GPS/Location and try again.', 'error');
+                } else {
+                    showToast('Location Error', 'Could not get your location. Turn on GPS and retry.', 'error');
+                }
+            };
+            navigator.geolocation.getCurrentPosition(
+                deliverPos,
+                (err) => handleErr(err, false),
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+            );
         }
 
         function formatFileSize(bytes) {
@@ -24234,12 +24313,12 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            // Strict mod-16 resolutions (1280x720 / 640x480) locked at 30fps — prevents Android YUV stride / thermal-camera color glitches!
+            // Smooth 60fps-capable HD cascade for H.264 hardware encoder (clean true color, buttery motion!)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { min: 24, ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 60, max: 60 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 60 } } },
+                { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 60, max: 60 } } },
                 { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
-                { audio: audioCfg, video: { frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: true }
             ];
             let lastErr = null;
@@ -24248,9 +24327,6 @@
                     const stream = await navigator.mediaDevices.getUserMedia(c);
                     stream.getVideoTracks().forEach(t => {
                         try { if ('contentHint' in t) t.contentHint = 'motion'; } catch (_) {}
-                        if (typeof t.applyConstraints === 'function') {
-                            try { t.applyConstraints({ frameRate: { ideal: 30, max: 30 } }).catch(() => {}); } catch (_) {}
-                        }
                     });
                     return stream;
                 } catch (e) {
@@ -24266,17 +24342,18 @@
             }
         }
 
-        // Prefer VP8 FIRST -> H264 Constrained Baseline -> other H264 (EXCLUDES buggy VP9/AV1 that cause thermal/rainbow faces on Android WebView!)
+        // Prefer hardware H.264 Constrained Baseline FIRST (42e0/4200, packetization-mode=1) -> other H.264 -> VP8 fallback.
+        // Eliminates the rainbow horizontal macroblock corruption from buggy Android VP8/VP9 hardware codecs!
         function preferHardwareVideoCodecs(pc) {
             try {
                 if (typeof RTCRtpReceiver === 'undefined' || !RTCRtpReceiver.getCapabilities) return;
                 const caps = RTCRtpReceiver.getCapabilities('video');
                 if (!caps || !Array.isArray(caps.codecs)) return;
-                const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
                 const h264Base = caps.codecs.filter(c => /h264/i.test(c.mimeType) && /profile-level-id=(42e0|4200)/i.test(c.sdpFmtpLine || ''));
                 const h264Other = caps.codecs.filter(c => /h264/i.test(c.mimeType) && !/profile-level-id=(42e0|4200)/i.test(c.sdpFmtpLine || ''));
+                const vp8 = caps.codecs.filter(c => /vp8/i.test(c.mimeType));
                 const keepAux = caps.codecs.filter(c => /(rtx|red|ulpfec|flexfec)/i.test(c.mimeType));
-                const ordered = [...vp8, ...h264Base, ...h264Other, ...keepAux];
+                const ordered = [...h264Base, ...h264Other, ...vp8, ...keepAux];
                 if (!ordered.length) return;
                 pc.getTransceivers().forEach(t => {
                     const isVid = (t.receiver && t.receiver.track && t.receiver.track.kind === 'video')
@@ -24288,7 +24365,8 @@
             } catch (e) {}
         }
 
-        // Reorder m=video SDP payload types so VP8 is ALWAYS negotiated first, then H264 Baseline, pushing VP9/AV1 to the back.
+        // Reorder m=video SDP payload types so H.264 Constrained Baseline is ALWAYS FIRST (zero VP8/VP9 rainbow tearing!),
+        // and inject crisp bitrate hints so video starts razor-sharp from frame 1.
         function preferCleanVideoSdp(sdp) {
             if (!sdp || typeof sdp !== 'string') return sdp;
             try {
@@ -24301,25 +24379,54 @@
                 const pts = mParts.slice(3);
                 const codecByPt = {};
                 const fmtpByPt = {};
+                const rtxApt = {};
+                let mEnd = lines.length;
                 for (let i = mIdx + 1; i < lines.length; i++) {
-                    if (lines[i].startsWith('m=')) break;
+                    if (lines[i].startsWith('m=')) { mEnd = i; break; }
                     const rm = /^a=rtpmap:(\d+)\s+([^/\s]+)/i.exec(lines[i]);
                     if (rm) codecByPt[rm[1]] = rm[2].toLowerCase();
                     const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
-                    if (fm) fmtpByPt[fm[1]] = fm[2].toLowerCase();
+                    if (fm) {
+                        fmtpByPt[fm[1]] = fm[2].toLowerCase();
+                        const am = /apt=(\d+)/i.exec(fm[2]);
+                        if (am) rtxApt[fm[1]] = am[1];
+                    }
                 }
                 const score = (pt) => {
-                    const name = codecByPt[pt] || '';
-                    const fmtp = fmtpByPt[pt] || '';
-                    if (name === 'vp8') return 0;
-                    if (name === 'h264' && /profile-level-id=(42e0|4200)/.test(fmtp)) return 1;
-                    if (name === 'h264') return 2;
-                    if (name === 'rtx' || name === 'red' || name === 'ulpfec' || name === 'flexfec-03') return 3;
-                    if (name === 'vp9' || name === 'av1') return 9;
-                    return 4;
+                    const effectivePt = rtxApt[pt] || pt;
+                    const name = codecByPt[effectivePt] || '';
+                    const fmtp = fmtpByPt[effectivePt] || '';
+                    const isRtx = !!rtxApt[pt];
+                    let base = 50;
+                    if (name === 'h264' && /profile-level-id=(42e0|4200)/.test(fmtp) && /packetization-mode=1/.test(fmtp)) base = 0;
+                    else if (name === 'h264' && /profile-level-id=(42e0|4200)/.test(fmtp)) base = 2;
+                    else if (name === 'h264') base = 4;
+                    else if (name === 'vp8') base = 10;
+                    else if (name === 'red' || name === 'ulpfec' || name === 'flexfec-03') base = 20;
+                    else if (name === 'vp9' || name === 'av1') base = 90;
+                    return base + (isRtx ? 1 : 0);
                 };
                 const sorted = [...pts].sort((a, b) => score(a) - score(b));
                 lines[mIdx] = [...header, ...sorted].join(' ');
+
+                // Inject Google WebRTC bitrate hints on top H.264/VP8 fmtp lines so startup quality is instantly sharp
+                for (let i = mIdx + 1; i < mEnd; i++) {
+                    const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
+                    if (!fm) continue;
+                    const cname = codecByPt[fm[1]] || '';
+                    if (cname === 'h264' || cname === 'vp8') {
+                        let fStr = fm[2];
+                        if (!/x-google-start-bitrate=/i.test(fStr)) fStr += ';x-google-start-bitrate=1800';
+                        if (!/x-google-min-bitrate=/i.test(fStr)) fStr += ';x-google-min-bitrate=600';
+                        if (!/x-google-max-bitrate=/i.test(fStr)) fStr += ';x-google-max-bitrate=3500';
+                        lines[i] = `a=fmtp:${fm[1]} ${fStr}`;
+                    }
+                }
+                const hasBand = lines.slice(mIdx + 1, mEnd).some(l => /^b=AS:/i.test(l));
+                if (!hasBand) {
+                    const insertAt = lines[mIdx + 1] && lines[mIdx + 1].startsWith('c=') ? mIdx + 2 : mIdx + 1;
+                    lines.splice(insertAt, 0, 'b=AS:3500');
+                }
                 return lines.join('\r\n');
             } catch (_) {
                 return sdp;
@@ -24328,13 +24435,12 @@
 
         function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps, overrideScaleDown) {
             try {
-                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1400000 };
-                // Strictly lock video calls to 30 FPS — only resolution & bitrate adapt to network conditions!
-                const maxFps = 30;
-                const targetBitrate = Math.min(1800000, Math.max(280000, overrideBitrate || dims.maxBitrate || 1400000));
-                // Integer power-of-2 scale factor ONLY (1.0 or 2.0) — prevents odd/fractional YUV chroma plane corruption!
-                const scaleDown = (overrideScaleDown && overrideScaleDown >= 1.75) ? 2.0 : 1.0;
+                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 60 };
+                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 3000000 };
+                const maxFps = Math.max(30, Math.min(60, overrideFps || prefs.fps || 60));
+                const targetBitrate = Math.min(3500000, Math.max(600000, overrideBitrate || dims.maxBitrate || 3000000));
+                // Keep scaleResolutionDownBy = 1.0 unless severe congestion to avoid Android HW stride corruption!
+                const scaleDown = (overrideScaleDown && overrideScaleDown >= 1.9) ? 2.0 : 1.0;
                 pc.getSenders().forEach(sender => {
                     if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
                         try { if ('contentHint' in sender.track) sender.track.contentHint = 'motion'; } catch (_) {}
@@ -24357,17 +24463,18 @@
             const prefs = getVideoCallPrefs();
             const dims = getVideoTargetDims(prefs.quality);
             const vt = _vidLocalStream.getVideoTracks()[0];
+            const fps = prefs.fps === 30 ? 30 : 60;
             if (vt && typeof vt.applyConstraints === 'function') {
                 try {
                     await vt.applyConstraints({
-                        width: { ideal: dims.width, max: 1280 },
-                        height: { ideal: dims.height, max: 720 },
-                        frameRate: { ideal: 30, max: 30 }
+                        width: { ideal: dims.width, max: 1920 },
+                        height: { ideal: dims.height, max: 1080 },
+                        frameRate: { ideal: fps, max: fps }
                     });
                 } catch (_) {}
             }
-            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, 30, 1.0);
-            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : (dims.height + 'p')} · 30fps`, 'emerald');
+            enforceSmoothVideoEncoding(_vidPc, dims.maxBitrate, fps, 1.0);
+            setVidQualityTag(`${prefs.quality === 'auto' ? 'Auto' : (dims.height + 'p')} · ${fps}fps`, 'emerald');
         }
 
         function setVidQualityTag(label, tone = 'emerald') {
@@ -24387,6 +24494,7 @@
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
             _vidAdaptiveBitrate = 0;
             let _vidAdaptiveScale = 0;
+            let _vidAdaptiveFps = 0;
             let prevLost = 0;
             let prevSent = 0;
             _lastDecodedFrames = 0;
@@ -24429,34 +24537,40 @@
 
                     const prefs = getVideoCallPrefs();
                     const cap = getVideoTargetDims(prefs.quality).maxBitrate;
-                    // Strictly lock targetFps = 30 on ALL tiers; only bitrate & integer scale factor (1.0 / 2.0) drop on weak networks!
+                    const prefFps = prefs.fps === 30 ? 30 : 60;
                     let desired = cap;
-                    const targetFps = 30;
+                    let targetFps = prefFps;
                     let targetScale = 1.0;
 
-                    if (lossRatio > 0.09 || (outBps > 0 && outBps < 400000)) {
-                        desired = 300000;
-                        targetScale = 2.0; // integer 2x downscale, locked 30fps, zero stuttering
-                    } else if (lossRatio > 0.05 || (outBps > 0 && outBps < 700000)) {
-                        desired = 520000;
-                        targetScale = 2.0; // clean mod-safe downscale, locked 30fps
-                    } else if (lossRatio > 0.02 || (outBps > 0 && outBps < 1200000)) {
-                        desired = 900000;
-                        targetScale = 1.0; // full resolution, lower bitrate, locked 30fps
+                    if (lossRatio > 0.12 || (outBps > 0 && outBps < 450000)) {
+                        desired = 650000;
+                        targetFps = 30;
+                        targetScale = 2.0; // emergency fallback only on heavy packet loss
+                    } else if (lossRatio > 0.06 || (outBps > 0 && outBps < 1100000)) {
+                        desired = 1200000;
+                        targetFps = 30;
+                        targetScale = 1.0; // keep native H.264 stride clean!
+                    } else if (lossRatio > 0.02 || (outBps > 0 && outBps < 2000000)) {
+                        desired = 2000000;
+                        targetFps = prefFps;
+                        targetScale = 1.0;
                     } else {
                         desired = cap;
-                        targetScale = 1.0; // crisp HD 30fps
+                        targetFps = prefFps;
+                        targetScale = 1.0; // full HD 60fps razor-sharp H.264
                     }
 
-                    if (desired !== _vidAdaptiveBitrate || targetScale !== _vidAdaptiveScale) {
+                    if (desired !== _vidAdaptiveBitrate || targetScale !== _vidAdaptiveScale || targetFps !== _vidAdaptiveFps) {
                         _vidAdaptiveBitrate = desired;
                         _vidAdaptiveScale = targetScale;
+                        _vidAdaptiveFps = targetFps;
                         enforceSmoothVideoEncoding(pc, desired, targetFps, targetScale);
                     }
-                    const shownFps = Math.min(30, fps || 30);
-                    if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
+                    const shownFps = Math.max(fps || targetFps, 1);
+                    if (h >= 1000) setVidQualityTag(`1080p · ${shownFps}fps`, 'emerald');
+                    else if (h >= 680) setVidQualityTag(`720p · ${shownFps}fps`, 'emerald');
                     else if (h >= 460) setVidQualityTag(`${h}p · ${shownFps}fps`, 'emerald');
-                    else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 340 || lossRatio > 0.06 ? 'amber' : 'emerald');
+                    else if (h > 0) setVidQualityTag(`${h}p · ${shownFps}fps`, h < 340 || lossRatio > 0.08 ? 'amber' : 'emerald');
                     else setVidQualityTag('Connecting...', 'amber');
                 } catch (_) {}
             }, 2500);
