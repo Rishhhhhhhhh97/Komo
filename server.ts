@@ -5775,19 +5775,37 @@ async function startServer() {
   // Explicitly serve Digital Asset Links JSON before Vite/static/SPA fallback
   // (keeps express.static's default dotfile protection intact for other hidden files)
   app.get("/.well-known/assetlinks.json", (_req, res) => {
-    const prodPath = path.join(process.cwd(), "dist", ".well-known", "assetlinks.json");
-    const pubPath = path.join(process.cwd(), "public", ".well-known", "assetlinks.json");
-    const targetPath =
-      process.env.NODE_ENV === "production" && fs.existsSync(prodPath)
-        ? prodPath
-        : pubPath;
-    if (!fs.existsSync(targetPath)) {
+    const scriptDir = process.argv[1] ? path.dirname(path.resolve(process.argv[1])) : "";
+    const baseDirs = [
+      process.cwd(),
+      typeof __dirname !== "undefined" ? __dirname : "",
+      scriptDir,
+    ].filter(Boolean);
+
+    const candidates: string[] = [];
+    for (const dir of baseDirs) {
+      candidates.push(path.resolve(dir, "dist", ".well-known", "assetlinks.json"));
+      candidates.push(path.resolve(dir, ".well-known", "assetlinks.json"));
+      candidates.push(path.resolve(dir, "public", ".well-known", "assetlinks.json"));
+      candidates.push(path.resolve(dir, "..", "public", ".well-known", "assetlinks.json"));
+    }
+
+    const targetPath = candidates.find((p) => {
+      try {
+        return fs.statSync(p).isFile();
+      } catch {
+        return false;
+      }
+    });
+
+    if (!targetPath) {
       return res.status(404).type("application/json").send("[]");
     }
+
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.setHeader("Access-Control-Allow-Origin", "*");
-    return res.sendFile(targetPath);
+    return res.sendFile(targetPath, { dotfiles: "allow" });
   });
 
   if (process.env.NODE_ENV !== "production") {

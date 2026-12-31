@@ -7,7 +7,7 @@
     <meta name="description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
     <meta property="og:title" content="Kōmō">
     <meta property="og:description" content="A realtime messaging clone with Kimo Keyboard, voice, and clean fluid design.">
-    <meta name="theme-color" content="#f8fafc">
+    <meta name="theme-color" content="#121417">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -316,7 +316,7 @@
                             }
                             if (parsedTheme && parsedTheme.accentHex) {
                                 var metaTc = document.querySelector('meta[name="theme-color"]');
-                                if (metaTc) metaTc.setAttribute('content', isDarkInit ? '#050806' : '#f6faf7');
+                                if (metaTc) metaTc.setAttribute('content', isDarkInit ? '#121417' : '#f6faf7');
                             }
                         } catch (_) {}
                     }
@@ -367,6 +367,7 @@
             font-family: 'Satoshi', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
             padding: 0;
+            top: 0;
             width: 100%;
             height: 100%;
             height: 100dvh;
@@ -375,7 +376,7 @@
             overscroll-behavior-y: none;
             position: fixed;
             inset: 0;
-            background-color: #f8fafc;
+            background-color: #121417;
             color: #1e293b;
             border: 0 !important;
             outline: none !important;
@@ -387,7 +388,7 @@
             -ms-user-select: none;
         }
         html.dark, html.dark body {
-            background-color: #0b0d12 !important;
+            background-color: #121417 !important;
             color: #f1f5f9;
         }
         input, textarea, [contenteditable="true"], .selectable-text {
@@ -1261,9 +1262,12 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: calc(12px + env(safe-area-inset-top)) 20px 14px;
+            margin: 0;
+            padding: 12px 20px 14px;
+            padding-top: calc(12px + env(safe-area-inset-top, 0px));
             z-index: 20;
             position: relative;
+            top: 0;
             width: 100%;
             flex-shrink: 0;
         }
@@ -2296,7 +2300,7 @@
 
         /* ===== AMOLED Black Dark Mode (html.dark) ===== */
         html.dark, html.dark body {
-            background-color: #000000 !important;
+            background-color: #121417 !important;
             color: #f1f5f9 !important;
         }
         html.dark #view-chat {
@@ -3922,13 +3926,15 @@
             touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
         }
-        /* Edge-to-edge safe area polish for installed Chrome / iOS PWA */
+        /* Edge-to-edge safe area polish for installed Chrome / Android TWA / iOS PWA */
         html, body {
-            background-color: #f8fafc;
+            background-color: #121417;
+            margin: 0;
+            padding: 0;
             overscroll-behavior-y: none;
         }
         html.dark, html.dark body {
-            background-color: #0b0d12;
+            background-color: #121417;
         }
 
         /* ===== Bulletproof Input Icon Alignment (Zero Jump on Mobile/Tablet/PC/WebView) ===== */
@@ -26185,10 +26191,9 @@
             const metaTc = document.querySelector('meta[name="theme-color"]');
             if (metaTc) {
                 if (isDark) {
-                    const db = pal.darkBase || [0.01, 0.01, 0.01];
-                    metaTc.setAttribute('content', rgbTupleToHex(db.map(v => Math.round(v * 255))));
+                    metaTc.setAttribute('content', '#121417');
                 } else {
-                    // Always match soft page surface background so installed PWA has ZERO harsh green borders
+                    // Always match soft page surface background so installed PWA has ZERO harsh borders
                     metaTc.setAttribute('content', pal.lightBg || '#f6faf7');
                 }
             }
