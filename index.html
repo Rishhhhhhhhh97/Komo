@@ -19473,13 +19473,12 @@
                 pc.getReceivers().forEach(receiver => {
                     const track = receiver.track;
                     if (!track) return;
-                    // 120ms video buffer absorbs cellular/TURN packet jitter so video NEVER micro-stutters;
-                    // voice stays ultra-responsive at 30ms/40ms.
+                    // Minimal jitter buffer keeps video locked tightly to audio with ultra-low latency
                     if ('playoutDelayHint' in receiver) {
-                        receiver.playoutDelayHint = track.kind === 'video' ? 0.12 : 0.03;
+                        receiver.playoutDelayHint = track.kind === 'video' ? 0.06 : 0.02;
                     }
                     if ('jitterBufferTarget' in receiver) {
-                        receiver.jitterBufferTarget = track.kind === 'video' ? 120 : 40;
+                        receiver.jitterBufferTarget = track.kind === 'video' ? 60 : 20;
                     }
                 });
             } catch (_) {}
@@ -24440,11 +24439,11 @@
         let _vidCleanAwaitingNewFrame = false;
 
         function _getCleanTierSpec(tier, isPortrait) {
-            // High bitrate-per-pixel mod-16 tiers (zero Lego-block smear in low light + crisp 30fps on Android TWA!)
-            if (tier >= 4) return isPortrait ? { w: 544, h: 960, bps: 1650000, fps: 30 } : { w: 960, h: 544, bps: 1650000, fps: 30 };
-            if (tier === 3) return isPortrait ? { w: 480, h: 640, bps: 1050000, fps: 30 } : { w: 640, h: 480, bps: 1050000, fps: 30 };
-            if (tier === 2) return isPortrait ? { w: 368, h: 640, bps: 620000, fps: 30 } : { w: 640, h: 368, bps: 620000, fps: 30 };
-            return isPortrait ? { w: 288, h: 480, bps: 340000, fps: 28 } : { w: 480, h: 288, bps: 340000, fps: 28 };
+            // Crisp mod-16 tiers tuned for 800 kbps max (smooth 30fps, zero bufferbloat, zero color-plane corruption)
+            if (tier >= 4) return isPortrait ? { w: 480, h: 640, bps: 800000, fps: 30 } : { w: 640, h: 480, bps: 800000, fps: 30 };
+            if (tier === 3) return isPortrait ? { w: 480, h: 640, bps: 800000, fps: 30 } : { w: 640, h: 480, bps: 800000, fps: 30 };
+            if (tier === 2) return isPortrait ? { w: 368, h: 640, bps: 480000, fps: 30 } : { w: 640, h: 368, bps: 480000, fps: 30 };
+            return isPortrait ? { w: 288, h: 480, bps: 280000, fps: 30 } : { w: 480, h: 288, bps: 280000, fps: 30 };
         }
 
         function updateCleanColorButtonUI() {
@@ -24551,7 +24550,10 @@
                 _vidCleanCanvas = document.createElement('canvas');
                 _vidCleanCanvas.width = initSpec.w;
                 _vidCleanCanvas.height = initSpec.h;
-                _vidCleanCtx = _vidCleanCanvas.getContext('2d', { alpha: false, desynchronized: true }) || _vidCleanCanvas.getContext('2d');
+                _vidCleanCtx = _vidCleanCanvas.getContext('2d', { alpha: false, colorSpace: 'srgb', desynchronized: true })
+                    || _vidCleanCanvas.getContext('2d', { alpha: false, colorSpace: 'srgb' })
+                    || _vidCleanCanvas.getContext('2d', { alpha: false })
+                    || _vidCleanCanvas.getContext('2d');
                 if (!_vidCleanCtx || typeof _vidCleanCanvas.captureStream !== 'function') {
                     teardownCleanColorPipeline();
                     return null;
@@ -24664,9 +24666,9 @@
         async function getSmoothHDVideoStream(facingMode) {
             const fm = facingMode || 'user';
             const audioCfg = getEnhancedVoiceConstraints();
-            // Strict 30fps capture cap: asking Android back camera for 60fps starves low-light exposure & chokes canvas to ~17fps!
+            // Clean mod-16 30fps capture constraints (prevents RGBA/YUV skew & Android back-camera 60fps choke)
             const attempts = [
-                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 960, max: 1280 }, height: { ideal: 720, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
+                { audio: audioCfg, video: { facingMode: { ideal: fm }, width: { ideal: 640, max: 1280 }, height: { ideal: 480, max: 720 }, frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640, max: 640 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } } },
                 { audio: audioCfg, video: { facingMode: fm, width: { ideal: 640 }, height: { ideal: 480 } } },
                 { audio: audioCfg, video: true }
@@ -24762,7 +24764,7 @@
                 const sorted = [...pts].sort((a, b) => score(a) - score(b));
                 lines[mIdx] = [...header, ...sorted].join(' ');
 
-                const bitrateParams = 'x-google-min-bitrate=300;x-google-start-bitrate=480;x-google-max-bitrate=2000';
+                const bitrateParams = 'x-google-min-bitrate=220;x-google-start-bitrate=450;x-google-max-bitrate=900';
                 const patchedFmtpPts = new Set();
                 for (let i = mIdx + 1; i < mEnd; i++) {
                     const fm = /^a=fmtp:(\d+)\s+(.*)$/i.exec(lines[i]);
@@ -24786,10 +24788,10 @@
                 }
                 const bandIdx = lines.findIndex((l, idx) => idx > mIdx && idx < mEnd && /^b=AS:/i.test(l));
                 if (bandIdx >= 0) {
-                    lines[bandIdx] = 'b=AS:2000';
+                    lines[bandIdx] = 'b=AS:900';
                 } else {
                     const insertAt = lines[mIdx + 1] && lines[mIdx + 1].startsWith('c=') ? mIdx + 2 : mIdx + 1;
-                    lines.splice(insertAt, 0, 'b=AS:2000');
+                    lines.splice(insertAt, 0, 'b=AS:900');
                 }
                 return lines.join('\r\n');
             } catch (_) {
@@ -24799,12 +24801,10 @@
 
         function enforceSmoothVideoEncoding(pc, overrideBitrate, overrideFps, overrideScaleDown) {
             try {
-                const prefs = typeof getVideoCallPrefs === 'function' ? getVideoCallPrefs() : { quality: 'auto', fps: 30 };
-                const dims = typeof getVideoTargetDims === 'function' ? getVideoTargetDims(prefs.quality) : { maxBitrate: 1650000 };
-                const maxFps = Math.max(24, Math.min(_vidCleanActive ? 30 : 60, overrideFps || (_vidCleanActive ? 30 : (prefs.fps || 30))));
-                // Cap startup bitrate gently until initial ping calibration finishes so first IDR keyframe never drops slices
-                const rawTarget = overrideBitrate || (!_vidQualityLocked && _vidCleanActive ? 520000 : (dims.maxBitrate || 1200000));
-                const targetBitrate = Math.min(2000000, Math.max(300000, rawTarget));
+                const maxFps = Math.max(24, Math.min(30, overrideFps || 30));
+                // Smooth 800 kbps target (480 kbps gentle startup until initial ping calibration finishes)
+                const rawTarget = overrideBitrate || (!_vidQualityLocked ? 480000 : 800000);
+                const targetBitrate = Math.min(900000, Math.max(240000, rawTarget));
                 // Clean-Color canvas handles resolution scaling in crisp mod-16 steps, so encoder scale stays 1.0!
                 const scaleDown = _vidCleanActive ? 1.0 : ((overrideScaleDown && overrideScaleDown >= 1.9) ? 2.0 : 1.0);
                 pc.getSenders().forEach(sender => {
@@ -25348,7 +25348,12 @@
                 rv.onresize = revealRemoteVideoWhenReady;
             }
 
-            const pc = new RTCPeerConnection(RTC_CONFIG);
+            const pc = new RTCPeerConnection({
+                ...RTC_CONFIG,
+                bundlePolicy: 'max-bundle',
+                rtcpMuxPolicy: 'require',
+                iceCandidatePoolSize: 10
+            });
             pc.onicecandidate = (ev) => {
                 if (ev.candidate && callId) {
                     const cJson = ev.candidate.toJSON();
@@ -25467,6 +25472,7 @@
                 try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_) {}
             }
             preferHardwareVideoCodecs(pc);
+            enforceSmoothVideoEncoding(pc);
         }
 
         async function initiateVideoCall(peerId, uname) {
