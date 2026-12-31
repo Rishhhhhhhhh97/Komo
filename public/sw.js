@@ -151,10 +151,11 @@ self.addEventListener('fetch', (event) => {
   const path = parsed.pathname || '';
   const sameOrigin = parsed.origin === self.location.origin;
 
-  // Never intercept Socket.IO, uploads, streaming downloads, or mutating/realtime APIs
+  // Never intercept Socket.IO, uploads, streaming downloads, well-known verification, or mutating/realtime APIs
   if (
     sameOrigin &&
-    (path.startsWith('/socket.io/') ||
+    (path.startsWith('/.well-known/') ||
+      path.startsWith('/socket.io/') ||
       path.startsWith('/api/files/') ||
       path.startsWith('/api/music/download') ||
       path.startsWith('/api/push/') ||

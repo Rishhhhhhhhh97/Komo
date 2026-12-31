@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "tech.komochat.app",
+      "sha256_cert_fingerprints": [
+        "F7:F0:CA:B6:C7:D3:9C:66:BD:EB:14:29:55:D0:8D:E8:48:C5:33:98:8B:1B:DA:6F:2A:63:31:7C:4C:9A:C8:11"
+      ]
+    }
+  }
+]
