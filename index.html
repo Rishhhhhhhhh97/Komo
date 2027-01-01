@@ -1527,20 +1527,43 @@
         #content-me {
             padding-bottom: 32px;
         }
-        /* Refined Frosted Call Dialer Controls (GPU-only, crisp touch targets) */
+        /* iOS-26 Liquid Glass Voice Call Screen (Full-bleed blurred avatar + 3x2 circular glass grid) */
+        #call-ui {
+            background: linear-gradient(160deg, #2d3834 0%, #1d262b 48%, #10151b 100%);
+            overflow: hidden;
+        }
+        #call-bg-blur {
+            position: absolute;
+            inset: -12%;
+            width: 124%;
+            height: 124%;
+            object-fit: cover;
+            filter: blur(68px) saturate(1.45) brightness(0.62);
+            transform: scale(1.1);
+            opacity: 0.9;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .call-bg-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(16, 20, 22, 0.34) 0%, rgba(16, 20, 24, 0.16) 42%, rgba(10, 12, 16, 0.54) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
         .op-call-tile {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
             background: transparent;
             border: 0 !important;
             cursor: pointer;
-            padding: 4px 0;
+            padding: 2px 0;
             outline: none !important;
             box-shadow: none !important;
             -webkit-tap-highlight-color: transparent !important;
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.15s cubic-bezier(0.22, 1.25, 0.36, 1);
             user-select: none;
             -webkit-user-select: none;
         }
@@ -1549,24 +1572,27 @@
             box-shadow: none !important;
             border: 0 !important;
         }
-        .op-call-tile:active { transform: scale(0.92); }
+        .op-call-tile:active { transform: scale(0.91); }
         .op-call-circle {
-            width: 62px;
-            height: 62px;
+            width: 72px;
+            height: 72px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.09);
-            border: 1px solid rgba(255, 255, 255, 0.11);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            backdrop-filter: blur(26px) saturate(160%);
+            -webkit-backdrop-filter: blur(26px) saturate(160%);
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 22px;
+            font-size: 27px;
             outline: none !important;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
             -webkit-tap-highlight-color: transparent !important;
-            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+            transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+        }
+        @media (max-width: 370px) {
+            .op-call-circle { width: 64px; height: 64px; font-size: 24px; }
         }
         .op-call-circle:focus, .op-call-circle:focus-visible {
             outline: none !important;
@@ -1574,58 +1600,171 @@
         }
         .op-call-circle.op-active {
             background: #f8fafc !important;
-            border-color: rgba(255, 255, 255, 0.9) !important;
-            color: #0b1411 !important;
+            border-color: #ffffff !important;
+            color: #0f172a !important;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
         }
-        .op-call-circle.op-hold-active {
+        .op-call-circle.op-hold-active,
+        .vid-more-icon-circle.op-hold-active {
             background: #f59e0b !important;
-            border-color: #fbbf24 !important;
+            border-color: #fde68a !important;
             color: #111827 !important;
         }
         .op-call-label {
-            font-size: 11.5px;
+            font-size: 13px;
             font-weight: 500;
-            color: rgba(241, 245, 249, 0.78);
-            letter-spacing: 0.015em;
+            color: rgba(255, 255, 255, 0.92);
+            letter-spacing: 0.01em;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
             user-select: none;
         }
         .op-call-end-btn {
             width: 72px;
             height: 72px;
             border-radius: 9999px;
-            background: #ef4444;
+            background: #ea2d2d;
             color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 28px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            box-shadow: 0 14px 32px rgba(239, 68, 68, 0.34);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+            font-size: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 14px 32px rgba(234, 45, 45, 0.42);
+            transition: transform 0.15s cubic-bezier(0.22, 1.25, 0.36, 1), background-color 0.15s ease;
         }
-        .op-call-end-btn:active { transform: scale(0.92); background: #dc2626; }
+        @media (max-width: 370px) {
+            .op-call-end-btn { width: 64px; height: 64px; font-size: 26px; }
+        }
+        .op-call-end-btn:active { transform: scale(0.91); background: #dc2626; }
         .call-glass-btn {
             width: 44px;
             height: 44px;
             border-radius: 9999px;
-            background: rgba(20, 24, 22, 0.56);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            backdrop-filter: blur(20px) saturate(140%);
-            -webkit-backdrop-filter: blur(20px) saturate(140%);
-            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.26);
+            backdrop-filter: blur(22px) saturate(150%);
+            -webkit-backdrop-filter: blur(22px) saturate(150%);
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
             transition: transform 0.14s ease, background-color 0.16s ease;
         }
-        .call-glass-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18); }
+        .call-glass-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.26); }
         .call-incoming-sheet {
-            background: linear-gradient(180deg, rgba(20, 28, 25, 0.90) 0%, rgba(10, 15, 13, 0.94) 100%);
+            background: linear-gradient(180deg, rgba(36, 40, 56, 0.88) 0%, rgba(18, 22, 32, 0.94) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(30px) saturate(160%);
+            -webkit-backdrop-filter: blur(30px) saturate(160%);
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+        .call-more-popover {
+            background: rgba(20, 26, 32, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(28px) saturate(165%);
+            -webkit-backdrop-filter: blur(28px) saturate(165%);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+            animation: komoPopoverIn 0.2s cubic-bezier(0.22, 1.3, 0.36, 1);
+            transform-origin: bottom center;
+        }
+        @keyframes komoPopoverIn {
+            0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        /* Contact Profile Liquid Glass Sheet (Inspired by iOS 26 Contact Screen) */
+        #modal-user-profile {
+            background: rgba(12, 12, 22, 0.6);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+        }
+        .prof-sheet-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(180deg, #6b687e 0%, #443f60 44%, #1f1b33 82%, #131123 100%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+        .prof-bg-blur {
+            position: absolute;
+            inset: -16%;
+            width: 132%;
+            height: 132%;
+            object-fit: cover;
+            filter: blur(70px) saturate(1.45) brightness(0.68);
+            opacity: 0.72;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .prof-bg-scrim {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(118, 114, 136, 0.22) 0%, rgba(56, 48, 86, 0.42) 48%, rgba(16, 13, 30, 0.88) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .prof-avatar-glass {
+            width: 138px;
+            height: 138px;
+            border-radius: 9999px;
+            border: 2px solid rgba(255, 255, 255, 0.42);
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.36), inset 0 2px 6px rgba(255, 255, 255, 0.32);
+            background: rgba(255, 255, 255, 0.14);
+            object-fit: cover;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.22, 1.3, 0.36, 1);
+        }
+        .prof-avatar-glass:active { transform: scale(0.95); }
+        .prof-action-circle {
+            width: 56px;
+            height: 56px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.16s ease;
+        }
+        .prof-action-circle:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.28); }
+        .prof-action-circle:disabled { opacity: 0.48; }
+        .prof-seg-bar {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.12);
             border: 1px solid rgba(255, 255, 255, 0.14);
-            backdrop-filter: blur(28px) saturate(150%);
-            -webkit-backdrop-filter: blur(28px) saturate(150%);
-            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .prof-seg-btn {
+            padding: 6px 15px;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.78);
+            transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+        }
+        .prof-seg-btn.is-active {
+            background: rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+        }
+        .prof-glass-row {
+            width: 100%;
+            border-radius: 22px;
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.11);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
         }
         #chat-messages {
             min-height: 0;
@@ -2275,42 +2414,111 @@
         @media (min-width: 640px) {
             #vid-local-pip { right: 20px; top: max(98px, calc(env(safe-area-inset-top) + 86px)); width: 156px; height: 214px; border-radius: 24px; }
         }
+        /* Video Call 5-Button Centered Translucent White-Glass Dock (Zero Mobile Overflow!) */
+        #vid-active-controls {
+            box-sizing: border-box;
+        }
         #vid-active-controls .vid-dock-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: auto;
+            max-width: calc(100vw - 24px);
+            padding: 10px 14px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.24);
+            border: 1px solid rgba(255, 255, 255, 0.34);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+            box-sizing: border-box;
+        }
+        #vid-active-controls .vid-dock-btn {
+            width: 46px;
+            height: 46px;
+            min-width: 46px;
+            min-height: 46px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            color: #334155;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+            transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
+        }
+        #vid-active-controls .vid-dock-btn:active { transform: scale(0.9); }
+        #vid-active-controls .vid-dock-btn.is-off {
+            background: rgba(15, 23, 42, 0.86);
+            border-color: rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+        }
+        #vid-active-controls .vid-dock-end {
+            width: 58px;
+            height: 58px;
+            min-width: 58px;
+            min-height: 58px;
+            border-radius: 9999px;
+            flex-shrink: 0;
+            background: #dc2626;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 28px rgba(220, 38, 38, 0.42);
+            transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.16s ease;
+        }
+        #vid-active-controls .vid-dock-end:active { transform: scale(0.9); background: #b91c1c; }
+        @media (max-width: 370px) {
+            #vid-active-controls .vid-dock-pill { gap: 8px; padding: 8px 10px; }
+            #vid-active-controls .vid-dock-btn { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
+            #vid-active-controls .vid-dock-end { width: 52px; height: 52px; min-width: 52px; min-height: 52px; }
+        }
+        @media (min-width: 640px) {
+            #vid-active-controls .vid-dock-pill { gap: 16px; padding: 12px 18px; }
+            #vid-active-controls .vid-dock-btn { width: 50px; height: 50px; min-width: 50px; min-height: 50px; }
+            #vid-active-controls .vid-dock-end { width: 62px; height: 62px; min-width: 62px; min-height: 62px; }
+        }
+        .vid-more-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 6px;
+            border-radius: 16px;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 11px;
+            font-weight: 500;
+            transition: background-color 0.16s ease, transform 0.14s ease;
+        }
+        .vid-more-item:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.12); }
+        .vid-more-icon-circle {
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.18);
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            max-width: calc(100vw - 20px);
-            padding: 8px 10px;
-            border-radius: 999px;
-            background: rgba(15, 20, 18, 0.68);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            backdrop-filter: blur(28px) saturate(160%);
-            -webkit-backdrop-filter: blur(28px) saturate(160%);
-            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            overflow-x: auto;
-            scrollbar-width: none;
+            color: #ffffff;
+            transition: background-color 0.16s ease, color 0.16s ease;
         }
-        #vid-active-controls .vid-dock-pill::-webkit-scrollbar { display: none; }
-        #vid-active-controls .vid-dock-btn {
-            width: 44px !important;
-            height: 44px !important;
-            flex-shrink: 0;
-            background: rgba(255, 255, 255, 0.10);
-            border: 1px solid rgba(255, 255, 255, 0.10);
-            color: #f8fafc;
-            transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
+        .vid-more-item.is-active .vid-more-icon-circle {
+            background: #f8fafc;
+            color: #0f172a;
+            border-color: #ffffff;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
         }
-        #vid-active-controls .vid-dock-end {
-            width: 50px !important;
-            height: 50px !important;
-            flex-shrink: 0;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-        }
-        @media (min-width: 640px) {
-            #vid-active-controls .vid-dock-pill { gap: 10px; padding: 10px 14px; }
-            #vid-active-controls .vid-dock-btn { width: 48px !important; height: 48px !important; }
-            #vid-active-controls .vid-dock-end { width: 54px !important; height: 54px !important; }
+        .vid-more-item.vf-active-btn .vid-more-icon-circle {
+            background: rgba(16, 185, 129, 0.34);
+            border-color: rgba(52, 211, 153, 0.9);
+            color: #6ee7b7;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24);
         }
         #vid-local-video { transform: scaleX(-1); }
         #video-call-ui.is-minimized {
@@ -3173,91 +3381,235 @@
         }
         .meet-ctrl-btn:active { transform: scale(0.91); }
 
-        /* ===== Sleek Compact iOS-Style Dynamic Island (Hairline Glass, GPU-Only 120 FPS) ===== */
+        /* ===== Split OLED Dynamic Island + Detached Companion Bubble + Per-Activity GPU Animations ===== */
         #komo-dynamic-island {
             position: fixed;
-            top: var(--komo-di-top, max(7px, calc(env(safe-area-inset-top, 0px) * 0.22)));
+            top: var(--komo-di-top, max(8px, calc(env(safe-area-inset-top, 0px) * 0.25)));
             left: var(--komo-di-left, 50%);
             transform: translate3d(-50%, 0, 0) scale(1);
             z-index: 1080;
-            width: max-content;
-            max-width: calc(100vw - 20px);
-            border-radius: 9999px;
-            background: rgba(10, 12, 16, 0.84);
-            backdrop-filter: blur(22px) saturate(165%);
-            -webkit-backdrop-filter: blur(22px) saturate(165%);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            color: #ffffff;
-            padding: 0 8px;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
+            gap: 0;
+            width: max-content;
+            max-width: calc(100vw - 18px);
+            background: transparent;
+            color: #ffffff;
             cursor: grab;
-            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+            transition: transform 0.36s cubic-bezier(0.22, 1.32, 0.36, 1), opacity 0.22s ease, gap 0.34s cubic-bezier(0.22, 1.32, 0.36, 1);
             will-change: transform, opacity;
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
+            overflow: visible;
+        }
+        #komo-dynamic-island.has-companion { gap: 8px; }
+        #di-main-pill {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            background: #000000;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            padding: 0 10px;
+            transition: transform 0.32s cubic-bezier(0.22, 1.32, 0.36, 1), height 0.28s cubic-bezier(0.22, 1.25, 0.36, 1), min-width 0.3s cubic-bezier(0.22, 1.25, 0.36, 1), border-radius 0.26s ease, box-shadow 0.26s ease, padding 0.22s ease;
             overflow: hidden;
+            position: relative;
+        }
+        #di-companion-bubble {
+            width: 0;
+            height: 34px;
+            border-radius: 9999px;
+            background: #000000;
+            border: 0 solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            opacity: 0;
+            transform: translate3d(-14px, 0, 0) scale(0.42);
+            transition: width 0.32s cubic-bezier(0.22, 1.32, 0.36, 1), opacity 0.24s ease, transform 0.36s cubic-bezier(0.22, 1.35, 0.36, 1), border-width 0.2s ease;
+            pointer-events: none;
+            flex-shrink: 0;
+        }
+        #komo-dynamic-island.has-companion #di-companion-bubble {
+            width: 34px;
+            opacity: 1;
+            border-width: 1px;
+            transform: translate3d(0, 0, 0) scale(1);
+            pointer-events: auto;
         }
         #komo-dynamic-island.di-dragging {
             transition: none !important;
             animation: none !important;
             cursor: grabbing;
-            transform: translate3d(-50%, 0, 0) scale(1.03);
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
-            border-color: rgba(255, 255, 255, 0.22);
+            transform: translate3d(-50%, 0, 0) scale(1.04);
         }
-        #komo-dynamic-island > * { position: relative; z-index: 1; }
+        #komo-dynamic-island.di-dragging #di-main-pill {
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.68);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
         #komo-dynamic-island.island-idle {
             opacity: 0;
             pointer-events: none;
-            transform: translate3d(-50%, -12px, 0) scale(0.72);
+            transform: translate3d(-50%, -14px, 0) scale(0.7);
         }
+        #komo-dynamic-island.island-toast #di-main-pill {
+            border-radius: 26px;
+            padding: 7px 12px 7px 8px;
+            min-width: min(244px, calc(100vw - 26px));
+            max-width: min(334px, calc(100vw - 20px));
+            min-height: 44px;
+            background: #000000;
+            border-color: rgba(255, 255, 255, 0.14);
+        }
+        #komo-dynamic-island.island-call #di-main-pill,
+        #komo-dynamic-island.island-music #di-main-pill {
+            height: 34px;
+            min-width: 112px;
+            padding: 0 11px;
+            background: #000000;
+        }
+        #komo-dynamic-island.island-call.di-expanded #di-main-pill,
+        #komo-dynamic-island.island-music.di-expanded #di-main-pill {
+            height: 44px;
+            min-width: 176px;
+            padding: 0 8px;
+            border-color: rgba(255, 255, 255, 0.22);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.64), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+        /* Playful Companion Cat Bob in Music Mode (Inspired by Attached Image) */
+        .di-cat-buddy {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #fbbf24;
+            transform-origin: center bottom;
+            animation: komoDiCatBob 1.3s cubic-bezier(0.36, 0, 0.64, 1) infinite;
+        }
+        .di-cat-buddy.paused { animation: none; opacity: 0.6; }
+        @keyframes komoDiCatBob {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-1.8px) rotate(-4deg) scale(1.06); }
+            50% { transform: translateY(0.5px) scale(0.98); }
+            75% { transform: translateY(-1.4px) rotate(4deg) scale(1.04); }
+        }
+        .di-companion-spin {
+            animation: komoDiGentleBreath 2.6s ease-in-out infinite;
+        }
+        .di-companion-spin.paused { animation: none; }
+        @keyframes komoDiGentleBreath {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        /* Distinct Per-Activity GPU Animations */
         #komo-dynamic-island.di-bounce-in {
-            animation: komoDiSpringIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: komoDiSpringIn 0.4s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
         }
         @keyframes komoDiSpringIn {
-            0% { transform: translate3d(-50%, -8px, 0) scale(0.78); opacity: 0.2; }
+            0% { transform: translate3d(-50%, -12px, 0) scale(0.72); opacity: 0; }
+            65% { transform: translate3d(-50%, 2px, 0) scale(1.03); opacity: 1; }
             100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
         }
         #komo-dynamic-island.di-settle {
-            animation: komoDiCuteBounce 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: komoDiCuteBounce 0.32s cubic-bezier(0.22, 1.35, 0.36, 1);
         }
         @keyframes komoDiCuteBounce {
-            0% { transform: translate3d(-50%, 0, 0) scale(0.95); }
+            0% { transform: translate3d(-50%, 0, 0) scale(0.93); }
+            55% { transform: translate3d(-50%, -1px, 0) scale(1.03); }
             100% { transform: translate3d(-50%, 0, 0) scale(1); }
         }
-        #komo-dynamic-island.island-toast {
-            border-radius: 22px;
-            padding: 6px 10px 6px 7px;
-            min-width: min(232px, calc(100vw - 28px));
-            max-width: min(324px, calc(100vw - 24px));
-            background: rgba(12, 14, 18, 0.88);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+        #komo-dynamic-island.di-anim-msg {
+            animation: komoDiMsgPop 0.48s cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
         }
-        /* Sleek slim pill for active call & music */
-        #komo-dynamic-island.island-call,
-        #komo-dynamic-island.island-music {
-            border-radius: 9999px;
-            background: rgba(10, 12, 16, 0.86);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            height: 30px;
-            min-width: 102px;
-            padding: 0 9px;
+        #komo-dynamic-island.di-anim-msg #di-toast-dp,
+        #komo-dynamic-island.di-anim-msg #di-toast-icon-box {
+            animation: komoDiIconNudge 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
         }
-        #komo-dynamic-island.island-call.di-expanded,
-        #komo-dynamic-island.island-music.di-expanded {
-            height: 38px;
-            min-width: 156px;
-            padding: 0 6px;
-            border-color: rgba(255, 255, 255, 0.18);
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        @keyframes komoDiMsgPop {
+            0% { transform: translate3d(-50%, -18px, 0) scale(0.68); opacity: 0; }
+            55% { transform: translate3d(-50%, 4px, 0) scale(1.04); opacity: 1; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes komoDiIconNudge {
+            0% { transform: scale(0.5) rotate(-14deg); }
+            60% { transform: scale(1.12) rotate(6deg); }
+            100% { transform: scale(1) rotate(0); }
+        }
+        #komo-dynamic-island.di-anim-call {
+            animation: komoDiCallRing 0.55s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+        }
+        #komo-dynamic-island.di-anim-call #di-main-pill {
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(16, 185, 129, 0.45);
+        }
+        @keyframes komoDiCallRing {
+            0% { transform: translate3d(-50%, -10px, 0) scale(0.75); opacity: 0; }
+            35% { transform: translate3d(-53%, 0, 0) scale(1.04); opacity: 1; }
+            55% { transform: translate3d(-47%, 0, 0) scale(1.02); }
+            75% { transform: translate3d(-51.5%, 0, 0) scale(1.01); }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-music {
+            animation: komoDiMusicDrop 0.46s cubic-bezier(0.22, 1.34, 0.36, 1) forwards;
+        }
+        @keyframes komoDiMusicDrop {
+            0% { transform: translate3d(-50%, -8px, 0) scaleX(0.66) scaleY(0.82); opacity: 0; }
+            62% { transform: translate3d(-50%, 1px, 0) scaleX(1.04) scaleY(1.02); opacity: 1; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-success {
+            animation: komoDiSuccessPop 0.44s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+        }
+        #komo-dynamic-island.di-anim-success #di-toast-icon {
+            animation: komoDiCheckSpin 0.48s cubic-bezier(0.22, 1.4, 0.36, 1);
+        }
+        @keyframes komoDiSuccessPop {
+            0% { transform: translate3d(-50%, -8px, 0) scale(0.76); opacity: 0; }
+            60% { transform: translate3d(-50%, 0, 0) scale(1.05); opacity: 1; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes komoDiCheckSpin {
+            0% { transform: scale(0.4) rotate(-32deg); opacity: 0.4; }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-error {
+            animation: komoDiErrorShake 0.46s ease-out forwards;
+        }
+        #komo-dynamic-island.di-anim-error #di-main-pill {
+            border-color: rgba(239, 68, 68, 0.52);
+        }
+        @keyframes komoDiErrorShake {
+            0% { transform: translate3d(-50%, -6px, 0) scale(0.85); opacity: 0; }
+            22% { transform: translate3d(-55%, 0, 0) scale(1.02); opacity: 1; }
+            42% { transform: translate3d(-45%, 0, 0) scale(1); }
+            62% { transform: translate3d(-52.5%, 0, 0) scale(1); }
+            82% { transform: translate3d(-48.5%, 0, 0) scale(1); }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-copy {
+            animation: komoDiStampPop 0.34s cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
+        }
+        @keyframes komoDiStampPop {
+            0% { transform: translate3d(-50%, 0, 0) scale(1.14); opacity: 0.2; }
+            55% { transform: translate3d(-50%, 0, 0) scale(0.95); opacity: 1; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-send {
+            animation: komoDiSendSwoop 0.42s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
+        }
+        @keyframes komoDiSendSwoop {
+            0% { transform: translate3d(-50%, 10px, 0) scale(0.82); opacity: 0; }
+            65% { transform: translate3d(-50%, -2px, 0) scale(1.03); opacity: 1; }
+            100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
+        }
+        #komo-dynamic-island.di-anim-info {
+            animation: komoDiSpringIn 0.38s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
         }
         .di-cam-gap {
-            height: 22px;
+            height: 24px;
             min-width: 24px;
             flex-shrink: 0;
             display: inline-flex;
@@ -3270,25 +3622,31 @@
         }
         .di-cam-gap:active { transform: scale(0.94); }
         #di-call-timer {
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: 700;
             line-height: 1;
             letter-spacing: 0.01em;
-            color: rgba(248, 250, 252, 0.92);
+            color: rgba(248, 250, 252, 0.96);
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
         }
         .di-call-dot {
-            width: 6.5px;
-            height: 6.5px;
+            width: 7px;
+            height: 7px;
             border-radius: 9999px;
             background: #22c55e;
-            box-shadow: 0 0 6px rgba(34, 197, 94, 0.72);
+            box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
             flex-shrink: 0;
+            animation: komoDiDotPulse 1.6s ease-in-out infinite;
+        }
+        @keyframes komoDiDotPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(0.75); opacity: 0.65; }
         }
         .di-call-dot.is-muted {
             background: #ef4444;
-            box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+            box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+            animation: none;
         }
         #komo-dynamic-island.island-call:not(.di-expanded) .di-call-exp-ctrl,
         #komo-dynamic-island.island-music:not(.di-expanded) .di-music-exp-ctrl {
@@ -3303,17 +3661,17 @@
             height: 9px;
             border-radius: 9999px;
             background: #141820;
-            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1px 1px 2px rgba(56, 189, 248, 0.22);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 1px 1px 2px rgba(56, 189, 248, 0.25);
             flex-shrink: 0;
         }
         .di-ctrl-btn {
-            width: 26px;
-            height: 26px;
-            min-width: 26px;
-            min-height: 26px;
+            width: 28px;
+            height: 28px;
+            min-width: 28px;
+            min-height: 28px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.12);
             color: #f8fafc;
             display: inline-flex;
             align-items: center;
@@ -3321,7 +3679,7 @@
             line-height: 1;
             padding: 0;
             touch-action: manipulation;
-            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, opacity 0.16s ease;
+            transition: transform 0.18s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.16s ease, opacity 0.16s ease;
         }
         .di-ctrl-btn iconify-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
         .di-ctrl-btn:active { transform: scale(0.95); }
@@ -3352,7 +3710,7 @@
             50% { transform: scaleY(1); opacity: 1; }
         }
         /* Voice Focus Active Pill Styling */
-        .vf-active-btn {
+        .vf-active-btn:not(.vid-more-item) {
             background: rgba(16, 185, 129, 0.28) !important;
             border-color: rgba(52, 211, 153, 0.85) !important;
             color: #6ee7b7 !important;
@@ -5862,71 +6220,76 @@
         <iconify-icon icon="lucide:shield-alert" class="text-xl"></iconify-icon>
     </button>
 
-    <!-- Sleek Compact Dynamic Island (Audio + Video Calls, Music & Notifications) -->
+    <!-- Split OLED Dynamic Island (Main Pill + Detached Companion Bubble) -->
     <div id="komo-dynamic-island" class="island-idle" role="region" aria-live="polite" aria-label="Dynamic Island">
-        <!-- Toast / Notification View -->
-        <div id="di-toast-wrap" class="hidden items-center gap-2 w-full min-w-0 cursor-pointer" onclick="handleDynamicIslandToastClick()">
-            <div class="relative shrink-0">
-                <img id="di-toast-dp" src="" alt="" decoding="async" class="w-6 h-6 rounded-full object-cover bg-emerald-950 border border-white/20 hidden">
-                <div id="di-toast-icon-box" class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center">
-                    <iconify-icon id="di-toast-icon" icon="lucide:check" class="text-[13px]"></iconify-icon>
+        <div id="di-main-pill">
+            <!-- Toast / Notification View -->
+            <div id="di-toast-wrap" class="hidden items-center gap-2.5 w-full min-w-0 cursor-pointer" onclick="handleDynamicIslandToastClick()">
+                <div class="relative shrink-0">
+                    <img id="di-toast-dp" src="" alt="" decoding="async" class="w-7 h-7 rounded-full object-cover bg-slate-900 border border-white/20 hidden">
+                    <div id="di-toast-icon-box" class="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center">
+                        <iconify-icon id="di-toast-icon" icon="lucide:check" class="text-[14px]"></iconify-icon>
+                    </div>
                 </div>
-            </div>
-            <div class="flex-1 min-w-0 pr-0.5">
-                <div class="flex items-center gap-1 min-w-0">
-                    <span id="di-toast-title" class="font-semibold text-[11.5px] text-white truncate leading-tight">Notification</span>
-                    <span id="di-toast-bt" class="hidden inline-flex items-center shrink-0"></span>
+                <div class="flex-1 min-w-0 pr-0.5">
+                    <div class="flex items-center gap-1 min-w-0">
+                        <span id="di-toast-title" class="font-semibold text-[12px] text-white truncate leading-tight">Notification</span>
+                        <span id="di-toast-bt" class="hidden inline-flex items-center shrink-0"></span>
+                    </div>
+                    <p id="di-toast-msg" class="text-[10.5px] text-slate-300 truncate leading-tight"></p>
                 </div>
-                <p id="di-toast-msg" class="text-[10.5px] text-slate-300 truncate leading-tight"></p>
+                <button type="button" onclick="event.stopPropagation(); closeToast(false);" class="w-6 h-6 rounded-full text-slate-400 hover:text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform" aria-label="Dismiss">
+                    <iconify-icon icon="lucide:x" class="text-[12px]"></iconify-icon>
+                </button>
             </div>
-            <button type="button" onclick="event.stopPropagation(); closeToast(false);" class="w-5 h-5 rounded-full text-slate-400 hover:text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform" aria-label="Dismiss">
-                <iconify-icon icon="lucide:x" class="text-[11px]"></iconify-icon>
-            </button>
+
+            <!-- Slim Active Call Pill (Tap to reopen call) -->
+            <div id="di-call-wrap" class="hidden items-center justify-between gap-2.5 w-full min-w-0" onclick="window.handleDynamicIslandCallTap();">
+                <button type="button" id="di-mute-btn" onclick="event.stopPropagation(); toggleActiveIslandMute();" class="di-ctrl-btn di-call-exp-ctrl" aria-label="Toggle mute">
+                    <iconify-icon id="di-mute-icon" icon="lucide:mic" class="text-[13px]"></iconify-icon>
+                </button>
+                <span id="di-call-live-dot" class="di-call-dot di-call-compact-only" aria-hidden="true"></span>
+
+                <button type="button" onclick="event.stopPropagation(); expandActiveIslandCall();" class="di-cam-gap cursor-pointer" aria-label="Return to active call">
+                    <img id="di-call-dp" src="" alt="" class="hidden">
+                    <span id="di-call-mode-icon" class="hidden"></span>
+                    <span id="di-call-name" class="hidden"></span>
+                    <span id="di-call-bt" class="hidden"></span>
+                    <span id="di-call-sub" class="hidden"></span>
+                    <span id="di-call-timer">0:00</span>
+                    <span class="di-iphone-lens di-call-exp-ctrl" aria-hidden="true"></span>
+                </button>
+
+                <div id="di-call-wave" class="mini-wave di-call-compact-only" aria-hidden="true"><span></span><span></span><span></span></div>
+                <button type="button" onclick="event.stopPropagation(); endActiveIslandCall();" class="di-ctrl-btn di-call-exp-ctrl !bg-red-500 hover:!bg-red-600 !border-red-400/35 !text-white" aria-label="End call">
+                    <iconify-icon icon="lucide:phone-off" class="text-[13px]"></iconify-icon>
+                </button>
+            </div>
+
+            <!-- Slim Active Music Pill with Playful Companion Buddy -->
+            <div id="di-music-wrap" class="hidden items-center justify-between gap-2.5 w-full min-w-0" onclick="window.handleDynamicIslandMusicTap();">
+                <button type="button" id="di-music-play-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmTogglePlay === 'function') window.kmTogglePlay(); if(typeof window.scheduleDynamicIslandMusicCollapse === 'function') window.scheduleDynamicIslandMusicCollapse(4000);" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Play or pause">
+                    <iconify-icon id="di-music-play-icon" icon="lucide:pause" class="text-[13px]"></iconify-icon>
+                </button>
+                <span id="di-music-buddy" class="di-cat-buddy di-music-compact-only shrink-0" aria-hidden="true">
+                    <svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor"><path d="M2 2h2v2H2V2zm8 0h2v2h-2V2zM1 4h12v6H1V4zm2 2h1v1H3V6zm7 0h1v1h-1V6zM5 8h4v1H5V8zm8-1h2v3h-2V7zm-11 3h2v2H2v-2zm8 0h2v2h-2v-2z"/></svg>
+                </span>
+                <button type="button" onclick="event.stopPropagation(); window.handleDynamicIslandMusicArtTap();" class="di-music-exp-ctrl relative shrink-0 cursor-pointer flex items-center justify-center active:scale-95 transition-transform" aria-label="Album art">
+                    <img id="di-music-art-exp" src="" alt="" decoding="async" class="w-6 h-6 rounded-[7px] object-cover border border-white/15 bg-black">
+                </button>
+                <span id="di-music-title" class="hidden"></span>
+                <span id="di-music-artist" class="hidden"></span>
+                <div id="di-music-wave" class="mini-wave di-music-compact-only shrink-0" aria-hidden="true"><span></span><span></span><span></span></div>
+                <button type="button" id="di-music-close-btn" onclick="event.stopPropagation(); komoHaptic('light'); if(typeof window.kmDismissMusic === 'function') window.kmDismissMusic(); else window.syncDynamicIslandMusic && window.syncDynamicIslandMusic({ active: false });" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Close music">
+                    <iconify-icon icon="lucide:x" class="text-[13px]"></iconify-icon>
+                </button>
+            </div>
         </div>
 
-        <!-- Slim Active Call Pill (Tap to expand Mute / End) -->
-        <div id="di-call-wrap" class="hidden items-center justify-between gap-2 w-full min-w-0" onclick="window.handleDynamicIslandCallTap();">
-            <!-- Expanded LEFT: Mute button -->
-            <button type="button" id="di-mute-btn" onclick="event.stopPropagation(); toggleActiveIslandMute();" class="di-ctrl-btn di-call-exp-ctrl" aria-label="Toggle mute">
-                <iconify-icon id="di-mute-icon" icon="lucide:mic" class="text-[12.5px]"></iconify-icon>
-            </button>
-            <!-- Compact LEFT: Live dot -->
-            <span id="di-call-live-dot" class="di-call-dot di-call-compact-only" aria-hidden="true"></span>
-
-            <!-- Center compact timer / lens (tap to reopen full call) -->
-            <button type="button" onclick="event.stopPropagation(); expandActiveIslandCall();" class="di-cam-gap cursor-pointer" aria-label="Return to active call">
-                <img id="di-call-dp" src="" alt="" class="hidden">
-                <span id="di-call-mode-icon" class="hidden"></span>
-                <span id="di-call-name" class="hidden"></span>
-                <span id="di-call-bt" class="hidden"></span>
-                <span id="di-call-sub" class="hidden"></span>
-                <span id="di-call-timer">0:00</span>
-                <span class="di-iphone-lens di-call-exp-ctrl" aria-hidden="true"></span>
-            </button>
-
-            <!-- Compact RIGHT: Slim hairline audio waveform -->
-            <div id="di-call-wave" class="mini-wave di-call-compact-only" aria-hidden="true"><span></span><span></span><span></span></div>
-            <!-- Expanded RIGHT: End Call button -->
-            <button type="button" onclick="event.stopPropagation(); endActiveIslandCall();" class="di-ctrl-btn di-call-exp-ctrl !bg-red-500 hover:!bg-red-600 !border-red-400/35 !text-white" aria-label="End call">
-                <iconify-icon icon="lucide:phone-off" class="text-[12.5px]"></iconify-icon>
-            </button>
-        </div>
-
-        <!-- Slim Active Music Pill (Tap to expand Play/Pause & Close, Double-tap Next) -->
-        <div id="di-music-wrap" class="hidden items-center justify-between gap-2 w-full min-w-0" onclick="window.handleDynamicIslandMusicTap();">
-            <button type="button" id="di-music-play-btn" onclick="event.stopPropagation(); komoHaptic('tap'); if(typeof window.kmTogglePlay === 'function') window.kmTogglePlay(); if(typeof window.scheduleDynamicIslandMusicCollapse === 'function') window.scheduleDynamicIslandMusicCollapse(4000);" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Play or pause">
-                <iconify-icon id="di-music-play-icon" icon="lucide:pause" class="text-[12.5px]"></iconify-icon>
-            </button>
-            <button type="button" onclick="event.stopPropagation(); window.handleDynamicIslandMusicArtTap();" class="relative shrink-0 cursor-pointer flex items-center justify-center active:scale-95 transition-transform" aria-label="Album art">
-                <img id="di-music-art" src="" alt="" decoding="async" class="w-5 h-5 rounded-[6px] object-cover border border-white/15 bg-black">
-            </button>
-            <span id="di-music-title" class="hidden"></span>
-            <span id="di-music-artist" class="hidden"></span>
-            <div id="di-music-wave" class="mini-wave di-music-compact-only shrink-0" aria-hidden="true"><span></span><span></span><span></span></div>
-            <button type="button" id="di-music-close-btn" onclick="event.stopPropagation(); komoHaptic('light'); if(typeof window.kmDismissMusic === 'function') window.kmDismissMusic(); else window.syncDynamicIslandMusic && window.syncDynamicIslandMusic({ active: false });" class="di-ctrl-btn di-music-exp-ctrl" aria-label="Close music">
-                <iconify-icon icon="lucide:x" class="text-[12.5px]"></iconify-icon>
-            </button>
-        </div>
+        <!-- Detached Right Companion Bubble (Album Art / Active Call Avatar) -->
+        <button type="button" id="di-companion-bubble" onclick="event.stopPropagation(); if(document.getElementById('komo-dynamic-island')?.classList.contains('island-music')){ window.handleDynamicIslandMusicArtTap(); } else if(typeof expandActiveIslandCall==='function'){ expandActiveIslandCall(); }" aria-label="Live activity details">
+            <img id="di-music-art" src="" alt="" decoding="async" class="di-companion-spin w-6 h-6 rounded-[7px] object-cover bg-slate-900">
+        </button>
     </div>
 
     <!-- Ban Screen -->
@@ -7888,117 +8251,116 @@
         </div>
     </div>
 
-    <!-- Full-Screen Voice Call UI (Refined Dark Frosted Glass) -->
-    <div id="call-ui" class="fixed inset-0 z-[260] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: radial-gradient(ellipse 90% 52% at 50% 24%, rgba(16, 185, 129, 0.14) 0%, rgba(11, 20, 17, 0.96) 58%, #050807 100%);">
+    <!-- Full-Screen iOS-26 Liquid Glass Voice Call Screen -->
+    <div id="call-ui" class="fixed inset-0 z-[260] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" onclick="if(!event.target.closest('#call-more-sheet,#call-more-btn')) { const ms=document.getElementById('call-more-sheet'); if(ms) ms.classList.add('hidden'); }">
         <!-- Real WebRTC remote audio output -->
         <audio id="call-remote-audio" autoplay playsinline class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></audio>
-        <img id="call-bg-blur" src="" alt="" class="hidden">
+        <img id="call-bg-blur" src="" alt="" aria-hidden="true">
+        <div class="call-bg-scrim" aria-hidden="true"></div>
 
-        <!-- Top Dialer Bar -->
-        <div class="relative z-20 w-full max-w-md flex items-center justify-between pt-[max(env(safe-area-inset-top),8px)]">
-            <button type="button" onclick="minimizeCallUI()" class="call-glass-btn" aria-label="Minimize call" title="Minimize call">
-                <iconify-icon icon="lucide:chevron-down" class="text-xl"></iconify-icon>
+        <!-- Top Centered Call Header (Timer above Bold Caller Name + Subtle Minimize) -->
+        <div class="relative z-20 w-full max-w-md flex items-start justify-between pt-[max(env(safe-area-inset-top),10px)]">
+            <button type="button" id="btn-voice-os-pip" onclick="toggleVoiceCallPip()" class="call-glass-btn shrink-0" aria-label="Picture-in-Picture" title="Pop out Voice Call PiP">
+                <iconify-icon icon="lucide:picture-in-picture-2" class="text-base"></iconify-icon>
             </button>
-            <div class="text-[11px] font-medium text-white/60 tracking-[0.12em] uppercase">Kōmō Voice</div>
-            <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="btn-voice-os-pip" onclick="toggleVoiceCallPip()" class="call-glass-btn" aria-label="Picture-in-Picture" title="Pop out Voice Call PiP">
-                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-base"></iconify-icon>
-                </button>
-                <div id="call-quality-badge" class="hidden text-[11px] font-semibold text-emerald-300/90 items-center gap-1 tabular-nums">
-                    <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
-                    <span id="call-quality-text">HD</span>
+            <div class="flex-1 min-w-0 flex flex-col items-center text-center px-2 pt-0.5">
+                <div class="flex items-center justify-center gap-2">
+                    <p id="call-subtitle" class="text-white/75 text-[16px] font-medium tabular-nums">Calling...</p>
+                    <div id="call-quality-badge" class="hidden text-[11px] font-semibold text-emerald-200 items-center gap-1 tabular-nums">
+                        <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
+                        <span id="call-quality-text">HD</span>
+                    </div>
                 </div>
+                <div class="flex items-center justify-center gap-2 max-w-full mt-0.5">
+                    <h2 id="call-title" class="text-white text-[30px] sm:text-[34px] font-bold tracking-tight truncate drop-shadow-sm">Caller</h2>
+                    <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
+                </div>
+                <p id="call-enterprise-label" class="hidden text-xs font-medium text-white/75 truncate mt-0.5"></p>
             </div>
+            <button type="button" onclick="minimizeCallUI()" class="call-glass-btn shrink-0" aria-label="Minimize call" title="Minimize call">
+                <iconify-icon icon="lucide:chevron-left" class="text-xl"></iconify-icon>
+            </button>
         </div>
         <!-- Hidden canvas + video backing real OS-level Voice Call Picture-in-Picture -->
         <canvas id="voice-pip-canvas" width="360" height="220" class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></canvas>
         <video id="voice-pip-video" autoplay playsinline webkit-playsinline muted class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></video>
 
-        <!-- Caller Header + Crisp Circular Avatar -->
-        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-6">
-            <div id="call-avatar-wrap" class="call-avatar-wrap is-ringing">
+        <!-- Clean Atmospheric Center (Avatar + Optional DTMF Keypad) -->
+        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-5">
+            <div id="call-avatar-wrap" class="call-avatar-wrap compact is-ringing opacity-95">
                 <div class="call-pulse-ring call-avatar-ring"></div>
                 <div class="call-pulse-ring call-avatar-ring ring-b"></div>
                 <img id="call-avatar" src="" alt="Caller avatar" class="call-avatar-img">
             </div>
 
-            <div class="flex flex-col items-center gap-1.5 px-4 max-w-full">
-                <div class="flex items-center justify-center gap-2 max-w-full">
-                    <h2 id="call-title" class="text-white text-[28px] sm:text-[32px] font-semibold tracking-tight truncate">Caller</h2>
-                    <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
-                </div>
-                <p id="call-enterprise-label" class="hidden text-xs font-medium text-emerald-300/90 truncate"></p>
-                <p id="call-subtitle" class="text-white/65 text-[15px] font-medium tabular-nums">Calling...</p>
-            </div>
-
-            <!-- In-Call DTMF Keypad (Toggled by Keypad tile) -->
-            <div id="call-dtmf-pad" class="hidden mt-1 rounded-3xl p-4 w-full max-w-[264px] bg-white/[0.06] backdrop-blur-2xl border border-white/12 shadow-2xl">
+            <!-- In-Call DTMF Keypad (Toggled by Keypad circle) -->
+            <div id="call-dtmf-pad" class="hidden mt-1 rounded-[28px] p-4 w-full max-w-[264px] bg-black/45 backdrop-blur-2xl border border-white/20 shadow-2xl">
                 <div id="call-dtmf-display" class="text-center text-lg font-semibold text-white tracking-[0.2em] min-h-[26px] mb-2.5 tabular-nums"></div>
                 <div class="grid grid-cols-3 gap-2">
-                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">1</button>
-                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">2</button>
-                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">3</button>
-                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">4</button>
-                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">5</button>
-                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">6</button>
-                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">7</button>
-                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">8</button>
-                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">9</button>
-                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">*</button>
-                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">0</button>
-                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">#</button>
+                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">1</button>
+                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">2</button>
+                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">3</button>
+                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">4</button>
+                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">5</button>
+                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">6</button>
+                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">7</button>
+                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">8</button>
+                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">9</button>
+                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">*</button>
+                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">0</button>
+                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/[0.12] active:bg-white/28 rounded-2xl h-11 font-medium text-lg text-white transition-colors">#</button>
                 </div>
             </div>
         </div>
 
         <!-- Incoming Call Controls -->
-        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-[max(env(safe-area-inset-bottom),20px)]">
+        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-[max(env(safe-area-inset-bottom),24px)]">
             <div class="flex flex-col items-center gap-2.5">
                 <button type="button" onclick="declineIncomingCall()" class="op-call-end-btn" aria-label="Decline call">
                     <iconify-icon icon="lucide:phone-off"></iconify-icon>
                 </button>
-                <span class="text-xs font-medium text-white/75">Decline</span>
+                <span class="op-call-label">Decline</span>
             </div>
             <div class="flex flex-col items-center gap-2.5">
-                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-[28px] border border-white/15 shadow-[0_14px_32px_rgba(16,185,129,0.36)] transition-transform active:scale-92" aria-label="Accept call">
+                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-[30px] border border-white/22 shadow-[0_14px_32px_rgba(16,185,129,0.4)] transition-transform active:scale-92" aria-label="Accept call">
                     <iconify-icon icon="lucide:phone"></iconify-icon>
                 </button>
-                <span class="text-xs font-medium text-white/75">Accept</span>
+                <span class="op-call-label">Accept</span>
             </div>
         </div>
 
-        <!-- Active / Outgoing Call Controls (Balanced 3x2 Frosted Grid) -->
-        <div id="call-active-controls" class="relative z-20 w-full max-w-[336px] flex flex-col items-center gap-7 pb-[max(env(safe-area-inset-bottom),16px)]">
-            <div class="grid grid-cols-3 gap-x-6 gap-y-5 w-full">
-                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallMute()">
-                    <span id="call-mute-wrap" class="op-call-circle">
-                        <iconify-icon id="call-mute-icon" icon="lucide:mic"></iconify-icon>
-                    </span>
-                    <span class="op-call-label">Mute</span>
-                </button>
-                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallKeypad()">
-                    <span id="call-keypad-wrap" class="op-call-circle">
-                        <iconify-icon id="call-keypad-icon" icon="lucide:grid-3x3"></iconify-icon>
-                    </span>
-                    <span class="op-call-label">Keypad</span>
-                </button>
+        <!-- Active / Outgoing Call Controls (iOS 26 Exact 3x2 Circular Glass Grid — Red End Centered!) -->
+        <div id="call-active-controls" class="relative z-20 w-full max-w-[330px] flex flex-col items-center pb-[max(env(safe-area-inset-bottom),18px)]">
+            <!-- Expandable More Sheet (Hold, Add, Voice Focus) -->
+            <div id="call-more-sheet" class="hidden absolute bottom-[calc(100%+14px)] left-0 right-0 mx-auto w-[264px] rounded-[26px] p-3 call-more-popover z-30">
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" class="vid-more-item" onclick="toggleCallHold(); document.getElementById('call-more-sheet')?.classList.add('hidden');">
+                        <span id="call-hold-wrap" class="vid-more-icon-circle">
+                            <iconify-icon id="call-hold-icon" icon="lucide:pause" class="text-lg"></iconify-icon>
+                        </span>
+                        <span id="call-hold-label">Hold</span>
+                    </button>
+                    <button type="button" class="vid-more-item" onclick="openConferenceInviteModal(); document.getElementById('call-more-sheet')?.classList.add('hidden');">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:user-plus" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>Add</span>
+                    </button>
+                    <button type="button" id="call-voice-focus-btn" class="vid-more-item" onclick="toggleVoiceFocusMode();" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:audio-lines" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>Focus</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-x-5 gap-y-6 w-full place-items-center">
                 <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallSpeaker()">
                     <span id="call-speaker-wrap" class="op-call-circle">
                         <iconify-icon id="call-speaker-icon" icon="lucide:volume-2"></iconify-icon>
                     </span>
                     <span class="op-call-label">Speaker</span>
-                </button>
-                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallHold()">
-                    <span id="call-hold-wrap" class="op-call-circle">
-                        <iconify-icon id="call-hold-icon" icon="lucide:pause"></iconify-icon>
-                    </span>
-                    <span id="call-hold-label" class="op-call-label">Hold</span>
-                </button>
-                <button type="button" class="op-call-tile focus:outline-none" onclick="openConferenceInviteModal()">
-                    <span class="op-call-circle">
-                        <iconify-icon icon="lucide:user-plus"></iconify-icon>
-                    </span>
-                    <span class="op-call-label">Add</span>
                 </button>
                 <button type="button" class="op-call-tile focus:outline-none" onclick="switchVoiceCallToVideo()">
                     <span class="op-call-circle">
@@ -8006,15 +8368,29 @@
                     </span>
                     <span class="op-call-label">Video</span>
                 </button>
-            </div>
-
-            <div class="flex items-center gap-4">
-                <button type="button" id="call-voice-focus-btn" onclick="toggleVoiceFocusMode()" class="h-12 px-4 rounded-full bg-white/[0.08] border border-white/12 backdrop-blur-xl text-white/90 text-xs font-medium flex items-center gap-1.5 bouncy-tap" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
-                    <iconify-icon icon="lucide:audio-lines" class="text-base"></iconify-icon>
-                    <span>Focus</span>
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallMute()">
+                    <span id="call-mute-wrap" class="op-call-circle">
+                        <iconify-icon id="call-mute-icon" icon="lucide:mic"></iconify-icon>
+                    </span>
+                    <span class="op-call-label">Mute</span>
                 </button>
-                <button type="button" onclick="endCall()" class="op-call-end-btn" aria-label="End call">
-                    <iconify-icon icon="lucide:phone-off"></iconify-icon>
+                <button type="button" id="call-more-btn" class="op-call-tile focus:outline-none" onclick="toggleCallMoreSheet()">
+                    <span class="op-call-circle">
+                        <iconify-icon icon="lucide:more-horizontal"></iconify-icon>
+                    </span>
+                    <span class="op-call-label">More</span>
+                </button>
+                <button type="button" class="op-call-tile focus:outline-none" onclick="endCall()" aria-label="End call">
+                    <span class="op-call-end-btn">
+                        <iconify-icon icon="lucide:phone-off"></iconify-icon>
+                    </span>
+                    <span class="op-call-label opacity-0 pointer-events-none select-none">End</span>
+                </button>
+                <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallKeypad()">
+                    <span id="call-keypad-wrap" class="op-call-circle">
+                        <iconify-icon id="call-keypad-icon" icon="lucide:grid-3x3"></iconify-icon>
+                    </span>
+                    <span class="op-call-label">Keypad</span>
                 </button>
             </div>
         </div>
@@ -8806,7 +9182,7 @@
     </div>
 
     <!-- Fullscreen Frosted-Glass HD Video Call UI -->
-    <div id="video-call-ui" class="hidden">
+    <div id="video-call-ui" class="hidden" onclick="if(!event.target.closest('#vid-more-menu,#vid-more-btn')) { const vm=document.getElementById('vid-more-menu'); if(vm) vm.classList.add('hidden'); }">
         <video id="vid-remote-video" autoplay playsinline webkit-playsinline class="w-full h-full object-cover bg-[#060908] opacity-0 transition-opacity duration-300 ease-out"></video>
         <div id="vid-remote-placeholder" class="absolute inset-0 flex flex-col items-center justify-center gap-6" style="background: radial-gradient(ellipse 90% 52% at 50% 34%, rgba(16, 185, 129, 0.14) 0%, rgba(10, 18, 15, 0.96) 60%, #050807 100%);">
             <div id="vid-avatar-wrap" class="call-avatar-wrap compact is-ringing">
@@ -8877,29 +9253,53 @@
             </div>
         </div>
 
-        <!-- Active Video Call Controls (Floating Frosted-Glass Pill Dock) -->
-        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-3 pt-10 bg-gradient-to-t from-black/78 via-black/32 to-transparent flex items-center justify-center z-20" style="padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));">
+        <!-- Active Video Call Controls (Centered 5-Button Translucent White-Glass Dock — Red End Dead Center!) -->
+        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-3 pt-10 bg-gradient-to-t from-black/55 via-black/18 to-transparent flex flex-col items-center justify-end z-20" style="padding-bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));">
+            <!-- Expandable More Menu (Flip, Clean Color, Voice Focus, PiP) -->
+            <div id="vid-more-menu" class="hidden mb-3 w-[286px] rounded-[26px] p-3 call-more-popover">
+                <div class="grid grid-cols-4 gap-1">
+                    <button type="button" class="vid-more-item" onclick="flipVideoCamera(); document.getElementById('vid-more-menu')?.classList.add('hidden');">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:switch-camera" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>Flip</span>
+                    </button>
+                    <button type="button" id="vid-clean-btn" class="vid-more-item" onclick="toggleCleanColorMode();" aria-label="Toggle Clean Color Fix" title="Clean Color Mode">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:shield-check" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>Color</span>
+                    </button>
+                    <button type="button" id="vid-vf-btn" class="vid-more-item" onclick="toggleVoiceFocusMode();" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:audio-lines" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>Focus</span>
+                    </button>
+                    <button type="button" class="vid-more-item" onclick="triggerVideoCallPip(); document.getElementById('vid-more-menu')?.classList.add('hidden');">
+                        <span class="vid-more-icon-circle">
+                            <iconify-icon icon="lucide:picture-in-picture-2" class="text-lg"></iconify-icon>
+                        </span>
+                        <span>PiP</span>
+                    </button>
+                </div>
+            </div>
+
             <div class="vid-dock-pill">
-                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Mute">
-                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-[19px] sm:text-xl"></iconify-icon>
+                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="vid-dock-btn" aria-label="Toggle camera">
+                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-[20px]"></iconify-icon>
                 </button>
-                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle camera">
-                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-[19px] sm:text-xl"></iconify-icon>
+                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="vid-dock-btn" aria-label="Mute">
+                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-[20px]"></iconify-icon>
                 </button>
-                <button type="button" onclick="flipVideoCamera()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Flip camera">
-                    <iconify-icon icon="lucide:refresh-cw" class="text-[17px] sm:text-lg"></iconify-icon>
+                <button type="button" onclick="endVideoCall(false)" class="vid-dock-end" aria-label="End video call">
+                    <iconify-icon icon="lucide:phone-off" class="text-[24px]"></iconify-icon>
                 </button>
-                <button type="button" id="vid-clean-btn" onclick="toggleCleanColorMode()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle Clean Color Fix" title="Clean Color Mode">
-                    <iconify-icon icon="lucide:shield-check" class="text-[17px] sm:text-lg"></iconify-icon>
+                <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn" aria-label="Add to conference">
+                    <iconify-icon icon="lucide:user-plus" class="text-[19px]"></iconify-icon>
                 </button>
-                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
-                    <iconify-icon icon="lucide:audio-lines" class="text-[17px] sm:text-lg"></iconify-icon>
-                </button>
-                <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Add to conference">
-                    <iconify-icon icon="lucide:user-plus" class="text-[17px] sm:text-lg"></iconify-icon>
-                </button>
-                <button type="button" onclick="endVideoCall(false)" class="vid-dock-end rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-[0_10px_26px_rgba(239,68,68,0.38)] bouncy-tap" aria-label="End video call">
-                    <iconify-icon icon="lucide:phone-off" class="text-xl sm:text-2xl"></iconify-icon>
+                <button type="button" id="vid-more-btn" onclick="toggleVideoMoreMenu()" class="vid-dock-btn" aria-label="More options">
+                    <iconify-icon icon="lucide:more-horizontal" class="text-[20px]"></iconify-icon>
                 </button>
             </div>
         </div>
@@ -9022,57 +9422,103 @@
         <p class="text-white/60 text-xs mt-6 text-center px-6">Drag to move, pinch to zoom. Profile pictures are saved as a circle.</p>
     </div>
 
-    <!-- User Profile Detail Modal (Tap DP anywhere to inspect details) -->
-    <div id="modal-user-profile" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-[350] hidden items-end sm:items-center justify-center p-4" onclick="if(event.target===this) closeUserProfile()">
-        <div class="glass-card-static bg-white/95 w-full max-w-md rounded-[30px] p-6 shadow-2xl space-y-4 fade-in-up max-h-[88vh] overflow-y-auto hide-scroll">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3.5 min-w-0">
-                    <img id="prof-dp" src="" alt="User avatar" onclick="openImagePreview(this.src)" class="w-16 h-16 rounded-full object-cover border-2 border-white shadow-md bg-emerald-50 cursor-pointer shrink-0">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <h3 id="prof-name" class="text-xl font-bold text-slate-900 truncate">User</h3>
+    <!-- User Profile Liquid Glass Sheet (Inspired by iOS 26 Contact Screen) -->
+    <div id="modal-user-profile" class="fixed inset-0 z-[350] hidden items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) closeUserProfile()">
+        <div class="prof-sheet-card w-full max-w-md rounded-t-[36px] sm:rounded-[38px] text-white shadow-2xl fade-in-up max-h-[92dvh] flex flex-col">
+            <img id="prof-bg-blur" src="" alt="" aria-hidden="true" class="prof-bg-blur">
+            <div class="prof-bg-scrim" aria-hidden="true"></div>
+
+            <!-- Scrollable Content -->
+            <div class="relative z-10 overflow-y-auto hide-scroll px-5 pb-8 pt-[max(18px,env(safe-area-inset-top))] space-y-5">
+                <!-- Top-left Back Chevron -->
+                <div class="flex items-center justify-between">
+                    <button type="button" onclick="closeUserProfile()" class="call-glass-btn" aria-label="Close">
+                        <iconify-icon icon="lucide:chevron-left" class="text-xl"></iconify-icon>
+                    </button>
+                    <span id="prof-device-badge" class="hidden inline-flex items-center shrink-0"></span>
+                </div>
+
+                <!-- Large Centered Circular Glass Avatar + Name -->
+                <div class="flex flex-col items-center text-center gap-3 pt-1">
+                    <img id="prof-dp" src="" alt="User avatar" onclick="openImagePreview(this.src)" class="prof-avatar-glass">
+                    <div class="space-y-1 max-w-full px-2">
+                        <p id="prof-meta-line" class="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-white/75 truncate">PERSONAL ACCOUNT</p>
+                        <div class="flex items-center justify-center gap-2 max-w-full">
+                            <h3 id="prof-name" class="text-[30px] sm:text-[34px] font-bold tracking-tight text-white truncate">User</h3>
                             <span id="prof-bluetick" class="hidden inline-flex items-center shrink-0"></span>
-                            <span id="prof-device-badge" class="hidden inline-flex items-center shrink-0"></span>
                         </div>
-                        <p id="prof-enterprise" class="hidden text-xs font-semibold text-sky-600 truncate"></p>
-                        <button type="button" onclick="copyProfileKomoId()" class="text-xs font-semibold text-emerald-700 hover:underline mt-0.5 flex items-center gap-1 tabular-nums">
-                            <span id="prof-id">komo_0000</span>
-                            <iconify-icon icon="lucide:copy" class="text-[11px]"></iconify-icon>
-                        </button>
+                        <p id="prof-enterprise" class="hidden text-xs font-semibold text-sky-200 truncate"></p>
                     </div>
                 </div>
-                <button type="button" onclick="closeUserProfile()" class="w-9 h-9 rounded-full glass-btn flex items-center justify-center shrink-0" aria-label="Close">
-                    <iconify-icon icon="lucide:x" class="text-base"></iconify-icon>
-                </button>
-            </div>
 
-            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/60 space-y-1">
-                <span class="text-[10.5px] font-bold uppercase tracking-wide text-emerald-700">About / Bio</span>
-                <p id="prof-bio" class="text-sm text-slate-700 leading-relaxed">Hey there! I am using Kōmō.</p>
-            </div>
+                <!-- 4 Centered Circular Frosted Quick Actions -->
+                <div class="flex items-center justify-center gap-4 pt-1">
+                    <button type="button" id="prof-btn-chat" class="prof-action-circle" aria-label="Message" title="Message">
+                        <iconify-icon icon="lucide:message-circle"></iconify-icon>
+                    </button>
+                    <button type="button" id="prof-btn-call" class="prof-action-circle" aria-label="Voice Call" title="Voice Call">
+                        <iconify-icon icon="lucide:phone"></iconify-icon>
+                    </button>
+                    <button type="button" id="prof-btn-video" class="prof-action-circle" aria-label="Video Call" title="Video Call">
+                        <iconify-icon icon="lucide:video"></iconify-icon>
+                    </button>
+                    <button type="button" id="prof-btn-add" class="prof-action-circle" aria-label="Add Contact" title="Add Contact">
+                        <iconify-icon icon="lucide:user-plus"></iconify-icon>
+                    </button>
+                </div>
 
-            <div id="prof-socials-box" class="hidden space-y-2">
-                <div class="text-[10.5px] font-bold uppercase tracking-wide text-slate-500 px-1">Social Links</div>
-                <div id="prof-socials-list" class="grid grid-cols-2 gap-2"></div>
-            </div>
+                <!-- Segmented Frosted Pill Tabs -->
+                <div class="flex justify-center pt-1">
+                    <div class="prof-seg-bar">
+                        <button type="button" id="prof-tab-details" onclick="switchProfileTab('details')" class="prof-seg-btn is-active">Details</button>
+                        <button type="button" id="prof-tab-socials" onclick="switchProfileTab('socials')" class="prof-seg-btn">Socials</button>
+                        <button type="button" id="prof-tab-actions" onclick="switchProfileTab('actions')" class="prof-seg-btn">Actions</button>
+                    </div>
+                </div>
 
-            <div id="prof-meta-line" class="text-xs text-slate-500 px-1"></div>
+                <!-- Tab Panels -->
+                <div id="prof-panel-details" class="space-y-3">
+                    <button type="button" onclick="copyProfileKomoId()" class="prof-glass-row flex items-center justify-between text-left bouncy-tap">
+                        <div class="min-w-0">
+                            <span class="block text-[11px] font-medium text-white/60 uppercase tracking-wider">Kōmō ID</span>
+                            <span id="prof-id" class="block text-[15px] font-semibold text-white tabular-nums mt-0.5 truncate">komo_0000</span>
+                        </div>
+                        <iconify-icon icon="lucide:chevron-right" class="text-white/60 text-lg shrink-0"></iconify-icon>
+                    </button>
+                    <div class="prof-glass-row space-y-1">
+                        <span class="block text-[11px] font-medium text-white/60 uppercase tracking-wider">About / Bio</span>
+                        <p id="prof-bio" class="text-[14.5px] text-white/92 leading-relaxed">Hey there! I am using Kōmō.</p>
+                    </div>
+                </div>
 
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button type="button" id="prof-btn-chat" class="auth-btn active !py-3 !rounded-2xl text-sm font-bold flex items-center justify-center gap-1.5 shadow-md shadow-green-500/20">
-                    <iconify-icon icon="lucide:message-circle"></iconify-icon> Message
-                </button>
-                <button type="button" id="prof-btn-call" class="glass-btn py-3 rounded-2xl text-emerald-700 font-bold text-sm flex items-center justify-center gap-1.5">
-                    <iconify-icon icon="lucide:phone"></iconify-icon> Voice Call
-                </button>
-            </div>
-            <div id="prof-extra-actions" class="hidden grid grid-cols-2 gap-2.5">
-                <button type="button" id="prof-btn-add" class="glass-btn py-2.5 rounded-2xl text-emerald-700 font-bold text-xs flex items-center justify-center gap-1.5 bouncy-tap">
-                    <iconify-icon icon="lucide:user-plus"></iconify-icon> <span>Add Contact</span>
-                </button>
-                <button type="button" id="prof-btn-block" class="glass-btn py-2.5 rounded-2xl text-amber-600 font-bold text-xs flex items-center justify-center gap-1.5 bouncy-tap">
-                    <iconify-icon icon="lucide:ban"></iconify-icon> <span id="prof-block-label">Block</span>
-                </button>
+                <div id="prof-panel-socials" class="hidden space-y-3">
+                    <div id="prof-socials-box" class="hidden prof-glass-row space-y-2">
+                        <div class="text-[11px] font-medium uppercase tracking-wider text-white/60">Social Links</div>
+                        <div id="prof-socials-list" class="grid grid-cols-1 gap-2"></div>
+                    </div>
+                    <div id="prof-socials-empty" class="prof-glass-row text-center text-[13px] text-white/65 py-6">
+                        No social links added yet.
+                    </div>
+                </div>
+
+                <div id="prof-panel-actions" class="hidden space-y-3">
+                    <div id="prof-extra-actions" class="space-y-2.5">
+                        <button type="button" id="prof-btn-block" class="prof-glass-row flex items-center justify-between text-left text-amber-200 font-semibold text-[14.5px] bouncy-tap">
+                            <span class="flex items-center gap-2.5">
+                                <iconify-icon icon="lucide:ban" class="text-base"></iconify-icon>
+                                <span id="prof-block-label">Block</span>
+                            </span>
+                            <iconify-icon icon="lucide:chevron-right" class="text-white/50 text-lg shrink-0"></iconify-icon>
+                        </button>
+                    </div>
+                    <button type="button" onclick="copyProfileKomoId()" class="prof-glass-row flex items-center justify-between text-left text-white font-semibold text-[14.5px] bouncy-tap">
+                        <span class="flex items-center gap-2.5">
+                            <iconify-icon icon="lucide:share-2" class="text-base text-white/80"></iconify-icon>
+                            <span>Copy Kōmō ID</span>
+                        </span>
+                        <iconify-icon icon="lucide:chevron-right" class="text-white/50 text-lg shrink-0"></iconify-icon>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -11740,11 +12186,14 @@
         let _diLastMusicTap = 0;
         let _diSingleMusicTapTimer = null;
 
-        function triggerDynamicIslandBounce(island) {
+        function _clearDiAnimClasses(island) {
+            island.classList.remove('di-bounce-in', 'di-anim-msg', 'di-anim-call', 'di-anim-music', 'di-anim-success', 'di-anim-error', 'di-anim-copy', 'di-anim-send', 'di-anim-info');
+        }
+        function triggerDynamicIslandBounce(island, animClass = 'di-bounce-in') {
             if (!island) return;
-            island.classList.remove('di-bounce-in');
+            _clearDiAnimClasses(island);
             void island.offsetWidth;
-            island.classList.add('di-bounce-in');
+            island.classList.add(animClass || 'di-bounce-in');
         }
 
         function scheduleDynamicIslandMusicCollapse(ms = 4000) {
@@ -11752,7 +12201,12 @@
             _diMusicCollapseTimer = setTimeout(() => {
                 _diMusicExpanded = false;
                 const island = document.getElementById('komo-dynamic-island');
-                if (island) island.classList.remove('di-expanded');
+                if (island) {
+                    island.classList.remove('di-expanded');
+                    if (island.classList.contains('island-music') && _diMusicState && _diMusicState.active) {
+                        island.classList.add('has-companion');
+                    }
+                }
             }, ms);
         }
         window.scheduleDynamicIslandMusicCollapse = scheduleDynamicIslandMusicCollapse;
@@ -11777,7 +12231,6 @@
             const island = document.getElementById('komo-dynamic-island');
             if (!island || !island.classList.contains('island-call')) return;
             komoHaptic('light');
-            // Always return directly to the full active call screen (Focus, Mute, Speaker, Hold, Keypad, Add, Video, End)
             if (typeof expandActiveIslandCall === 'function') {
                 expandActiveIslandCall();
                 return;
@@ -11797,11 +12250,10 @@
             if (!island || !island.classList.contains('island-music')) return;
             const now = Date.now();
             if (now - _diLastMusicTap < 280) {
-                // Double-tap = Next Track with playful bounce!
                 if (_diSingleMusicTapTimer) { clearTimeout(_diSingleMusicTapTimer); _diSingleMusicTapTimer = null; }
                 _diLastMusicTap = 0;
                 komoHaptic('tap');
-                triggerDynamicIslandBounce(island);
+                triggerDynamicIslandBounce(island, 'di-anim-music');
                 if (typeof window.kmNextTrack === 'function') window.kmNextTrack();
                 return;
             }
@@ -11812,6 +12264,7 @@
                 komoHaptic('light');
                 _diMusicExpanded = !_diMusicExpanded;
                 island.classList.toggle('di-expanded', _diMusicExpanded);
+                island.classList.toggle('has-companion', !_diMusicExpanded);
                 island.classList.remove('di-settle');
                 void island.offsetWidth;
                 island.classList.add('di-settle');
@@ -11823,11 +12276,13 @@
         window.handleDynamicIslandMusicArtTap = function () {
             if (window._diJustDragged) return;
             const island = document.getElementById('komo-dynamic-island');
-            if (_diMusicExpanded && island && island.classList.contains('island-music')) {
-                if (typeof window.kmOpenPlayerFromIsland === 'function') window.kmOpenPlayerFromIsland();
-                return;
+            if (island && island.classList.contains('island-music')) {
+                if (_diMusicExpanded && typeof window.kmOpenPlayerFromIsland === 'function') {
+                    window.kmOpenPlayerFromIsland();
+                    return;
+                }
+                window.handleDynamicIslandMusicTap();
             }
-            window.handleDynamicIslandMusicTap();
         };
 
         function _renderDynamicIslandMusicView() {
@@ -11840,16 +12295,18 @@
             if (!_diMusicState || !_diMusicState.active) {
                 if (_diMusicCollapseTimer) { clearTimeout(_diMusicCollapseTimer); _diMusicCollapseTimer = null; }
                 _diMusicExpanded = false;
-                island.classList.remove('di-expanded');
+                island.classList.remove('di-expanded', 'has-companion');
                 musicWrap.classList.add('hidden');
                 musicWrap.classList.remove('flex');
                 if (!_diActiveToast && !_hasMinimizedBackgroundCall()) {
-                    island.classList.remove('island-call', 'island-toast', 'island-music', 'di-bounce-in');
+                    _clearDiAnimClasses(island);
+                    island.classList.remove('island-call', 'island-toast', 'island-music');
                     island.classList.add('island-idle');
                 }
                 return;
             }
             if (_diActiveToast || _hasMinimizedBackgroundCall()) {
+                island.classList.remove('has-companion');
                 musicWrap.classList.add('hidden');
                 musicWrap.classList.remove('flex');
                 return;
@@ -11866,18 +12323,27 @@
             island.classList.remove('island-idle', 'island-toast', 'island-call');
             island.classList.add('island-music');
             island.classList.toggle('di-expanded', _diMusicExpanded);
+            island.classList.toggle('has-companion', !_diMusicExpanded);
 
             if (!wasShownAsMusic) {
                 _diMusicExpanded = false;
                 island.classList.remove('di-expanded');
-                triggerDynamicIslandBounce(island);
+                island.classList.add('has-companion');
+                triggerDynamicIslandBounce(island, 'di-anim-music');
             }
 
             const artEl = document.getElementById('di-music-art');
+            const artExpEl = document.getElementById('di-music-art-exp');
+            const buddyEl = document.getElementById('di-music-buddy');
             const waveEl = document.getElementById('di-music-wave');
             const playIcon = document.getElementById('di-music-play-icon');
 
-            if (artEl && _diMusicState.artwork) artEl.src = _diMusicState.artwork;
+            if (_diMusicState.artwork) {
+                if (artEl) artEl.src = _diMusicState.artwork;
+                if (artExpEl) artExpEl.src = _diMusicState.artwork;
+            }
+            if (artEl) artEl.classList.toggle('paused', !_diMusicState.isPlaying);
+            if (buddyEl) buddyEl.classList.toggle('paused', !_diMusicState.isPlaying);
             if (waveEl) waveEl.classList.toggle('paused', !_diMusicState.isPlaying);
             if (playIcon) playIcon.setAttribute('icon', _diMusicState.isPlaying ? 'lucide:pause' : 'lucide:play');
         }
@@ -11939,13 +12405,13 @@
             callWrap.classList.remove('hidden');
             callWrap.classList.add('flex');
             const wasIdleCall = island.classList.contains('island-idle') || !island.classList.contains('island-call');
-            island.classList.remove('island-idle', 'island-toast', 'island-music');
+            island.classList.remove('island-idle', 'island-toast', 'island-music', 'has-companion');
             island.classList.add('island-call');
             island.classList.toggle('di-expanded', _diCallExpanded);
             if (wasIdleCall) {
                 _diCallExpanded = false;
                 island.classList.remove('di-expanded');
-                triggerDynamicIslandBounce(island);
+                triggerDynamicIslandBounce(island, 'di-anim-call');
             }
 
             const dotEl = document.getElementById('di-call-live-dot');
@@ -12090,9 +12556,18 @@
             callWrap.classList.remove('flex');
             toastWrap.classList.remove('hidden');
             toastWrap.classList.add('flex');
-            island.classList.remove('island-idle', 'island-call', 'island-music', 'di-expanded');
+            island.classList.remove('island-idle', 'island-call', 'island-music', 'di-expanded', 'has-companion');
             island.classList.add('island-toast');
-            triggerDynamicIslandBounce(island);
+            // Choose a distinct smooth GPU animation for each action type
+            let toastAnim = 'di-anim-info';
+            if (contactId || hasDp || /message|reply|new msg/i.test(title)) toastAnim = 'di-anim-msg';
+            else if (kind === 'error' || /fail|error|wrong|blocked|denied|invalid/i.test(title)) toastAnim = 'di-anim-error';
+            else if (/call|ring|answer|voice|video/i.test(title)) toastAnim = 'di-anim-call';
+            else if (/music|track|song|playing/i.test(title)) toastAnim = 'di-anim-music';
+            else if (/copied|copy|link/i.test(title)) toastAnim = 'di-anim-copy';
+            else if (/sent|upload|shared|drop/i.test(title)) toastAnim = 'di-anim-send';
+            else if (kind === 'success' || /saved|updated|added|approved|restored|done/i.test(title)) toastAnim = 'di-anim-success';
+            triggerDynamicIslandBounce(island, toastAnim);
 
             if (toastTimeout) clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
@@ -12119,7 +12594,8 @@
             } else if (_diMusicState && _diMusicState.active) {
                 _renderDynamicIslandMusicView();
             } else if (island) {
-                island.classList.remove('island-toast', 'island-call', 'island-music');
+                _clearDiAnimClasses(island);
+                island.classList.remove('island-toast', 'island-call', 'island-music', 'has-companion');
                 island.classList.add('island-idle');
             }
             if (openChatView && lastToastContactId) {
@@ -22442,7 +22918,10 @@
             const socList = document.getElementById('prof-socials-list');
             const metaEl = document.getElementById('prof-meta-line');
 
-            if (dpEl) dpEl.src = resolveSavedDP({ shortId: sid, dp: merged.dp }, merged.dp || defaultDP);
+            const resolvedProfDp = resolveSavedDP({ shortId: sid, dp: merged.dp }, merged.dp || defaultDP);
+            if (dpEl) dpEl.src = resolvedProfDp;
+            const bgBlurEl = document.getElementById('prof-bg-blur');
+            if (bgBlurEl) bgBlurEl.src = resolvedProfDp;
             if (nameEl) nameEl.innerText = displayName;
             const btSrc = merged.verifiedBlueTick ? merged : (verifiedBlueTickMap[sid] || null);
             const btHtml = btSrc ? renderBlueTickHtml(btSrc, true) : '';
@@ -22470,13 +22949,15 @@
             if (typeof socials === 'string') { try { socials = JSON.parse(socials); } catch (_) { socials = {}; } }
             const socialItems = [];
             if (!isPrivLocked) {
-                if (socials.instagram) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-pink-50 border border-pink-100 text-pink-600 text-xs font-bold truncate">IG @${escapeHtml(socials.instagram)}</span>`);
-                if (socials.twitter) socialItems.push(`<span class="px-3 py-2 rounded-xl bg-sky-50 border border-sky-100 text-sky-600 text-xs font-bold truncate">X @${escapeHtml(socials.twitter)}</span>`);
+                if (socials.instagram) socialItems.push(`<span class="px-3.5 py-2.5 rounded-2xl bg-white/12 border border-white/18 text-white text-xs font-semibold truncate">IG · @${escapeHtml(socials.instagram)}</span>`);
+                if (socials.twitter) socialItems.push(`<span class="px-3.5 py-2.5 rounded-2xl bg-white/12 border border-white/18 text-white text-xs font-semibold truncate">X · @${escapeHtml(socials.twitter)}</span>`);
             }
             if (socBox && socList) {
                 socBox.classList.toggle('hidden', socialItems.length === 0);
                 socList.innerHTML = socialItems.join('');
             }
+            const socEmpty = document.getElementById('prof-socials-empty');
+            if (socEmpty) socEmpty.classList.toggle('hidden', socialItems.length > 0);
             const profDevEl = document.getElementById('prof-device-badge');
             const profDevVal = merged.lastDevice ? setContactDevice(sid, merged.lastDevice) : (isSelf ? detectKomoDeviceType() : (contactDeviceMap[sid] || ''));
             const profIsOnline = isSelf ? true : isUserOnline(sid);
@@ -22487,48 +22968,75 @@
             }
             if (metaEl) {
                 if (isPrivLocked) {
-                    metaEl.innerText = 'Private Account';
+                    metaEl.innerText = 'PRIVATE ACCOUNT';
                 } else {
-                    const onlineStr = profIsOnline ? 'Online now' : formatLastSeen(contactStatusMap[sid], false);
-                    const pDevMeta = getKomoDeviceMeta(profDevVal);
-                    metaEl.innerText = `${merged.accountType === 'enterprise' ? 'Enterprise Account' : 'Personal Account'} · ${onlineStr}${pDevMeta ? ' · ' + pDevMeta.label : ''}`;
+                    const onlineStr = profIsOnline ? 'ONLINE NOW' : (formatLastSeen(contactStatusMap[sid], false) || 'OFFLINE').toUpperCase();
+                    metaEl.innerText = onlineStr;
                 }
             }
 
             const btnChat = document.getElementById('prof-btn-chat');
             const btnCall = document.getElementById('prof-btn-call');
+            const btnVideo = document.getElementById('prof-btn-video');
             if (btnChat) btnChat.onclick = () => { closeUserProfile(); openChat(sid, merged.username || displayName); };
             if (btnCall) btnCall.onclick = () => { closeUserProfile(); openChat(sid, merged.username || displayName); setTimeout(() => initiateCall('audio'), 180); };
+            if (btnVideo) btnVideo.onclick = () => { closeUserProfile(); openChat(sid, merged.username || displayName); setTimeout(() => initiateVideoCall(sid, merged.username || displayName), 180); };
 
             const extraRow = document.getElementById('prof-extra-actions');
             const btnAdd = document.getElementById('prof-btn-add');
             const btnBlk = document.getElementById('prof-btn-block');
             const blkLbl = document.getElementById('prof-block-label');
-            if (extraRow) {
-                extraRow.classList.toggle('hidden', !!isSelf);
-                if (!isSelf) {
+            if (btnAdd) {
+                if (isSelf) {
+                    btnAdd.classList.add('hidden');
+                } else {
+                    btnAdd.classList.remove('hidden');
                     const isFriend = myContactsArr.includes(sid);
-                    const isBlocked = !!(currentUser && Array.isArray(currentUser.blocked) && currentUser.blocked.includes(sid));
                     const isPending = !!sentRequests[sid];
-                    if (btnAdd) {
-                        btnAdd.innerHTML = isFriend
-                            ? '<iconify-icon icon="lucide:user-check"></iconify-icon> <span>In Contacts</span>'
-                            : (isPending
-                                ? '<iconify-icon icon="lucide:clock"></iconify-icon> <span>Pending</span>'
-                                : '<iconify-icon icon="lucide:user-plus"></iconify-icon> <span>Add Contact</span>');
-                        btnAdd.disabled = isFriend || isPending;
-                        btnAdd.classList.toggle('opacity-60', isFriend || isPending);
-                        btnAdd.onclick = (isFriend || isPending) ? null : () => addUserBySearch(sid, merged.username || displayName, btnAdd);
-                    }
-                    if (btnBlk && blkLbl) {
-                        blkLbl.innerText = isBlocked ? 'Unblock' : 'Block';
-                        btnBlk.classList.toggle('text-emerald-600', isBlocked);
-                        btnBlk.classList.toggle('text-amber-600', !isBlocked);
-                        btnBlk.onclick = () => blockContactById(sid);
-                    }
+                    btnAdd.innerHTML = isFriend
+                        ? '<iconify-icon icon="lucide:user-check"></iconify-icon>'
+                        : (isPending
+                            ? '<iconify-icon icon="lucide:clock"></iconify-icon>'
+                            : '<iconify-icon icon="lucide:user-plus"></iconify-icon>');
+                    btnAdd.title = isFriend ? 'In Contacts' : (isPending ? 'Pending' : 'Add Contact');
+                    btnAdd.disabled = isFriend || isPending;
+                    btnAdd.onclick = (isFriend || isPending) ? null : () => addUserBySearch(sid, merged.username || displayName, btnAdd);
                 }
             }
+            if (extraRow) {
+                extraRow.classList.toggle('hidden', !!isSelf);
+                if (!isSelf && btnBlk && blkLbl) {
+                    const isBlocked = !!(currentUser && Array.isArray(currentUser.blocked) && currentUser.blocked.includes(sid));
+                    blkLbl.innerText = isBlocked ? 'Unblock Contact' : 'Block Contact';
+                    btnBlk.classList.toggle('text-emerald-200', isBlocked);
+                    btnBlk.classList.toggle('text-amber-200', !isBlocked);
+                    btnBlk.onclick = () => blockContactById(sid);
+                }
+            }
+            if (typeof switchProfileTab === 'function') switchProfileTab('details');
         }
+
+        function switchProfileTab(tab) {
+            ['details', 'socials', 'actions'].forEach((k) => {
+                const btn = document.getElementById('prof-tab-' + k);
+                const panel = document.getElementById('prof-panel-' + k);
+                if (btn) btn.classList.toggle('is-active', k === tab);
+                if (panel) panel.classList.toggle('hidden', k !== tab);
+            });
+        }
+        window.switchProfileTab = switchProfileTab;
+
+        function toggleCallMoreSheet() {
+            const ms = document.getElementById('call-more-sheet');
+            if (ms) ms.classList.toggle('hidden');
+        }
+        window.toggleCallMoreSheet = toggleCallMoreSheet;
+
+        function toggleVideoMoreMenu() {
+            const vm = document.getElementById('vid-more-menu');
+            if (vm) vm.classList.toggle('hidden');
+        }
+        window.toggleVideoMoreMenu = toggleVideoMoreMenu;
 
         function openUserProfile(sid) {
             if (!sid || sid === 'community' || isGroupChatId(sid)) return;
@@ -24364,12 +24872,8 @@
         function updateCleanColorButtonUI() {
             const btn = document.getElementById('vid-clean-btn');
             if (!btn) return;
-            btn.classList.toggle('!bg-white/22', _vidCleanColorEnabled);
-            btn.classList.toggle('!border-white/30', _vidCleanColorEnabled);
-            btn.classList.toggle('!text-emerald-300', _vidCleanColorEnabled);
-            btn.classList.toggle('!bg-white/10', !_vidCleanColorEnabled);
-            btn.classList.toggle('!border-white/10', !_vidCleanColorEnabled);
-            btn.classList.toggle('!text-white/60', !_vidCleanColorEnabled);
+            btn.classList.toggle('is-active', _vidCleanColorEnabled);
+            btn.setAttribute('aria-pressed', _vidCleanColorEnabled ? 'true' : 'false');
             btn.title = _vidCleanColorEnabled ? 'Clean Color ON' : 'Raw Camera';
         }
 
@@ -25106,10 +25610,12 @@
             const lv = document.getElementById('vid-local-video');
             const timer = document.getElementById('vid-top-timer');
             const miniTimer = document.getElementById('vid-mini-timer');
-            if (mBtn) mBtn.classList.remove('!bg-red-500');
+            if (mBtn) mBtn.classList.remove('is-off', '!bg-red-500');
             if (mIcon) mIcon.setAttribute('icon', 'lucide:mic');
-            if (cBtn) cBtn.classList.remove('!bg-red-500');
+            if (cBtn) cBtn.classList.remove('is-off', '!bg-red-500');
             if (cIcon) cIcon.setAttribute('icon', 'lucide:video');
+            const vm = document.getElementById('vid-more-menu');
+            if (vm) vm.classList.add('hidden');
             if (offOv) offOv.classList.add('hidden');
             if (unmuteBtn) unmuteBtn.classList.add('hidden');
             if (pip) { pip.style.left = ''; pip.style.top = ''; pip.style.right = ''; }
@@ -25680,7 +26186,7 @@
             if (_vfProcessedTrack) _vfProcessedTrack.enabled = !_vidMuted;
             if (_vidSfuActive && window.KomoSFU) window.KomoSFU.setAudioMuted(_vidMuted).catch(() => {});
             document.getElementById('vid-mute-icon').setAttribute('icon', _vidMuted ? 'lucide:mic-off' : 'lucide:mic');
-            document.getElementById('vid-mute-btn').classList.toggle('!bg-red-500', _vidMuted);
+            document.getElementById('vid-mute-btn').classList.toggle('is-off', _vidMuted);
             syncDynamicIslandCall();
         }
 
@@ -25690,7 +26196,7 @@
             if (_vidCleanOutTrack) _vidCleanOutTrack.enabled = !_vidCamOff;
             if (_vidSfuActive && window.KomoSFU) window.KomoSFU.setVideoOff(_vidCamOff).catch(() => {});
             document.getElementById('vid-cam-icon').setAttribute('icon', _vidCamOff ? 'lucide:video-off' : 'lucide:video');
-            document.getElementById('vid-cam-btn').classList.toggle('!bg-red-500', _vidCamOff);
+            document.getElementById('vid-cam-btn').classList.toggle('is-off', _vidCamOff);
             document.getElementById('vid-local-off-overlay').classList.toggle('hidden', !_vidCamOff);
             syncDynamicIslandCall();
         }
@@ -32726,14 +33232,28 @@
         html.komo-low-end #chat-messages [data-mid],
         html.komo-low-end #msg-action-modal:not(.opacity-0) #msg-action-reactions button,
         html.komo-low-end #call-ui:not(.hidden) #call-dp,
-        html.komo-low-end #video-call-ui:not(.hidden) #vid-peer-dp {
+        html.komo-low-end #video-call-ui:not(.hidden) #vid-peer-dp,
+        html.komo-low-end .di-cat-buddy,
+        html.komo-low-end .di-companion-spin,
+        html.komo-low-end .di-call-dot {
             animation: none !important;
         }
         @media (prefers-reduced-motion: reduce) {
             #chat-messages [data-mid],
             #msg-action-modal:not(.opacity-0) #msg-action-reactions button,
             #call-ui:not(.hidden) #call-dp,
-            #video-call-ui:not(.hidden) #vid-peer-dp {
+            #video-call-ui:not(.hidden) #vid-peer-dp,
+            .di-cat-buddy,
+            .di-companion-spin,
+            .di-call-dot,
+            #komo-dynamic-island.di-anim-msg,
+            #komo-dynamic-island.di-anim-call,
+            #komo-dynamic-island.di-anim-music,
+            #komo-dynamic-island.di-anim-success,
+            #komo-dynamic-island.di-anim-error,
+            #komo-dynamic-island.di-anim-copy,
+            #komo-dynamic-island.di-anim-send,
+            #komo-dynamic-island.di-anim-info {
                 animation: none !important;
             }
         }

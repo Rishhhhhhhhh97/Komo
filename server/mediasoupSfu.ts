@@ -408,13 +408,13 @@ export function registerSfuSocketHandlers(io: SocketIOServer, socket: Socket): v
           enableUdp: true,
           enableTcp: true,
           preferUdp: true,
-          initialAvailableOutgoingBitrate: 1_000_000,
+          initialAvailableOutgoingBitrate: 2_000_000,
           appData: { direction, socketId: socket.id },
         });
 
         try {
           if (typeof transport.setMaxIncomingBitrate === "function") {
-            await transport.setMaxIncomingBitrate(1_500_000);
+            await transport.setMaxIncomingBitrate(2_500_000);
           }
         } catch {}
 
@@ -620,8 +620,15 @@ export function registerSfuSocketHandlers(io: SocketIOServer, socket: Socket): v
       if (!consumer) return ackSafe(ack, { ok: false, error: "Consumer not found" });
 
       await consumer.resume();
-      if (consumer.kind === "video" && typeof consumer.requestKeyFrame === "function") {
-        consumer.requestKeyFrame().catch(() => {});
+      if (consumer.kind === "video") {
+        try {
+          if (typeof consumer.setPreferredLayers === "function") {
+            await consumer.setPreferredLayers({ spatialLayer: 2, temporalLayer: 2 });
+          }
+        } catch {}
+        if (typeof consumer.requestKeyFrame === "function") {
+          consumer.requestKeyFrame().catch(() => {});
+        }
       }
       return ackSafe(ack, { ok: true });
     } catch (err: any) {

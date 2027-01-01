@@ -151,23 +151,23 @@ async function waitForSocketConnected(socket: any, timeoutMs = 6000): Promise<vo
   });
 }
 
-// 3-layer VP8 simulcast encodings: 100k / 300k / 900k for ultra-smooth 30fps on weak mobile networks
+// 3-layer VP8 simulcast encodings tuned for crisp 480p @ 30fps (avoids 240p blur while staying smooth on mobile networks)
 const VP8_SIMULCAST_ENCODINGS: msTypes.RtpEncodingParameters[] = [
   {
     rid: "r0",
-    maxBitrate: 100_000,
-    scaleResolutionDownBy: 4,
-    maxFramerate: 30,
-  },
-  {
-    rid: "r1",
-    maxBitrate: 300_000,
+    maxBitrate: 260_000,
     scaleResolutionDownBy: 2,
     maxFramerate: 30,
   },
   {
+    rid: "r1",
+    maxBitrate: 600_000,
+    scaleResolutionDownBy: 1.33,
+    maxFramerate: 30,
+  },
+  {
     rid: "r2",
-    maxBitrate: 900_000,
+    maxBitrate: 1_250_000,
     scaleResolutionDownBy: 1,
     maxFramerate: 30,
   },
@@ -633,6 +633,16 @@ class KomoMediasoupClient {
         roomId: this.roomId,
         consumerId: consumer.id,
       });
+
+      if (data.kind === "video") {
+        // Default straight to highest crisp layer (640x480 @ 30fps) instead of starting down at 240p
+        void requestAck(this.socket, this.events.setPreferredLayers, {
+          roomId: this.roomId,
+          consumerId: consumer.id,
+          spatialLayer: 2,
+          temporalLayer: 2,
+        }).catch(() => {});
+      }
     } catch {
       this.consumedProducerIds.delete(producerId);
     }
