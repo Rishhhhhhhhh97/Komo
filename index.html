@@ -1527,7 +1527,7 @@
         #content-me {
             padding-bottom: 32px;
         }
-        /* OnePlus-style clean official call dialer tiles (GPU-only, zero outline, zero square artifacts) */
+        /* Refined Frosted Call Dialer Controls (GPU-only, crisp touch targets) */
         .op-call-tile {
             display: flex;
             flex-direction: column;
@@ -1540,7 +1540,7 @@
             outline: none !important;
             box-shadow: none !important;
             -webkit-tap-highlight-color: transparent !important;
-            transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
             user-select: none;
             -webkit-user-select: none;
         }
@@ -1551,40 +1551,42 @@
         }
         .op-call-tile:active { transform: scale(0.92); }
         .op-call-circle {
-            width: 60px;
-            height: 60px;
+            width: 62px;
+            height: 62px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.10);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
             color: #f8fafc;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px;
+            font-size: 22px;
             outline: none !important;
-            box-shadow: none !important;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
             -webkit-tap-highlight-color: transparent !important;
-            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
         }
         .op-call-circle:focus, .op-call-circle:focus-visible {
             outline: none !important;
             box-shadow: none !important;
         }
         .op-call-circle.op-active {
-            background: #10b981 !important;
-            border-color: #10b981 !important;
-            color: #ffffff !important;
+            background: #f8fafc !important;
+            border-color: rgba(255, 255, 255, 0.9) !important;
+            color: #0b1411 !important;
         }
         .op-call-circle.op-hold-active {
             background: #f59e0b !important;
-            border-color: #f59e0b !important;
-            color: #ffffff !important;
+            border-color: #fbbf24 !important;
+            color: #111827 !important;
         }
         .op-call-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: rgba(226, 232, 240, 0.86);
-            letter-spacing: 0.01em;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: rgba(241, 245, 249, 0.78);
+            letter-spacing: 0.015em;
             user-select: none;
         }
         .op-call-end-btn {
@@ -1596,12 +1598,35 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 30px;
-            border: 0;
-            box-shadow: 0 12px 28px rgba(239, 68, 68, 0.36);
-            transition: transform 0.12s ease, background-color 0.15s ease;
+            font-size: 28px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 14px 32px rgba(239, 68, 68, 0.34);
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
         }
         .op-call-end-btn:active { transform: scale(0.92); background: #dc2626; }
+        .call-glass-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            background: rgba(20, 24, 22, 0.56);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(20px) saturate(140%);
+            -webkit-backdrop-filter: blur(20px) saturate(140%);
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+            transition: transform 0.14s ease, background-color 0.16s ease;
+        }
+        .call-glass-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18); }
+        .call-incoming-sheet {
+            background: linear-gradient(180deg, rgba(20, 28, 25, 0.90) 0%, rgba(10, 15, 13, 0.94) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(28px) saturate(150%);
+            -webkit-backdrop-filter: blur(28px) saturate(150%);
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
         #chat-messages {
             min-height: 0;
             overflow-y: auto;
@@ -2217,7 +2242,7 @@
             height: 100dvh;
             max-height: 100dvh;
             z-index: 230;
-            background: #000000;
+            background: #060908;
             color: #fff;
             display: flex;
             flex-direction: column;
@@ -2234,51 +2259,58 @@
         }
         #vid-local-pip {
             position: absolute;
-            right: 12px;
-            top: max(84px, calc(env(safe-area-inset-top) + 74px));
-            width: 92px;
-            height: 128px;
-            border-radius: 18px;
+            right: 14px;
+            top: max(88px, calc(env(safe-area-inset-top) + 78px));
+            width: 96px;
+            height: 132px;
+            border-radius: 20px;
             overflow: hidden;
-            border: 1.5px solid rgba(255, 255, 255, 0.28);
-            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.62);
-            background: #0a0a0a;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
+            background: #0c1210;
             z-index: 15;
             touch-action: none;
             cursor: grab;
         }
         @media (min-width: 640px) {
-            #vid-local-pip { right: 18px; top: max(96px, calc(env(safe-area-inset-top) + 84px)); width: 156px; height: 216px; border-radius: 24px; }
+            #vid-local-pip { right: 20px; top: max(98px, calc(env(safe-area-inset-top) + 86px)); width: 156px; height: 214px; border-radius: 24px; }
         }
         #vid-active-controls .vid-dock-pill {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            max-width: calc(100vw - 16px);
+            justify-content: center;
+            gap: 8px;
+            max-width: calc(100vw - 20px);
             padding: 8px 10px;
             border-radius: 999px;
-            background: rgba(0, 0, 0, 0.92);
+            background: rgba(15, 20, 18, 0.68);
             border: 1px solid rgba(255, 255, 255, 0.14);
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(28px) saturate(160%);
+            -webkit-backdrop-filter: blur(28px) saturate(160%);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
             overflow-x: auto;
             scrollbar-width: none;
         }
         #vid-active-controls .vid-dock-pill::-webkit-scrollbar { display: none; }
         #vid-active-controls .vid-dock-btn {
-            width: 40px !important;
-            height: 40px !important;
+            width: 44px !important;
+            height: 44px !important;
             flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            color: #f8fafc;
+            transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
         }
         #vid-active-controls .vid-dock-end {
-            width: 46px !important;
-            height: 46px !important;
+            width: 50px !important;
+            height: 50px !important;
             flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.12);
         }
         @media (min-width: 640px) {
             #vid-active-controls .vid-dock-pill { gap: 10px; padding: 10px 14px; }
-            #vid-active-controls .vid-dock-btn { width: 46px !important; height: 46px !important; }
-            #vid-active-controls .vid-dock-end { width: 52px !important; height: 52px !important; }
+            #vid-active-controls .vid-dock-btn { width: 48px !important; height: 48px !important; }
+            #vid-active-controls .vid-dock-end { width: 54px !important; height: 54px !important; }
         }
         #vid-local-video { transform: scaleX(-1); }
         #video-call-ui.is-minimized {
@@ -2298,14 +2330,14 @@
             position: fixed;
             right: 14px;
             bottom: calc(92px + env(safe-area-inset-bottom));
-            width: 128px;
-            height: 180px;
+            width: 126px;
+            height: 178px;
             border-radius: 22px;
             overflow: hidden;
             z-index: 1150;
-            background: #07120c;
-            border: 1.5px solid rgba(74, 222, 128, 0.5);
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 22px rgba(34, 197, 94, 0.24);
+            background: #0a100e;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 20px 44px rgba(0, 0, 0, 0.56);
             touch-action: none;
             cursor: grab;
             transition: transform 0.28s var(--spring), opacity 0.2s ease;
@@ -2320,9 +2352,9 @@
             border-radius: 22px;
             overflow: hidden;
             z-index: 1150;
-            background: #07120c;
-            border: 1.5px solid rgba(74, 222, 128, 0.5);
-            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), 0 0 22px rgba(34, 197, 94, 0.24);
+            background: #0a100e;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 20px 46px rgba(0, 0, 0, 0.56);
             touch-action: none;
             cursor: grab;
             transition: transform 0.28s var(--spring), opacity 0.2s ease;
@@ -3327,68 +3359,68 @@
             box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
         }
 
-        /* ===== Clean Circular Call Avatar & Subtle Emerald Ring (Zero Orb Overhead) ===== */
+        /* ===== Refined Circular Call Avatar & Subtle Halo Rings ===== */
         .call-avatar-wrap {
             position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 176px;
-            height: 176px;
+            width: 180px;
+            height: 180px;
         }
         .call-avatar-wrap.compact {
-            width: 132px;
-            height: 132px;
+            width: 136px;
+            height: 136px;
         }
         .call-avatar-ring {
             position: absolute;
             inset: 0;
             border-radius: 9999px;
-            border: 2px solid rgba(52, 211, 153, 0.38);
-            opacity: 0.55;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            opacity: 0.45;
             pointer-events: none;
-            transition: transform 0.25s ease, opacity 0.25s ease, border-color 0.25s ease;
+            transition: transform 0.3s ease, opacity 0.3s ease, border-color 0.3s ease;
         }
         .call-avatar-ring.ring-b {
-            inset: -12px;
-            border-width: 1.5px;
-            border-color: rgba(16, 185, 129, 0.22);
-            opacity: 0.35;
+            inset: -16px;
+            border-width: 1px;
+            border-color: rgba(255, 255, 255, 0.08);
+            opacity: 0.28;
         }
         .call-avatar-img {
             position: relative;
             z-index: 2;
-            width: 142px;
-            height: 142px;
+            width: 138px;
+            height: 138px;
             border-radius: 9999px;
             object-fit: cover;
-            border: 3px solid rgba(52, 211, 153, 0.55);
-            background: #0f172a;
-            box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            background: #0d1512;
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.7);
         }
         .call-avatar-wrap.compact .call-avatar-img {
             width: 108px;
             height: 108px;
         }
         .call-avatar-wrap.is-speaking .call-avatar-ring {
-            border-color: rgba(52, 211, 153, 0.85);
-            transform: scale(1.09);
-            opacity: 0.9;
+            border-color: rgba(110, 231, 183, 0.65);
+            transform: scale(1.08);
+            opacity: 0.85;
         }
         .call-avatar-wrap.is-speaking .call-avatar-ring.ring-b {
-            border-color: rgba(52, 211, 153, 0.45);
-            transform: scale(1.16);
-            opacity: 0.6;
+            border-color: rgba(110, 231, 183, 0.3);
+            transform: scale(1.15);
+            opacity: 0.5;
         }
         @keyframes komoCallRingPulse {
-            0%, 100% { transform: scale(1); opacity: 0.5; }
-            50% { transform: scale(1.07); opacity: 0.85; }
+            0%, 100% { transform: scale(1); opacity: 0.4; }
+            50% { transform: scale(1.07); opacity: 0.75; }
         }
         .call-avatar-wrap.is-ringing .call-avatar-ring {
-            animation: komoCallRingPulse 1.8s ease-in-out infinite;
+            animation: komoCallRingPulse 2.1s ease-in-out infinite;
         }
         .call-avatar-wrap.is-ringing .call-avatar-ring.ring-b {
-            animation: komoCallRingPulse 1.8s ease-in-out 0.35s infinite;
+            animation: komoCallRingPulse 2.1s ease-in-out 0.45s infinite;
         }
         html.komo-low-end .call-avatar-ring,
         html.komo-low-end .call-avatar-ring.ring-b {
@@ -7856,26 +7888,23 @@
         </div>
     </div>
 
-    <!-- OnePlus-Style Official Clean Full-Screen Call Dialer UI -->
-    <div id="call-ui" class="fixed inset-0 z-[260] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: linear-gradient(180deg, #0c1713 0%, #070e0b 55%, #040706 100%);">
+    <!-- Full-Screen Voice Call UI (Refined Dark Frosted Glass) -->
+    <div id="call-ui" class="fixed inset-0 z-[260] hidden flex-col items-center justify-between view-slide translate-y-full py-10 px-6" style="background: radial-gradient(ellipse 90% 52% at 50% 24%, rgba(16, 185, 129, 0.14) 0%, rgba(11, 20, 17, 0.96) 58%, #050807 100%);">
         <!-- Real WebRTC remote audio output -->
         <audio id="call-remote-audio" autoplay playsinline class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></audio>
         <img id="call-bg-blur" src="" alt="" class="hidden">
 
         <!-- Top Dialer Bar -->
         <div class="relative z-20 w-full max-w-md flex items-center justify-between pt-[max(env(safe-area-inset-top),8px)]">
-            <button type="button" onclick="minimizeCallUI()" class="w-10 h-10 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-white" aria-label="Minimize call" title="Minimize call">
+            <button type="button" onclick="minimizeCallUI()" class="call-glass-btn" aria-label="Minimize call" title="Minimize call">
                 <iconify-icon icon="lucide:chevron-down" class="text-xl"></iconify-icon>
             </button>
-            <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300/95 tracking-wide">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span>Kōmō Voice</span>
-            </div>
+            <div class="text-[11px] font-medium text-white/60 tracking-[0.12em] uppercase">Kōmō Voice</div>
             <div class="flex items-center gap-2 shrink-0">
-                <button type="button" id="btn-voice-os-pip" onclick="toggleVoiceCallPip()" class="w-9 h-9 rounded-full bg-white/10 active:bg-white/20 flex items-center justify-center text-emerald-200" aria-label="Picture-in-Picture" title="Pop out Voice Call PiP">
+                <button type="button" id="btn-voice-os-pip" onclick="toggleVoiceCallPip()" class="call-glass-btn" aria-label="Picture-in-Picture" title="Pop out Voice Call PiP">
                     <iconify-icon icon="lucide:picture-in-picture-2" class="text-base"></iconify-icon>
                 </button>
-                <div id="call-quality-badge" class="hidden px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-200 items-center gap-1">
+                <div id="call-quality-badge" class="hidden text-[11px] font-semibold text-emerald-300/90 items-center gap-1 tabular-nums">
                     <iconify-icon id="call-quality-icon" icon="lucide:signal" class="text-[11px]"></iconify-icon>
                     <span id="call-quality-text">HD</span>
                 </div>
@@ -7886,61 +7915,61 @@
         <video id="voice-pip-video" autoplay playsinline webkit-playsinline muted class="fixed -left-[9999px] w-px h-px opacity-0 pointer-events-none"></video>
 
         <!-- Caller Header + Crisp Circular Avatar -->
-        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-5">
-            <div class="flex flex-col items-center gap-1 px-4 max-w-full">
-                <div class="flex items-center justify-center gap-2 max-w-full">
-                    <h2 id="call-title" class="text-white text-[30px] sm:text-[34px] font-bold tracking-tight truncate">Caller</h2>
-                    <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
-                </div>
-                <p id="call-enterprise-label" class="hidden text-xs font-semibold text-emerald-300 truncate"></p>
-                <p id="call-subtitle" class="text-slate-300 text-base font-medium tabular-nums mt-0.5">Calling...</p>
-            </div>
-
-            <div id="call-avatar-wrap" class="call-avatar-wrap is-ringing mt-2">
+        <div id="call-audio-container" class="flex-1 flex flex-col items-center justify-center relative z-20 w-full max-w-sm text-center gap-6">
+            <div id="call-avatar-wrap" class="call-avatar-wrap is-ringing">
                 <div class="call-pulse-ring call-avatar-ring"></div>
                 <div class="call-pulse-ring call-avatar-ring ring-b"></div>
                 <img id="call-avatar" src="" alt="Caller avatar" class="call-avatar-img">
             </div>
 
+            <div class="flex flex-col items-center gap-1.5 px-4 max-w-full">
+                <div class="flex items-center justify-center gap-2 max-w-full">
+                    <h2 id="call-title" class="text-white text-[28px] sm:text-[32px] font-semibold tracking-tight truncate">Caller</h2>
+                    <span id="call-bluetick" class="hidden inline-flex items-center shrink-0"></span>
+                </div>
+                <p id="call-enterprise-label" class="hidden text-xs font-medium text-emerald-300/90 truncate"></p>
+                <p id="call-subtitle" class="text-white/65 text-[15px] font-medium tabular-nums">Calling...</p>
+            </div>
+
             <!-- In-Call DTMF Keypad (Toggled by Keypad tile) -->
-            <div id="call-dtmf-pad" class="hidden mt-2 rounded-3xl p-4 w-full max-w-[260px] bg-[#121c18] border border-white/12 shadow-2xl">
-                <div id="call-dtmf-display" class="text-center text-lg font-bold text-white tracking-widest min-h-[26px] mb-2 tabular-nums"></div>
+            <div id="call-dtmf-pad" class="hidden mt-1 rounded-3xl p-4 w-full max-w-[264px] bg-white/[0.06] backdrop-blur-2xl border border-white/12 shadow-2xl">
+                <div id="call-dtmf-display" class="text-center text-lg font-semibold text-white tracking-[0.2em] min-h-[26px] mb-2.5 tabular-nums"></div>
                 <div class="grid grid-cols-3 gap-2">
-                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">1</button>
-                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">2</button>
-                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">3</button>
-                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">4</button>
-                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">5</button>
-                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">6</button>
-                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">7</button>
-                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">8</button>
-                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">9</button>
-                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">*</button>
-                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">0</button>
-                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/10 active:bg-white/25 rounded-2xl h-11 font-bold text-lg text-white">#</button>
+                    <button type="button" onclick="pressDtmfKey('1')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">1</button>
+                    <button type="button" onclick="pressDtmfKey('2')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">2</button>
+                    <button type="button" onclick="pressDtmfKey('3')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">3</button>
+                    <button type="button" onclick="pressDtmfKey('4')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">4</button>
+                    <button type="button" onclick="pressDtmfKey('5')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">5</button>
+                    <button type="button" onclick="pressDtmfKey('6')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">6</button>
+                    <button type="button" onclick="pressDtmfKey('7')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">7</button>
+                    <button type="button" onclick="pressDtmfKey('8')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">8</button>
+                    <button type="button" onclick="pressDtmfKey('9')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">9</button>
+                    <button type="button" onclick="pressDtmfKey('*')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">*</button>
+                    <button type="button" onclick="pressDtmfKey('0')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">0</button>
+                    <button type="button" onclick="pressDtmfKey('#')" class="bg-white/[0.08] active:bg-white/20 rounded-2xl h-11 font-medium text-lg text-white transition-colors">#</button>
                 </div>
             </div>
         </div>
 
         <!-- Incoming Call Controls -->
-        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-[max(env(safe-area-inset-bottom),16px)]">
+        <div id="call-incoming-controls" class="hidden relative z-20 w-full max-w-xs flex items-center justify-around pb-[max(env(safe-area-inset-bottom),20px)]">
             <div class="flex flex-col items-center gap-2.5">
                 <button type="button" onclick="declineIncomingCall()" class="op-call-end-btn" aria-label="Decline call">
                     <iconify-icon icon="lucide:phone-off"></iconify-icon>
                 </button>
-                <span class="text-xs font-semibold text-slate-300">Decline</span>
+                <span class="text-xs font-medium text-white/75">Decline</span>
             </div>
             <div class="flex flex-col items-center gap-2.5">
-                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-3xl shadow-xl shadow-emerald-500/35" aria-label="Accept call">
+                <button type="button" onclick="acceptIncomingCall()" class="w-[72px] h-[72px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-[28px] border border-white/15 shadow-[0_14px_32px_rgba(16,185,129,0.36)] transition-transform active:scale-92" aria-label="Accept call">
                     <iconify-icon icon="lucide:phone"></iconify-icon>
                 </button>
-                <span class="text-xs font-semibold text-slate-300">Accept</span>
+                <span class="text-xs font-medium text-white/75">Accept</span>
             </div>
         </div>
 
-        <!-- Active / Outgoing Call Controls (OnePlus-style 3x2 Official Grid) -->
-        <div id="call-active-controls" class="relative z-20 w-full max-w-[330px] flex flex-col items-center gap-7 pb-[max(env(safe-area-inset-bottom),12px)]">
-            <div class="grid grid-cols-3 gap-x-6 gap-y-4 w-full">
+        <!-- Active / Outgoing Call Controls (Balanced 3x2 Frosted Grid) -->
+        <div id="call-active-controls" class="relative z-20 w-full max-w-[336px] flex flex-col items-center gap-7 pb-[max(env(safe-area-inset-bottom),16px)]">
+            <div class="grid grid-cols-3 gap-x-6 gap-y-5 w-full">
                 <button type="button" class="op-call-tile focus:outline-none" onclick="toggleCallMute()">
                     <span id="call-mute-wrap" class="op-call-circle">
                         <iconify-icon id="call-mute-icon" icon="lucide:mic"></iconify-icon>
@@ -7972,15 +8001,15 @@
                     <span class="op-call-label">Add</span>
                 </button>
                 <button type="button" class="op-call-tile focus:outline-none" onclick="switchVoiceCallToVideo()">
-                    <span class="op-call-circle text-emerald-300 border-emerald-400/25">
+                    <span class="op-call-circle">
                         <iconify-icon icon="lucide:video"></iconify-icon>
                     </span>
                     <span class="op-call-label">Video</span>
                 </button>
             </div>
 
-            <div class="flex items-center gap-3">
-                <button type="button" id="call-voice-focus-btn" onclick="toggleVoiceFocusMode()" class="h-12 px-3.5 rounded-full bg-white/10 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 bouncy-tap" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
+            <div class="flex items-center gap-4">
+                <button type="button" id="call-voice-focus-btn" onclick="toggleVoiceFocusMode()" class="h-12 px-4 rounded-full bg-white/[0.08] border border-white/12 backdrop-blur-xl text-white/90 text-xs font-medium flex items-center gap-1.5 bouncy-tap" aria-label="Toggle Voice Focus" title="Isolate your voice & cut echo/background noise">
                     <iconify-icon icon="lucide:audio-lines" class="text-base"></iconify-icon>
                     <span>Focus</span>
                 </button>
@@ -7993,20 +8022,17 @@
 
     <!-- Draggable Floating Minimized Video Call PiP -->
     <div id="video-mini-pip" class="hidden" role="region" aria-label="Minimized video call">
-        <video id="vid-mini-remote" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover bg-[#06110b]" onclick="expandVideoCall()"></video>
-        <div id="vid-mini-fallback" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#0b2317] to-[#050d09] pointer-events-none">
-            <img id="vid-mini-avatar" src="" alt="" class="w-12 h-12 rounded-full object-cover border-2 border-emerald-400/50 shadow-lg bg-emerald-950">
-            <span id="vid-mini-status" class="mt-1.5 text-[10px] font-bold text-emerald-300/95">Connecting...</span>
+        <video id="vid-mini-remote" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover bg-[#060908]" onclick="expandVideoCall()"></video>
+        <div id="vid-mini-fallback" class="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-[#0e1a16] to-[#060a08] pointer-events-none">
+            <img id="vid-mini-avatar" src="" alt="" class="w-12 h-12 rounded-full object-cover border border-white/20 shadow-lg bg-[#0d1512]">
+            <span id="vid-mini-status" class="mt-1.5 text-[10px] font-medium text-white/75">Connecting...</span>
         </div>
-        <div class="absolute inset-x-0 top-0 p-2 bg-gradient-to-b from-black/85 to-transparent flex items-center justify-between gap-1 pointer-events-none z-10">
-            <div class="flex items-center gap-1 min-w-0">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-                <span id="vid-mini-name" class="text-[11px] font-bold text-white truncate">Video</span>
-            </div>
-            <span id="vid-mini-timer" class="text-[10px] font-semibold text-emerald-300 tabular-nums shrink-0">0:00</span>
+        <div class="absolute inset-x-0 top-0 p-2 bg-gradient-to-b from-black/75 to-transparent flex items-center justify-between gap-1 pointer-events-none z-10">
+            <span id="vid-mini-name" class="text-[11px] font-semibold text-white truncate min-w-0">Video</span>
+            <span id="vid-mini-timer" class="text-[10px] font-medium text-white/80 tabular-nums shrink-0">0:00</span>
         </div>
-        <div class="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/85 to-transparent flex items-center justify-between gap-1 z-10">
-            <button type="button" onclick="event.stopPropagation(); expandVideoCall();" class="w-9 h-9 rounded-full bg-white/20 backdrop-blur-md text-white flex items-center justify-center" aria-label="Expand video call">
+        <div class="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/80 to-transparent flex items-center justify-between gap-1 z-10">
+            <button type="button" onclick="event.stopPropagation(); expandVideoCall();" class="w-9 h-9 rounded-full bg-white/18 backdrop-blur-md text-white flex items-center justify-center" aria-label="Expand video call">
                 <iconify-icon icon="lucide:maximize-2" class="text-sm"></iconify-icon>
             </button>
             <button type="button" onclick="event.stopPropagation(); endVideoCall(false);" class="w-9 h-9 rounded-full bg-red-500 text-white flex items-center justify-center" aria-label="End video call">
@@ -8779,10 +8805,10 @@
         </div>
     </div>
 
-    <!-- Fullscreen Liquid Glass HD Video Call UI -->
+    <!-- Fullscreen Frosted-Glass HD Video Call UI -->
     <div id="video-call-ui" class="hidden">
-        <video id="vid-remote-video" autoplay playsinline webkit-playsinline class="w-full h-full object-cover bg-[#050a07] opacity-0 transition-opacity duration-300 ease-out"></video>
-        <div id="vid-remote-placeholder" class="absolute inset-0 flex flex-col items-center justify-center gap-5" style="background: radial-gradient(circle at 50% 40%, rgba(16, 185, 129, 0.2) 0%, rgba(6, 78, 59, 0.22) 38%, rgba(8, 13, 12, 0.98) 72%, #050a08 100%);">
+        <video id="vid-remote-video" autoplay playsinline webkit-playsinline class="w-full h-full object-cover bg-[#060908] opacity-0 transition-opacity duration-300 ease-out"></video>
+        <div id="vid-remote-placeholder" class="absolute inset-0 flex flex-col items-center justify-center gap-6" style="background: radial-gradient(ellipse 90% 52% at 50% 34%, rgba(16, 185, 129, 0.14) 0%, rgba(10, 18, 15, 0.96) 60%, #050807 100%);">
             <div id="vid-avatar-wrap" class="call-avatar-wrap compact is-ringing">
                 <div class="call-pulse-ring call-avatar-ring"></div>
                 <div class="call-pulse-ring call-avatar-ring ring-b"></div>
@@ -8790,116 +8816,121 @@
             </div>
             <div class="text-center px-6">
                 <div class="flex items-center justify-center gap-1.5">
-                    <h3 id="vid-peer-name" class="text-2xl font-bold text-white">Caller</h3>
+                    <h3 id="vid-peer-name" class="text-[26px] font-semibold tracking-tight text-white">Caller</h3>
                     <span id="vid-peer-bluetick" class="hidden inline-flex items-center"></span>
                 </div>
-                <p id="vid-status-text" class="text-sm text-emerald-300 font-medium mt-1">Connecting camera...</p>
+                <p id="vid-status-text" class="text-[14px] text-white/65 font-medium mt-1">Connecting camera...</p>
             </div>
         </div>
 
-        <!-- Left-side Quick Call Pills (Autoplay Unmute + Instant Swap R/B Color Fix) -->
-        <div class="absolute left-3 top-[max(92px,calc(env(safe-area-inset-top)+82px))] z-20 flex flex-col items-start gap-2 pointer-events-none">
-            <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden pointer-events-auto px-3.5 py-2 rounded-full bg-emerald-500 text-white text-xs font-bold shadow-xl flex items-center gap-1.5 bouncy-tap">
+        <!-- Autoplay Unmute Action (Only shown when browser blocks audio autoplay) -->
+        <div class="absolute left-3.5 top-[max(94px,calc(env(safe-area-inset-top)+84px))] z-20 flex flex-col items-start gap-2 pointer-events-none">
+            <button type="button" id="vid-unmute-btn" onclick="unmuteRemoteVideoAudio()" class="hidden pointer-events-auto h-11 px-4 rounded-full bg-white text-[#0b1411] text-xs font-semibold shadow-xl flex items-center gap-1.5 bouncy-tap">
                 <iconify-icon icon="lucide:volume-2" class="text-sm"></iconify-icon> Unmute audio
             </button>
-            <button type="button" id="vid-swap-rb-btn" onclick="toggleVideoSwapRB()" class="pointer-events-auto px-3 py-1.5 rounded-full bg-black/65 border border-white/20 text-white/85 text-[11px] font-bold shadow-lg flex items-center gap-1.5 bouncy-tap" title="Instant hardware R/B channel swap (RGBA vs BGRA)">
-                <iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Fix Colors (Swap R/B)
-            </button>
         </div>
-        <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
-            <defs>
-                <filter id="komo-swap-rb" color-interpolation-filters="sRGB">
-                    <feColorMatrix type="matrix" values="0 0 1 0 0  0 1 0 0 0  1 0 0 0 0  0 0 0 1 0" />
-                </filter>
-            </defs>
-        </svg>
 
         <!-- Draggable Local Self-View PiP -->
         <div id="vid-local-pip">
             <video id="vid-local-video" autoplay playsinline webkit-playsinline muted class="w-full h-full object-cover"></video>
-            <div id="vid-local-off-overlay" class="hidden absolute inset-0 bg-black/90 flex items-center justify-center text-white/80">
+            <div id="vid-local-off-overlay" class="hidden absolute inset-0 bg-[#0b100e]/90 flex items-center justify-center text-white/75">
                 <iconify-icon icon="lucide:video-off" class="text-2xl"></iconify-icon>
             </div>
         </div>
 
-        <!-- Top Video Call Bar (Clean phone safe-area + Back Minimize button) -->
-        <div class="absolute top-0 left-0 right-0 px-3 sm:px-4 pb-4 flex items-center justify-between gap-2 bg-gradient-to-b from-black/85 via-black/40 to-transparent z-10" style="padding-top: max(18px, calc(env(safe-area-inset-top) + 12px));">
-            <button type="button" onclick="minimizeVideoCall()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Back and minimize video call" title="Minimize to Picture-in-Picture">
+        <!-- Top Video Call Bar (Frosted Glass + Safe Area) -->
+        <div class="absolute top-0 left-0 right-0 px-3.5 sm:px-5 pb-6 flex items-center justify-between gap-2 bg-gradient-to-b from-black/72 via-black/32 to-transparent z-10" style="padding-top: max(18px, calc(env(safe-area-inset-top) + 12px));">
+            <button type="button" onclick="minimizeVideoCall()" class="call-glass-btn shrink-0" aria-label="Back and minimize video call" title="Minimize to Picture-in-Picture">
                 <iconify-icon icon="lucide:chevron-left" class="text-xl"></iconify-icon>
             </button>
             <div class="flex-1 min-w-0 flex flex-col items-center text-center px-1">
-                <div class="flex items-center justify-center gap-1.5 max-w-full">
-                    <span id="vid-top-name" class="text-sm font-bold text-white truncate max-w-[140px] sm:max-w-[260px]">HD Call</span>
-                    <button type="button" id="vid-quality-tag" onclick="cycleVideoQualityQuick()" title="Tap to switch video quality" class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold shrink-0">Connecting</button>
+                <span id="vid-top-name" class="text-[15px] font-semibold text-white truncate max-w-[180px] sm:max-w-[280px] drop-shadow-sm">HD Call</span>
+                <div class="flex items-center justify-center gap-2 mt-0.5 text-[11.5px] font-medium">
+                    <span id="vid-top-timer" class="text-white/80 tabular-nums">0:00</span>
+                    <span class="text-white/30">·</span>
+                    <button type="button" id="vid-quality-tag" onclick="cycleVideoQualityQuick()" title="Tap to switch video quality" class="text-emerald-300/90 text-[11px] font-medium tracking-wide shrink-0 active:opacity-70">Connecting</button>
                 </div>
-                <p id="vid-top-timer" class="text-[11px] text-white/80 tabular-nums mt-0.5">0:00</p>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" id="vid-top-pip-btn" onclick="triggerVideoCallPip()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Picture-in-Picture" title="Picture-in-Picture">
-                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-lg"></iconify-icon>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="vid-top-pip-btn" onclick="triggerVideoCallPip()" class="call-glass-btn shrink-0" aria-label="Picture-in-Picture" title="Picture-in-Picture">
+                    <iconify-icon icon="lucide:picture-in-picture-2" class="text-[17px]"></iconify-icon>
                 </button>
-                <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="w-10 h-10 rounded-full bg-black/80 border border-white/15 text-white flex items-center justify-center shrink-0 bouncy-tap" aria-label="Flip camera">
-                    <iconify-icon icon="lucide:switch-camera" class="text-lg"></iconify-icon>
+                <button type="button" id="vid-top-flip-btn" onclick="flipVideoCamera()" class="call-glass-btn shrink-0" aria-label="Flip camera">
+                    <iconify-icon icon="lucide:switch-camera" class="text-[17px]"></iconify-icon>
                 </button>
             </div>
         </div>
 
         <!-- Incoming Video Call Controls -->
-        <div id="vid-incoming-controls" class="hidden absolute bottom-0 left-0 right-0 pt-8 bg-gradient-to-t from-black/90 to-transparent flex items-center justify-center gap-14 z-20" style="padding-bottom: max(28px, calc(env(safe-area-inset-bottom) + 14px));">
-            <button type="button" onclick="declineVideoCall()" class="w-16 h-16 rounded-full bg-red-500 text-white flex items-center justify-center text-2xl shadow-xl shadow-red-500/35 bouncy-tap" aria-label="Decline video call">
-                <iconify-icon icon="lucide:phone-off"></iconify-icon>
-            </button>
-            <button type="button" onclick="acceptVideoCall()" class="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-xl shadow-emerald-500/35 bouncy-tap" aria-label="Accept video call">
-                <iconify-icon icon="lucide:video"></iconify-icon>
-            </button>
+        <div id="vid-incoming-controls" class="hidden absolute bottom-0 left-0 right-0 pt-10 bg-gradient-to-t from-black/82 via-black/40 to-transparent flex items-center justify-center gap-16 z-20" style="padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 18px));">
+            <div class="flex flex-col items-center gap-2.5">
+                <button type="button" onclick="declineVideoCall()" class="w-[68px] h-[68px] rounded-full bg-red-500 active:bg-red-600 text-white flex items-center justify-center text-2xl border border-white/15 shadow-[0_14px_32px_rgba(239,68,68,0.36)] bouncy-tap" aria-label="Decline video call">
+                    <iconify-icon icon="lucide:phone-off"></iconify-icon>
+                </button>
+                <span class="text-xs font-medium text-white/80">Decline</span>
+            </div>
+            <div class="flex flex-col items-center gap-2.5">
+                <button type="button" onclick="acceptVideoCall()" class="w-[68px] h-[68px] rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-2xl border border-white/15 shadow-[0_14px_32px_rgba(16,185,129,0.38)] bouncy-tap" aria-label="Accept video call">
+                    <iconify-icon icon="lucide:video"></iconify-icon>
+                </button>
+                <span class="text-xs font-medium text-white/80">Accept</span>
+            </div>
         </div>
 
-        <!-- Active Video Call Controls (Responsive Matte-Black Pill Dock — Zero Phone Overflow!) -->
-        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-2 sm:px-3 pt-8 bg-gradient-to-t from-black/90 via-black/45 to-transparent flex items-center justify-center z-20" style="padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));">
+        <!-- Active Video Call Controls (Floating Frosted-Glass Pill Dock) -->
+        <div id="vid-active-controls" class="absolute bottom-0 left-0 right-0 px-3 pt-10 bg-gradient-to-t from-black/78 via-black/32 to-transparent flex items-center justify-center z-20" style="padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));">
             <div class="vid-dock-pill">
-                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Mute">
-                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-lg sm:text-xl"></iconify-icon>
+                <button type="button" id="vid-mute-btn" onclick="toggleVideoMute()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Mute">
+                    <iconify-icon id="vid-mute-icon" icon="lucide:mic" class="text-[19px] sm:text-xl"></iconify-icon>
                 </button>
-                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Toggle camera">
-                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-lg sm:text-xl"></iconify-icon>
+                <button type="button" id="vid-cam-btn" onclick="toggleVideoCamera()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle camera">
+                    <iconify-icon id="vid-cam-icon" icon="lucide:video" class="text-[19px] sm:text-xl"></iconify-icon>
                 </button>
-                <button type="button" onclick="flipVideoCamera()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Flip camera">
-                    <iconify-icon icon="lucide:refresh-cw" class="text-base sm:text-lg"></iconify-icon>
+                <button type="button" onclick="flipVideoCamera()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Flip camera">
+                    <iconify-icon icon="lucide:refresh-cw" class="text-[17px] sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" id="vid-clean-btn" onclick="toggleCleanColorMode()" class="vid-dock-btn rounded-full bg-emerald-500/25 border border-emerald-400/45 text-emerald-300 flex items-center justify-center bouncy-tap" aria-label="Toggle Clean Color Fix" title="Clean Color Mode (fixes green/yellow/rainbow video glitch)">
-                    <iconify-icon icon="lucide:shield-check" class="text-base sm:text-lg"></iconify-icon>
+                <button type="button" id="vid-clean-btn" onclick="toggleCleanColorMode()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle Clean Color Fix" title="Clean Color Mode">
+                    <iconify-icon icon="lucide:shield-check" class="text-[17px] sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="vid-dock-btn rounded-full bg-white/12 border border-white/15 text-white flex items-center justify-center bouncy-tap" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
-                    <iconify-icon icon="lucide:audio-lines" class="text-base sm:text-lg"></iconify-icon>
+                <button type="button" id="vid-vf-btn" onclick="toggleVoiceFocusMode()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Toggle Voice Focus" title="Voice Focus (reduce echo & noise)">
+                    <iconify-icon icon="lucide:audio-lines" class="text-[17px] sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn rounded-full bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 flex items-center justify-center bouncy-tap" aria-label="Add to conference">
-                    <iconify-icon icon="lucide:user-plus" class="text-base sm:text-lg"></iconify-icon>
+                <button type="button" onclick="openConferenceInviteModal()" class="vid-dock-btn rounded-full flex items-center justify-center bouncy-tap" aria-label="Add to conference">
+                    <iconify-icon icon="lucide:user-plus" class="text-[17px] sm:text-lg"></iconify-icon>
                 </button>
-                <button type="button" onclick="endVideoCall(false)" class="vid-dock-end rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-xl shadow-red-500/35 bouncy-tap" aria-label="End video call">
+                <button type="button" onclick="endVideoCall(false)" class="vid-dock-end rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-[0_10px_26px_rgba(239,68,68,0.38)] bouncy-tap" aria-label="End video call">
                     <iconify-icon icon="lucide:phone-off" class="text-xl sm:text-2xl"></iconify-icon>
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Incoming WhatsApp-Style Group Call Ringing Modal -->
-    <div id="modal-group-incoming-call" class="fixed inset-0 bg-black/75 z-[380] hidden items-center justify-center p-5">
-        <div class="w-full max-w-xs rounded-[30px] bg-black border border-white/15 p-6 text-center text-white shadow-2xl space-y-5">
-            <div class="flex flex-col items-center gap-2">
-                <div class="w-20 h-20 rounded-full bg-emerald-600 flex items-center justify-center text-3xl font-extrabold shadow-lg ring-4 ring-emerald-500/30" id="grp-inc-avatar">
+    <!-- Incoming Group Call Frosted-Glass Popup -->
+    <div id="modal-group-incoming-call" class="fixed inset-0 bg-black/60 backdrop-blur-md z-[380] hidden items-center justify-center p-5">
+        <div class="call-incoming-sheet w-full max-w-[320px] rounded-[32px] px-6 py-7 text-center text-white space-y-6">
+            <div class="flex flex-col items-center gap-3">
+                <span id="grp-inc-mode-pill" class="text-[11px] font-medium text-emerald-300/90 uppercase tracking-[0.14em]">Group Voice Call</span>
+                <div class="w-20 h-20 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-3xl font-semibold text-emerald-200 shadow-lg" id="grp-inc-avatar">
                     <iconify-icon id="grp-inc-icon" icon="lucide:users"></iconify-icon>
                 </div>
-                <span id="grp-inc-mode-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wide">Group Voice Call</span>
-                <h3 id="grp-inc-group-name" class="text-xl font-bold truncate max-w-full">Group</h3>
-                <p id="grp-inc-caller" class="text-xs text-white/65 truncate max-w-full">Ringing...</p>
+                <div class="space-y-1 max-w-full">
+                    <h3 id="grp-inc-group-name" class="text-[22px] font-semibold tracking-tight truncate max-w-full">Group</h3>
+                    <p id="grp-inc-caller" class="text-[13px] text-white/60 truncate max-w-full">Ringing...</p>
+                </div>
             </div>
-            <div class="flex items-center justify-center gap-7 pt-1">
-                <button type="button" onclick="declineGroupIncomingCall()" class="w-15 h-15 rounded-full bg-red-500 active:bg-red-600 text-white flex items-center justify-center text-2xl shadow-lg bouncy-tap" style="width:58px;height:58px;" aria-label="Decline group call">
-                    <iconify-icon icon="lucide:phone-off"></iconify-icon>
-                </button>
-                <button type="button" onclick="acceptGroupIncomingCall()" class="w-15 h-15 rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-2xl shadow-lg bouncy-tap" style="width:58px;height:58px;" aria-label="Join group call">
-                    <iconify-icon id="grp-inc-accept-icon" icon="lucide:phone"></iconify-icon>
-                </button>
+            <div class="flex items-center justify-center gap-10 pt-1">
+                <div class="flex flex-col items-center gap-2">
+                    <button type="button" onclick="declineGroupIncomingCall()" class="w-16 h-16 rounded-full bg-red-500 active:bg-red-600 text-white flex items-center justify-center text-2xl border border-white/15 shadow-[0_12px_28px_rgba(239,68,68,0.34)] bouncy-tap" aria-label="Decline group call">
+                        <iconify-icon icon="lucide:phone-off"></iconify-icon>
+                    </button>
+                    <span class="text-xs font-medium text-white/75">Decline</span>
+                </div>
+                <div class="flex flex-col items-center gap-2">
+                    <button type="button" onclick="acceptGroupIncomingCall()" class="w-16 h-16 rounded-full bg-emerald-500 active:bg-emerald-600 text-white flex items-center justify-center text-2xl border border-white/15 shadow-[0_12px_28px_rgba(16,185,129,0.34)] bouncy-tap" aria-label="Join group call">
+                        <iconify-icon id="grp-inc-accept-icon" icon="lucide:phone"></iconify-icon>
+                    </button>
+                    <span class="text-xs font-medium text-white/75">Join</span>
+                </div>
             </div>
         </div>
     </div>
@@ -9767,6 +9798,7 @@
             try {
                 const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
                 komoSwReg = reg;
+                try { reg.update().catch(() => {}); } catch (_) {}
                 reg.addEventListener('updatefound', () => {
                     const newWorker = reg.installing;
                     if (!newWorker) return;
@@ -9784,8 +9816,19 @@
 
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (!activeCallId && !(typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId)) {
+                const inVoice = !!activeCallId || (typeof _incomingCallData !== 'undefined' && !!_incomingCallData);
+                const inVideo = (typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId) || (typeof _vidIncomingData !== 'undefined' && !!_vidIncomingData);
+                const inMeet = typeof _meetRoomId !== 'undefined' && !!_meetRoomId;
+                if (!inVoice && !inVideo && !inMeet) {
                     window.location.reload();
+                }
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && komoSwReg) {
+                    const inCall = !!activeCallId || (typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId) || (typeof _meetRoomId !== 'undefined' && !!_meetRoomId);
+                    if (!inCall) {
+                        try { komoSwReg.update().catch(() => {}); } catch (_) {}
+                    }
                 }
             });
         }
@@ -19206,6 +19249,7 @@
         window.declineGroupIncomingCall = declineGroupIncomingCall;
 
         let peerConnection = null;
+        let _voiceSfuClient = null;
         let localAudioStream = null;
         let activeCallId = null;
         let activeCallPeerId = null;
@@ -19517,102 +19561,46 @@
             } catch (_) {}
         }
 
-        // Create and configure an RTCPeerConnection for 1-on-1 voice calling
-        function createPeerConnection(callId, role) {
-            initWebRTCSocketRelay();
-            emitRtcJoin(callId, role);
-            const pc = new RTCPeerConnection(RTC_CONFIG);
-
-            pc.onicecandidate = (event) => {
-                if (event.candidate && callId) {
-                    const cJson = event.candidate.toJSON();
-                    emitRtcSignal(callId, { type: 'ice', role, candidate: cJson });
-                    const candKey = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-                    gun.get(`${NS}_call_ice_${callId}_${role}`).get(candKey).put({
-                        candidate: cJson,
-                        ts: Date.now()
-                    });
-                }
-            };
-
-            pc.ontrack = (event) => {
-                tuneAudioAndVideoReceivers(pc);
-                const remoteAudio = document.getElementById('call-remote-audio');
-                if (remoteAudio && event.streams && event.streams[0]) {
-                    remoteAudio.disableRemotePlayback = true;
-                    remoteAudio.srcObject = event.streams[0];
-                    remoteAudio.muted = false;
-                    remoteAudio.onpause = () => {
-                        if (activeCallId && !isHoldOn && remoteAudio.srcObject) {
-                            remoteAudio.play().catch(() => {});
-                        }
-                    };
-                    remoteAudio.play().catch(() => {});
-                    startVoiceLevelRing(event.streams[0]);
-                }
-                startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
-                if (callSecs === 0 && !callTimerInt) {
-                    onCallConnected();
-                }
-            };
-
-            let _voiceRestartCount = 0;
-            let _voiceRestartTimer = null;
-            const scheduleVoiceIceRecovery = (immediateRelay = false) => {
-                if (activeCallId !== callId) return;
-                if (_voiceRestartCount < 4) {
-                    const sub = document.getElementById('call-subtitle');
-                    if (sub) sub.innerText = _voiceRestartCount === 0 ? 'Reconnecting...' : 'Routing via relay...';
-                    if (!_voiceRestartTimer) {
-                        const attempt = _voiceRestartCount;
-                        _voiceRestartCount++;
-                        const delay = attempt === 0 ? 1000 : (attempt === 1 ? 3000 : 5500);
-                        _voiceRestartTimer = setTimeout(() => {
-                            _voiceRestartTimer = null;
-                            if (activeCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
-                                // On 2nd+ retry, force TURN relay to punch through strict 200+ km mobile CGNAT!
-                                triggerRtcIceRestart(callId, pc, 'audio', attempt >= 1 || immediateRelay);
+        // Direct P2P RTCPeerConnection voice pipeline removed: 1-on-1 voice calls use mediasoup-client SFU (/src/video/mediasoupClient.ts).
+        function buildVoiceSfuHooks(callId) {
+            return {
+                userId: (typeof currentUser !== 'undefined' && currentUser && currentUser.shortId) ? currentUser.shortId : '',
+                onRemoteTrack: (track, kind) => {
+                    if (activeCallId !== callId || !track || kind !== 'audio') return;
+                    const stream = new MediaStream([track]);
+                    const remoteAudio = document.getElementById('call-remote-audio');
+                    if (remoteAudio) {
+                        remoteAudio.disableRemotePlayback = true;
+                        remoteAudio.srcObject = stream;
+                        remoteAudio.muted = !!isHoldOn;
+                        remoteAudio.onpause = () => {
+                            if (activeCallId === callId && !isHoldOn && remoteAudio.srcObject) {
+                                remoteAudio.play().catch(() => {});
                             }
-                        }, delay);
+                        };
+                        remoteAudio.play().catch(() => {});
+                        startVoiceLevelRing(stream);
                     }
-                } else if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
-                    const sub = document.getElementById('call-subtitle');
-                    if (sub) sub.innerText = 'Connection lost';
-                    setTimeout(() => { if (activeCallId === callId) endCall(true); }, 1800);
+                    startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
+                    if (callSecs === 0 && !callTimerInt) {
+                        onCallConnected();
+                    }
+                },
+                onStateChange: (state) => {
+                    if (activeCallId !== callId) return;
+                    if (state === 'recv:connected' || state === 'send:connected') {
+                        onCallConnected();
+                    } else if (state === 'recv:failed' || state === 'send:failed') {
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = 'Reconnecting...';
+                    }
+                },
+                onPeerLeft: () => {
+                    if (activeCallId === callId && _voiceSfuClient) {
+                        endCall(true);
+                    }
                 }
             };
-            pc.oniceconnectionstatechange = () => {
-                const s = pc.iceConnectionState;
-                if (s === 'connected' || s === 'completed') {
-                    _voiceRestartCount = 0;
-                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
-                    tuneAudioSenders(pc);
-                    tuneAudioAndVideoReceivers(pc);
-                    onCallConnected();
-                    startCallQualityMonitor(pc);
-                } else if (s === 'disconnected') {
-                    scheduleVoiceIceRecovery(false);
-                } else if (s === 'failed') {
-                    scheduleVoiceIceRecovery(true);
-                }
-            };
-            pc.onconnectionstatechange = () => {
-                const state = pc.connectionState;
-                if (state === 'connected') {
-                    _voiceRestartCount = 0;
-                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
-                    tuneAudioSenders(pc);
-                    tuneAudioAndVideoReceivers(pc);
-                    onCallConnected();
-                    startCallQualityMonitor(pc);
-                } else if (state === 'disconnected') {
-                    scheduleVoiceIceRecovery(false);
-                } else if (state === 'failed') {
-                    scheduleVoiceIceRecovery(true);
-                }
-            };
-
-            return pc;
         }
 
         // ===== Background Call Audio Keepalive + Glass Floating Mini Call Bar =====
@@ -20488,29 +20476,27 @@
                 return;
             }
 
-            await ensureFreshRtcConfig();
-            peerConnection = createPeerConnection(activeCallId, 'callee');
-            localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+            if (typeof window.createKomoSFUClient !== 'function') {
+                showToast('Call Unavailable', 'Voice SFU client is still loading. Please retry.', 'error');
+                endCall(false);
+                return;
+            }
 
             try {
-                const incOffer = JSON.parse(inc.offer);
-                if (incOffer && incOffer.sdp) incOffer.sdp = enhanceOpusSdp(incOffer.sdp);
-                await peerConnection.setRemoteDescription(new RTCSessionDescription(incOffer));
-                await flushPendingIceCandidates();
-                const rawAnswer = await peerConnection.createAnswer();
-                const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
-                await peerConnection.setLocalDescription(answer);
+                if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
+                _voiceSfuClient = window.createKomoSFUClient();
+                await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
 
-                const answerStr = JSON.stringify(answer);
-                emitRtcSignal(activeCallId, { type: 'answer', answer: answerStr });
+                const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
+                emitRtcSignal(activeCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
                 await gun.get(`${NS}_call_signals_${activeCallId}`).get('state').put({
                     status: 'accepted',
-                    answer: answerStr,
+                    transport: 'sfu',
+                    answer: sfuAnsStr,
                     ts: Date.now()
                 });
                 gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(activeCallId).put({ status: 'accepted' });
 
-                listenRemoteIce(activeCallId, 'caller');
                 if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
                 callSignalSub = gun.get(`${NS}_call_signals_${activeCallId}`).get('state').on((st) => {
                     if (!st) return;
@@ -20521,7 +20507,7 @@
                     }
                 });
             } catch (err) {
-                console.error('WebRTC answer error:', err);
+                console.error('[SFU] Voice answer error:', err);
                 showToast('Call Failed', 'Could not establish voice connection.');
                 endCall(false);
             }
@@ -20609,19 +20595,23 @@
                 }
             }, 45000);
 
-            try {
-                peerConnection = createPeerConnection(activeCallId, 'caller');
-                localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+            if (typeof window.createKomoSFUClient !== 'function') {
+                showToast('Call Unavailable', 'Voice SFU client is still loading. Please retry.', 'error');
+                endCall(true);
+                return;
+            }
 
-                const rawOffer = await peerConnection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
-                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
-                await peerConnection.setLocalDescription(offer);
+            try {
+                if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
+                _voiceSfuClient = window.createKomoSFUClient();
+                await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
 
                 const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
-                const offerStr = JSON.stringify(offer);
+                const offerStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
                 const invitePayload = {
                     callId: activeCallId,
                     toId: peerId,
+                    transport: 'sfu',
                     fromId: currentUser.shortId,
                     fromName: currentUser.username,
                     fromDp: lightDp,
@@ -20667,22 +20657,13 @@
                 // 2. Persisted inbox backup (catches background/reconnecting users)
                 gun.get(`${NS}_call_inbox_${peerId}`).get(activeCallId).put(invitePayload);
 
-                listenRemoteIce(activeCallId, 'callee');
-
                 if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
                 callSignalSub = gun.get(`${NS}_call_signals_${activeCallId}`).get('state').on(async (st) => {
                     if (!st) return;
-                    if (st.status === 'accepted' && st.answer && !_voiceAnswerApplied && peerConnection) {
+                    if (st.status === 'accepted' && !_voiceAnswerApplied) {
                         _voiceAnswerApplied = true;
+                        stopRingtonePlayback();
                         document.getElementById('call-subtitle').innerText = 'Connecting audio...';
-                        try {
-                            const ansObj = JSON.parse(st.answer);
-                            if (ansObj && ansObj.sdp) ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
-                            await peerConnection.setRemoteDescription(new RTCSessionDescription(ansObj));
-                            await flushPendingIceCandidates();
-                        } catch (e) {
-                            console.error('Set remote answer error:', e);
-                        }
                     } else if (st.status === 'declined') {
                         document.getElementById('call-subtitle').innerText = 'Call declined';
                         setTimeout(() => endCall(true), 900);
@@ -20693,7 +20674,7 @@
                     }
                 });
             } catch (err) {
-                console.error('WebRTC offer error:', err);
+                console.error('[SFU] Voice offer error:', err);
                 showToast('Call Failed', 'Unable to start voice call.');
                 endCall(true);
             }
@@ -20728,6 +20709,7 @@
                     track.enabled = isHoldOn ? false : !isMuted;
                 });
             }
+            if (_voiceSfuClient) _voiceSfuClient.setAudioMuted(isHoldOn || isMuted).catch(() => {});
             const remoteAudio = document.getElementById('call-remote-audio');
             if (remoteAudio) remoteAudio.muted = isHoldOn;
             updateHoldVisual();
@@ -20748,6 +20730,7 @@
                 });
             }
             if (_vfProcessedTrack && !isHoldOn) _vfProcessedTrack.enabled = !isMuted;
+            if (_voiceSfuClient) _voiceSfuClient.setAudioMuted(isHoldOn || isMuted).catch(() => {});
             updateMuteVisual();
         }
 
@@ -20868,6 +20851,10 @@
             if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
             if (remoteIceSub) { remoteIceSub.off(); remoteIceSub = null; }
 
+            if (_voiceSfuClient) {
+                try { _voiceSfuClient.leaveCall(); } catch (e) {}
+                _voiceSfuClient = null;
+            }
             if (peerConnection) {
                 try { peerConnection.close(); } catch (e) {}
                 peerConnection = null;
@@ -22742,7 +22729,8 @@
         let meetOnHold = false;
         let meetSpeakerOn = true;
         let meetParticipants = new Map(); // socketId -> participant
-        let meetPeerConns = new Map();    // socketId -> RTCPeerConnection
+        let meetPeerConns = new Map();    // legacy map retained empty for compatibility
+        let _meetSfuClient = null;
         let meetPendingIce = new Map();   // socketId -> ICE candidates[]
         let meetAudioCtx = null;
         let meetAnalysers = new Map();    // socketId -> { analyser, data, source }
@@ -23171,10 +23159,7 @@
                 renderMeetGrid();
                 renderMeetParticipantsList();
 
-                for (const p of (msg.participants || [])) {
-                    if (p.socketId === meetSelfSocketId) continue;
-                    await createMeetPeerConnection(p.socketId, true);
-                }
+                await ensureMeetSfuJoined();
             });
 
             s.on('meet:peer-joined', (msg) => {
@@ -23234,56 +23219,8 @@
                 renderMeetParticipantsList();
             });
 
-            s.on('meet:signal', async (msg) => {
-                if (!msg || msg.roomId !== meetActiveRoomId || !meetJoined || !msg.fromSocketId || !msg.signal) return;
-                const fromId = msg.fromSocketId;
-                const sig = msg.signal;
-                let pc = meetPeerConns.get(fromId);
-                if (!pc && sig.type === 'offer') {
-                    pc = await createMeetPeerConnection(fromId, false);
-                }
-                if (!pc) return;
-                try {
-                    if (sig.type === 'offer') {
-                        // Perfect Negotiation glare protection: if both sides sent offers simultaneously,
-                        // polite peer rolls back cleanly so NO user's audio or video gets dropped!
-                        const offerCollision = pc.signalingState !== 'stable';
-                        const isPolite = String(meetSelfSocketId || s.id || '') < String(fromId || '');
-                        if (offerCollision) {
-                            if (!isPolite) {
-                                return; // impolite peer keeps its offer; polite peer will answer ours
-                            }
-                            try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
-                        }
-                        const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
-                        await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
-                        await flushMeetPendingIce(fromId);
-                        const rawAnswer = await pc.createAnswer();
-                        const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
-                        await pc.setLocalDescription(answer);
-                        s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: fromId, signal: { type: 'answer', sdp: answer } });
-                        tuneAudioSenders(pc);
-                        tuneAudioAndVideoReceivers(pc);
-                    } else if (sig.type === 'answer') {
-                        if (pc.signalingState === 'have-local-offer') {
-                            const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
-                            await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
-                            await flushMeetPendingIce(fromId);
-                            tuneAudioSenders(pc);
-                            tuneAudioAndVideoReceivers(pc);
-                            enforceMeetVideoEncoding(pc);
-                        }
-                    } else if (sig.type === 'candidate' && sig.candidate) {
-                        if (pc.remoteDescription && pc.remoteDescription.type) {
-                            await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
-                        } else {
-                            if (!meetPendingIce.has(fromId)) meetPendingIce.set(fromId, []);
-                            meetPendingIce.get(fromId).push(sig.candidate);
-                        }
-                    }
-                } catch (e) {
-                    console.warn('Meet signal error:', e);
-                }
+            s.on('meet:signal', () => {
+                // Group Meet media now flows exclusively through Mediasoup SFU (zero P2P mesh signaling).
             });
         }
 
@@ -23421,101 +23358,67 @@
             } catch (_) {}
         }
 
-        async function createMeetPeerConnection(remoteSocketId, isInitiator) {
-            if (meetPeerConns.has(remoteSocketId)) return meetPeerConns.get(remoteSocketId);
-            const s = (typeof window.getKomoSocket === 'function') ? window.getKomoSocket() : null;
-            const pc = new RTCPeerConnection(RTC_CONFIG);
-            meetPeerConns.set(remoteSocketId, pc);
-            const remoteStream = new MediaStream();
-            meetRemoteStreams.set(remoteSocketId, remoteStream);
-
-            if (meetLocalStream) {
-                meetLocalStream.getTracks().forEach(track => pc.addTrack(track, meetLocalStream));
+        // Group Meet SFU Engine (mediasoup-client): replaces N×N P2P mesh RTCPeerConnections
+        async function ensureMeetSfuJoined() {
+            if (!meetJoined || !meetActiveRoomId || !meetLocalStream) return;
+            if (_meetSfuClient && _meetSfuClient.isActive()) return;
+            if (typeof window.createKomoSFUClient !== 'function') {
+                showToast('Meeting Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
+                return;
             }
-            // Ensure video transceiver exists so even audio-only joiners can watch everyone's video!
-            const hasVideoSender = pc.getTransceivers().some(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
-            if (!hasVideoSender && typeof pc.addTransceiver === 'function') {
-                try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_) {}
-            }
-            preferHardwareVideoCodecs(pc);
-
-            pc.onicecandidate = (ev) => {
-                if (ev.candidate && s && meetActiveRoomId) {
-                    s.emit('meet:signal', {
-                        roomId: meetActiveRoomId,
-                        toSocketId: remoteSocketId,
-                        signal: { type: 'candidate', candidate: ev.candidate.toJSON() }
-                    });
-                }
-            };
-
-            pc.ontrack = (ev) => {
-                tuneAudioAndVideoReceivers(pc);
-                const rStream = meetRemoteStreams.get(remoteSocketId) || new MediaStream();
-                if (ev.track && !rStream.getTracks().some(t => t.id === ev.track.id)) {
-                    rStream.addTrack(ev.track);
-                }
-                meetRemoteStreams.set(remoteSocketId, rStream);
-                if (ev.track && ev.track.kind === 'audio') {
-                    const pool = document.getElementById('meet-remote-audios');
-                    if (pool) {
-                        let audioEl = document.getElementById('meet-audio-' + remoteSocketId);
-                        if (!audioEl) {
-                            audioEl = document.createElement('audio');
-                            audioEl.id = 'meet-audio-' + remoteSocketId;
-                            audioEl.autoplay = true;
-                            audioEl.playsInline = true;
-                            audioEl.disableRemotePlayback = true;
-                            pool.appendChild(audioEl);
+            const sfuRoomId = `meet_${meetActiveRoomId}`;
+            try {
+                _meetSfuClient = window.createKomoSFUClient();
+                await _meetSfuClient.joinCall(sfuRoomId, meetLocalStream, {
+                    userId: (currentUser && currentUser.shortId) || meetSelfSocketId || '',
+                    onRemoteTrack: (track, kind, peerId) => {
+                        if (!meetJoined || !track) return;
+                        const remoteKey = peerId || track.id;
+                        const rStream = meetRemoteStreams.get(remoteKey) || new MediaStream();
+                        rStream.getTracks()
+                            .filter(t => t.kind === kind && t.id !== track.id)
+                            .forEach(t => { try { rStream.removeTrack(t); } catch (_) {} });
+                        if (!rStream.getTracks().some(t => t.id === track.id)) {
+                            rStream.addTrack(track);
                         }
-                        audioEl.srcObject = new MediaStream([ev.track]);
-                        audioEl.volume = meetSpeakerOn ? 1.0 : 0.55;
-                        audioEl.muted = !!meetOnHold;
-                        audioEl.play().catch(() => {});
+                        meetRemoteStreams.set(remoteKey, rStream);
+                        if (kind === 'audio') {
+                            const pool = document.getElementById('meet-remote-audios');
+                            if (pool) {
+                                let audioEl = document.getElementById('meet-audio-' + remoteKey);
+                                if (!audioEl) {
+                                    audioEl = document.createElement('audio');
+                                    audioEl.id = 'meet-audio-' + remoteKey;
+                                    audioEl.autoplay = true;
+                                    audioEl.playsInline = true;
+                                    audioEl.disableRemotePlayback = true;
+                                    pool.appendChild(audioEl);
+                                }
+                                audioEl.srcObject = new MediaStream([track]);
+                                audioEl.volume = meetSpeakerOn ? 1.0 : 0.55;
+                                audioEl.muted = !!meetOnHold;
+                                audioEl.play().catch(() => {});
+                            }
+                            attachMeetVolumeAnalyser(remoteKey, new MediaStream([track]));
+                        } else if (kind === 'video') {
+                            attachMeetRemoteStreamToTile(remoteKey, rStream);
+                            const p = meetParticipants.get(remoteKey);
+                            if (p) updateMeetTileDOM(remoteKey, p);
+                        }
+                    },
+                    onPeerLeft: (peerId) => {
+                        if (peerId) cleanupMeetPeer(peerId);
                     }
-                    attachMeetVolumeAnalyser(remoteSocketId, new MediaStream([ev.track]));
-                } else if (ev.track && ev.track.kind === 'video') {
-                    attachMeetRemoteStreamToTile(remoteSocketId, rStream);
-                    const p = meetParticipants.get(remoteSocketId);
-                    if (p) updateMeetTileDOM(remoteSocketId, p);
-                }
-            };
-
-            pc.onconnectionstatechange = () => {
-                if (pc.connectionState === 'connected') {
-                    tuneAudioSenders(pc);
-                    tuneAudioAndVideoReceivers(pc);
-                    enforceMeetVideoEncoding(pc);
-                } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-                    setTimeout(async () => {
-                        if (meetPeerConns.get(remoteSocketId) === pc && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
-                            try {
-                                const rawOffer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true, offerToReceiveVideo: true });
-                                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
-                                await pc.setLocalDescription(offer);
-                                const sock = window.getKomoSocket && window.getKomoSocket();
-                                if (sock && meetActiveRoomId) sock.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: remoteSocketId, signal: { type: 'offer', sdp: offer } });
-                            } catch (_) {}
-                        }
-                    }, pc.connectionState === 'failed' ? 1000 : 2500);
-                }
-            };
-
-            if (isInitiator && s) {
-                try {
-                    const rawOffer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-                    const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
-                    await pc.setLocalDescription(offer);
-                    s.emit('meet:signal', {
-                        roomId: meetActiveRoomId,
-                        toSocketId: remoteSocketId,
-                        signal: { type: 'offer', sdp: offer }
-                    });
-                } catch (e) {
-                    console.warn('Meet offer error:', e);
-                }
+                });
+            } catch (err) {
+                console.error('[SFU] Meet join failed:', err);
+                showToast('Meeting Error', 'Could not connect to Mediasoup SFU server.');
             }
-            return pc;
+        }
+
+        async function createMeetPeerConnection() {
+            await ensureMeetSfuJoined();
+            return null;
         }
 
         function cleanupMeetPeer(socketId) {
@@ -23874,6 +23777,7 @@
                 meetLocalStream.getAudioTracks().forEach(t => { t.enabled = !meetMuted; });
             }
             if (_vfProcessedTrack && !meetOnHold) _vfProcessedTrack.enabled = !meetMuted;
+            if (_meetSfuClient) _meetSfuClient.setAudioMuted(meetOnHold || meetMuted).catch(() => {});
             updateMeetControlsUI();
             const me = meetParticipants.get(meetSelfSocketId);
             if (me) { me.muted = meetMuted; updateMeetTileDOM(meetSelfSocketId, me); }
@@ -23894,12 +23798,9 @@
                     meetLocalStream.removeTrack(t);
                     try { t.stop(); } catch (_) {}
                 });
-                meetPeerConns.forEach(pc => {
-                    const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'video');
-                    if (sender && typeof sender.replaceTrack === 'function' && !meetScreenSharing) {
-                        sender.replaceTrack(null).catch(() => {});
-                    }
-                });
+                if (_meetSfuClient && !meetScreenSharing) {
+                    await _meetSfuClient.stopVideoProducer().catch(() => {});
+                }
             } else {
                 const vt = await getMeetCameraStream(meetFacingMode);
                 if (!vt) {
@@ -23908,23 +23809,9 @@
                 }
                 meetLocalStream.addTrack(vt);
                 meetVideoOn = true;
-                const renegTasks = [];
-                for (const [sid, pc] of meetPeerConns.entries()) {
-                    renegTasks.push((async () => {
-                        const vTrans = pc.getTransceivers().find(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
-                        if (vTrans && vTrans.sender && typeof vTrans.sender.replaceTrack === 'function') {
-                            vTrans.direction = 'sendrecv';
-                            await vTrans.sender.replaceTrack(vt).catch(() => {});
-                            enforceMeetVideoEncoding(pc);
-                            await renegotiateMeetPeer(sid);
-                        } else {
-                            pc.addTrack(vt, meetLocalStream);
-                            enforceMeetVideoEncoding(pc);
-                            await renegotiateMeetPeer(sid);
-                        }
-                    })());
+                if (_meetSfuClient) {
+                    await _meetSfuClient.publishVideoTrack(vt).catch(() => {});
                 }
-                await Promise.allSettled(renegTasks);
                 attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             }
             updateMeetControlsUI();
@@ -23947,10 +23834,7 @@
                 return;
             }
             meetLocalStream.addTrack(nextTrack);
-            for (const pc of meetPeerConns.values()) {
-                const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'video') || pc.getTransceivers().find(t => t.receiver && t.receiver.track && t.receiver.track.kind === 'video')?.sender;
-                if (sender && typeof sender.replaceTrack === 'function') await sender.replaceTrack(nextTrack).catch(() => {});
-            }
+            if (_meetSfuClient) await _meetSfuClient.switchVideoTrack(nextTrack).catch(() => {});
             attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             const me = meetParticipants.get(meetSelfSocketId);
             if (me) updateMeetTileDOM(meetSelfSocketId, me);
@@ -23972,17 +23856,7 @@
                 meetScreenStream = disp;
                 meetScreenSharing = true;
                 st.onended = () => stopMeetScreenShare();
-                for (const [sid, pc] of meetPeerConns.entries()) {
-                    const vTrans = pc.getTransceivers().find(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
-                    if (vTrans && vTrans.sender && typeof vTrans.sender.replaceTrack === 'function') {
-                        vTrans.direction = 'sendrecv';
-                        await vTrans.sender.replaceTrack(st).catch(() => {});
-                        await renegotiateMeetPeer(sid);
-                    } else {
-                        pc.addTrack(st, disp);
-                        await renegotiateMeetPeer(sid);
-                    }
-                }
+                if (_meetSfuClient) await _meetSfuClient.publishVideoTrack(st).catch(() => {});
                 attachMeetRemoteStreamToTile(meetSelfSocketId, disp);
                 updateMeetControlsUI();
                 const me = meetParticipants.get(meetSelfSocketId);
@@ -23999,11 +23873,9 @@
             }
             meetScreenSharing = false;
             const camTrack = meetLocalStream ? meetLocalStream.getVideoTracks()[0] : null;
-            for (const pc of meetPeerConns.values()) {
-                const sender = pc.getSenders().find(sn => sn.track && sn.track.kind === 'video');
-                if (sender && typeof sender.replaceTrack === 'function') {
-                    await sender.replaceTrack(camTrack || null).catch(() => {});
-                }
+            if (_meetSfuClient) {
+                if (camTrack) await _meetSfuClient.switchVideoTrack(camTrack).catch(() => {});
+                else await _meetSfuClient.stopVideoProducer().catch(() => {});
             }
             if (meetLocalStream) attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             updateMeetControlsUI();
@@ -24027,6 +23899,7 @@
             if (meetLocalStream) {
                 meetLocalStream.getAudioTracks().forEach(t => { t.enabled = meetOnHold ? false : !meetMuted; });
             }
+            if (_meetSfuClient) _meetSfuClient.setAudioMuted(meetOnHold || meetMuted).catch(() => {});
             document.querySelectorAll('#meet-remote-audios audio').forEach(a => {
                 a.muted = !!meetOnHold;
                 if (!meetOnHold) a.play().catch(() => {});
@@ -24086,6 +23959,10 @@
             if (meetLocalStream) {
                 meetLocalStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
                 meetLocalStream = null;
+            }
+            if (_meetSfuClient) {
+                try { _meetSfuClient.leaveCall(); } catch (e) {}
+                _meetSfuClient = null;
             }
             for (const sid of Array.from(meetPeerConns.keys())) cleanupMeetPeer(sid);
             meetParticipants.clear();
@@ -24459,47 +24336,16 @@
             return isPortrait ? { w: 288, h: 480, bps: 280000, fps: 30 } : { w: 480, h: 288, bps: 280000, fps: 30 };
         }
 
-        let _vidSwapRB = (() => {
-            try { return localStorage.getItem('komo_vid_swap_rb') === '1'; } catch (_) { return false; }
-        })();
-        window._vidSwapRB = _vidSwapRB;
-
-        function syncVideoSwapRBUI() {
-            const btn = document.getElementById('vid-swap-rb-btn');
-            if (btn) {
-                btn.classList.toggle('!bg-emerald-500/80', _vidSwapRB);
-                btn.classList.toggle('!border-emerald-300/80', _vidSwapRB);
-                btn.classList.toggle('!text-white', _vidSwapRB);
-                btn.innerHTML = _vidSwapRB
-                    ? '<iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Swap R/B: ON'
-                    : '<iconify-icon icon="lucide:palette" class="text-xs"></iconify-icon> Fix Colors (Swap R/B)';
-            }
-            const rv = document.getElementById('vid-remote-video');
-            if (rv) rv.style.filter = _vidSwapRB ? 'url(#komo-swap-rb)' : '';
-        }
-
-        function toggleVideoSwapRB() {
-            _vidSwapRB = !_vidSwapRB;
-            window._vidSwapRB = _vidSwapRB;
-            try { localStorage.setItem('komo_vid_swap_rb', _vidSwapRB ? '1' : '0'); } catch (_) {}
-            syncVideoSwapRBUI();
-            if (typeof showToast === 'function') {
-                showToast(_vidSwapRB ? 'Swap R/B ON' : 'Swap R/B OFF', _vidSwapRB ? 'Red & Blue channels swapped (BGRA mode).' : 'Normal RGBA color order restored.', 'info');
-            }
-        }
-        window.toggleVideoSwapRB = toggleVideoSwapRB;
-
         function updateCleanColorButtonUI() {
-            syncVideoSwapRBUI();
             const btn = document.getElementById('vid-clean-btn');
             if (!btn) return;
-            btn.classList.toggle('!bg-emerald-500/35', _vidCleanColorEnabled);
-            btn.classList.toggle('!border-emerald-400/70', _vidCleanColorEnabled);
-            btn.classList.toggle('!text-emerald-200', _vidCleanColorEnabled);
+            btn.classList.toggle('!bg-white/22', _vidCleanColorEnabled);
+            btn.classList.toggle('!border-white/30', _vidCleanColorEnabled);
+            btn.classList.toggle('!text-emerald-300', _vidCleanColorEnabled);
             btn.classList.toggle('!bg-white/10', !_vidCleanColorEnabled);
-            btn.classList.toggle('!border-white/15', !_vidCleanColorEnabled);
+            btn.classList.toggle('!border-white/10', !_vidCleanColorEnabled);
             btn.classList.toggle('!text-white/60', !_vidCleanColorEnabled);
-            btn.title = _vidCleanColorEnabled ? 'Clean Color ON (sRGB mod-16 canvas)' : 'Raw Camera (BYPASS_CANVAS = true)';
+            btn.title = _vidCleanColorEnabled ? 'Clean Color ON' : 'Raw Camera';
         }
 
         function _syncCleanCanvasDimensions() {
@@ -24913,10 +24759,10 @@
             if (!tag) return;
             tag.innerText = label;
             tag.className = tone === 'amber'
-                ? 'px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/40 text-amber-200 text-[10px] font-bold shrink-0'
+                ? 'text-amber-300/90 text-[11px] font-medium tracking-wide shrink-0 active:opacity-70'
                 : (tone === 'red'
-                    ? 'px-2 py-0.5 rounded-full bg-red-500/25 border border-red-400/40 text-red-200 text-[10px] font-bold shrink-0'
-                    : 'px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold shrink-0');
+                    ? 'text-red-300/90 text-[11px] font-medium tracking-wide shrink-0 active:opacity-70'
+                    : 'text-emerald-300/90 text-[11px] font-medium tracking-wide shrink-0 active:opacity-70');
         }
 
         // Ping-Calibrated Quality Lock Monitor:
@@ -25521,7 +25367,12 @@
             startRingtonePlayback('outgoing');
 
             if (!window.KomoSFU) {
-                showToast('Video Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
+                for (let _w = 0; _w < 20 && !window.KomoSFU; _w++) {
+                    await new Promise(r => setTimeout(r, 100));
+                }
+            }
+            if (!window.KomoSFU) {
+                showToast('Update Required', 'Video module could not load. Please reopen or refresh the app.', 'error');
                 endVideoCall(false);
                 return;
             }
@@ -25725,7 +25576,12 @@
             }
 
             if (!window.KomoSFU) {
-                showToast('Video Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
+                for (let _w = 0; _w < 20 && !window.KomoSFU; _w++) {
+                    await new Promise(r => setTimeout(r, 100));
+                }
+            }
+            if (!window.KomoSFU) {
+                showToast('Update Required', 'Video module could not load. Please reopen or refresh the app.', 'error');
                 endVideoCall(false);
                 return;
             }

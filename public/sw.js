@@ -1,8 +1,8 @@
 // Kōmō Service Worker — Instant App-Shell + Aggressive Local Caching (Cache-First / SWR)
 // + FCM-compatible stacked notifications & high-priority call alerts.
-const SHELL_CACHE = 'komo-shell-v3';
-const STATIC_CACHE = 'komo-static-v3';
-const MEDIA_CACHE = 'komo-media-v3';
+const SHELL_CACHE = 'komo-shell-v4';
+const STATIC_CACHE = 'komo-static-v4';
+const MEDIA_CACHE = 'komo-media-v4';
 const EMOJI_CACHE = 'komo-apple-emojis-v1';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE, EMOJI_CACHE]);
 
@@ -110,6 +110,7 @@ async function staleWhileRevalidate(req, cacheName) {
 }
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) =>
       Promise.allSettled(
@@ -160,6 +161,7 @@ self.addEventListener('fetch', (event) => {
       path.startsWith('/api/music/download') ||
       path.startsWith('/api/push/') ||
       path.startsWith('/api/rtc-config') ||
+      path.startsWith('/api/sfu-status') ||
       path.startsWith('/api/admin/'))
   ) {
     return;
@@ -189,20 +191,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. App Shell navigations (instant <200ms open from disk, refresh silently in background)
+  // 4. App Shell navigations: Network-First so deployed updates (e.g. SFU/VP8) reach every phone immediately, falling back to cache offline
   if (req.mode === 'navigate' || (sameOrigin && (path === '/' || path === '/index.html'))) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = await cache.match('/');
-        const net = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              try { cache.put('/', res.clone()); } catch (_) {}
-            }
-            return res;
-          })
-          .catch(() => cached || Response.error());
-        return cached || net;
+        try {
+          const fresh = await fetch(new Request(req.url, { cache: 'no-store' }));
+          if (fresh && fresh.ok) {
+            try { cache.put('/', fresh.clone()); } catch (_) {}
+            return fresh;
+          }
+          const fallback = await cache.match('/');
+          return fallback || fresh;
+        } catch (_) {
+          const cached = await cache.match('/');
+          return cached || Response.error();
+        }
       })
     );
     return;

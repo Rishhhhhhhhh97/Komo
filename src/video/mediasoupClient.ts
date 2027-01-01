@@ -273,9 +273,27 @@ class KomoMediasoupClient {
     roomId: string,
     userId: string
   ): Promise<{ rtpCapabilities: msTypes.RtpCapabilities; producers: RemoteProducerMeta[] }> {
-    // 1. Primary protocol: joinRoom / getRouterRtpCapabilities (standard live sfu.ts)
+    // Fast path: when our /api/sfu-status confirms the built-in sfu:* server (0ms overhead)
+    const status = await this.checkStatus(false);
+    if (status && status.enabled && status.mode === "mediasoup-sfu") {
+      try {
+        const sfuJoin = await requestAck<any>(socket, "sfu:join", { roomId, userId }, REQUEST_TIMEOUT_MS);
+        const sfuCaps = extractRtpCapabilities(sfuJoin);
+        if (sfuCaps) {
+          this.flavor = "sfu-prefixed";
+          this.events = PREFIXED_EVENTS;
+          const producers = Array.isArray(sfuJoin?.producers)
+            ? (sfuJoin.producers.map(normalizeRemoteProducer).filter(Boolean) as RemoteProducerMeta[])
+            : [];
+          return { rtpCapabilities: sfuCaps, producers };
+        }
+      } catch {
+        // Fall through to standard event names if server uses custom sfu.ts events
+      }
+    }
+
+    // 1. Standard protocol: joinRoom / getRouterRtpCapabilities
     try {
-      // Optional joinRoom handshake (ignored cleanly if server merges it into getRouterRtpCapabilities)
       const joinAttempt = await requestAck<any>(
         socket,
         "joinRoom",
@@ -621,9 +639,65 @@ class KomoMediasoupClient {
   }
 
   async switchVideoTrack(newTrack: MediaStreamTrack): Promise<boolean> {
-    if (!this.active || !this.videoProducer || this.videoProducer.closed) return false;
-    await this.videoProducer.replaceTrack({ track: newTrack });
+    if (!this.active) return false;
+    if (this.videoProducer && !this.videoProducer.closed) {
+      await this.videoProducer.replaceTrack({ track: newTrack });
+      return true;
+    }
+    return this.publishVideoTrack(newTrack);
+  }
+
+  async publishVideoTrack(track: MediaStreamTrack): Promise<boolean> {
+    if (!this.active || !this.sendTransport || !this.device) return false;
+    if (this.videoProducer && !this.videoProducer.closed) {
+      await this.videoProducer.replaceTrack({ track });
+      this.videoProducer.resume();
+      if (this.socket) {
+        await requestAck(this.socket, this.events.resumeProducer, {
+          roomId: this.roomId,
+          producerId: this.videoProducer.id,
+        }).catch(() => {});
+      }
+      return true;
+    }
+    const vp8Codec = this.device.rtpCapabilities.codecs?.find(
+      (c) => c.mimeType.toLowerCase() === "video/vp8"
+    );
+    this.videoProducer = await this.sendTransport.produce({
+      track,
+      codec: vp8Codec,
+      encodings: VP8_SIMULCAST_ENCODINGS,
+      codecOptions: {
+        videoGoogleStartBitrate: 500,
+      },
+      appData: { source: "camera", roomId: this.roomId },
+    });
+    try {
+      const sender = (this.videoProducer as any)?.rtpSender as RTCRtpSender | undefined;
+      if (sender && typeof sender.getParameters === "function" && typeof sender.setParameters === "function") {
+        const params = sender.getParameters();
+        (params as any).degradationPreference = "maintain-framerate";
+        await sender.setParameters(params);
+      }
+    } catch {}
     return true;
+  }
+
+  async stopVideoProducer(): Promise<void> {
+    if (!this.videoProducer) return;
+    const p = this.videoProducer;
+    this.videoProducer = null;
+    try {
+      if (!p.closed) {
+        if (this.socket) {
+          await requestAck(this.socket, this.events.pauseProducer, {
+            roomId: this.roomId,
+            producerId: p.id,
+          }).catch(() => {});
+        }
+        p.close();
+      }
+    } catch {}
   }
 
   async setAudioMuted(muted: boolean): Promise<void> {
@@ -757,4 +831,5 @@ class KomoMediasoupClient {
 export const komoSfuClient = new KomoMediasoupClient();
 
 (window as any).KomoSFU = komoSfuClient;
+(window as any).createKomoSFUClient = () => new KomoMediasoupClient();
 void komoSfuClient.checkStatus(true);
