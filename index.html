@@ -8228,9 +8228,7 @@
                         <iconify-icon icon="lucide:images" class="text-lg"></iconify-icon>
                     </button>
                 </div>
-                <button onclick="kimoSend()" id="chat-send" type="button" class="chat-send-btn komo-ios-send-btn hidden shrink-0" aria-label="Send message">
-                    <iconify-icon icon="lucide:arrow-up" class="text-[19px]"></iconify-icon>
-                </button>
+                <button onclick="kimoSend()" id="chat-send" type="button" class="chat-send-btn hidden shrink-0" aria-label="Send message">Send</button>
                 <button id="chat-add" type="button" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-slate-600 shrink-0" onclick="toggleChatDrawer()" aria-label="More attachments">
                     <iconify-icon id="chat-add-icon" icon="lucide:plus" class="text-xl"></iconify-icon>
                 </button>
@@ -13592,30 +13590,40 @@
             });
         }
 
-        // Helper to trigger native iOS cross-fade + subtle depth pop & active icon spring bounce
+        // Helper to trigger crisp GPU pop-in/out swoosh & active icon jiggle
         function triggerKomoTabChoreography(prevId, nextId) {
+            const prevIdx = KOMO_PAGER_TABS.indexOf(prevId);
+            const nextIdx = KOMO_PAGER_TABS.indexOf(nextId);
+            const dir = nextIdx >= prevIdx ? 1 : -1;
+            const prevPane = prevId && prevId !== nextId ? document.getElementById('content-' + prevId) : null;
             const nextPane = document.getElementById('content-' + nextId);
 
             KOMO_PAGER_TABS.forEach((t) => {
                 const pane = document.getElementById('content-' + t);
                 if (!pane) return;
-                pane.classList.remove('komo-pane-swoosh-in', 'komo-pane-swoosh-out', 'komo-ios-tab-enter');
+                pane.classList.remove('komo-pane-swoosh-in', 'komo-pane-swoosh-out');
             });
 
+            if (prevPane) {
+                prevPane.style.setProperty('--komo-exit-x', `${(-dir * 16)}px`);
+                prevPane.classList.add('komo-pane-swoosh-out');
+            }
             if (nextPane) {
-                void nextPane.offsetWidth;
-                nextPane.classList.add('komo-ios-tab-enter');
+                nextPane.style.setProperty('--komo-enter-x', `${(dir * 18)}px`);
+                requestAnimationFrame(() => {
+                    nextPane.classList.add('komo-pane-swoosh-in');
+                });
                 setTimeout(() => {
-                    nextPane.classList.remove('komo-ios-tab-enter');
+                    nextPane.classList.remove('komo-pane-swoosh-in');
+                    if (prevPane) prevPane.classList.remove('komo-pane-swoosh-out');
                 }, 240);
             }
             const nextBtn = document.getElementById('tab-' + nextId);
             const iconWrap = nextBtn ? nextBtn.querySelector('.nav-icon-wrap') : null;
             if (iconWrap) {
                 iconWrap.classList.remove('komo-icon-jiggle');
-                void iconWrap.offsetWidth;
-                iconWrap.classList.add('komo-icon-jiggle');
-                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 270);
+                requestAnimationFrame(() => iconWrap.classList.add('komo-icon-jiggle'));
+                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 250);
             }
         }
 
@@ -13634,9 +13642,9 @@
             const vmRoot = document.getElementById('view-main');
             if (vmRoot) vmRoot.setAttribute('data-active-tab', id);
 
-            // Show only the active pane immediately (eliminates heavy horizontal slide)
+            // Keep all pages visible during the swoosh glide, then collapse inactive height cleanly
             clearTimeout(_komoPagerIdleTimer);
-            syncKomoPagerIdlePanes(id, false);
+            syncKomoPagerIdlePanes(id, animate);
 
             KOMO_PAGER_TABS.forEach((t) => {
                 const tb = document.getElementById('tab-' + t);
@@ -13649,12 +13657,20 @@
                 if (ii) ii.classList.toggle('hidden', isActive);
             });
 
-            // Snap pager track cleanly and glide liquid nav pill smoothly via transform
-            setKomoPagerTrackPosition(idx, false);
+            // Glide the HorizontalPager track + liquid nav pill in lockstep with elastic spring settle
+            setKomoPagerTrackPosition(idx, animate);
             requestAnimationFrame(() => positionKomoNavPill(idx, 0));
 
             if (animate && prevId !== id) {
                 triggerKomoTabChoreography(prevId, id);
+            }
+
+            if (animate) {
+                _komoPagerIdleTimer = setTimeout(() => {
+                    if (!document.documentElement.classList.contains('komo-pager-dragging')) {
+                        syncKomoPagerIdlePanes(_activeTabId, false);
+                    }
+                }, 260);
             }
 
             if (mainScroll && prevId !== id) {
@@ -13943,7 +13959,6 @@
 
         function setTab(id) {
             const prev = _activeTabId;
-            try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
             _setTabInternal(id);
             if (id === 'chats') {
                 if (prev !== 'chats') popNavLayer('tab-sub', false);
@@ -15482,9 +15497,7 @@
                             `;
                             document.getElementById('chat-messages').appendChild(tc);
                             const box = document.getElementById('chat-messages');
-                            if (box && (box.scrollHeight - box.scrollTop - box.clientHeight) < 180) {
-                                box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-                            }
+                            box.scrollTop = box.scrollHeight;
                         }
                         if(typingTimeout) clearTimeout(typingTimeout);
                         typingTimeout = setTimeout(() => {
@@ -15760,13 +15773,8 @@
             let innerHtml = validMsgs.map((msg, i) => {
                 const isMe = msg.senderId === currentUser.shortId;
                 const prev = i > 0 ? validMsgs[i - 1] : null;
-                const next = i < validMsgs.length - 1 ? validMsgs[i + 1] : null;
                 const showHeader = !prev || prev.senderId !== msg.senderId || (msg.ts - prev.ts > 60000);
                 const showTime = !prev || (msg.ts - prev.ts > 300000);
-                const isGroupedPrev = Boolean(prev && !showTime && prev.senderId === msg.senderId && (msg.ts - prev.ts <= 60000));
-                const isGroupedNext = Boolean(next && next.senderId === msg.senderId && (next.ts - msg.ts <= 60000) && (next.ts - msg.ts <= 300000));
-                const rowGapClass = (i === 0 || showTime) ? 'mt-0' : (isGroupedPrev ? 'komo-msg-grouped' : 'komo-msg-spaced');
-                const groupCornerClass = `${isGroupedPrev ? 'is-group-cont' : ''} ${isGroupedNext ? 'is-group-mid' : 'is-group-end'}`.trim();
 
                 const showWarning = isMe && currentChatBlockedList.includes(currentUser.shortId);
                 const dName = customNames[msg.senderId] || (windowContactCache[msg.senderId] && windowContactCache[msg.senderId].username) || msg.senderName;
@@ -15820,13 +15828,13 @@
 
                 return `
                     ${timeHtml}
-                    <div class="komo-msg-row ${rowGapClass} flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${isFresh ? 'bubble-enter' : ''}">
+                    <div class="flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${isFresh ? 'bubble-enter' : ''}">
                         <div class="flex items-end gap-2 max-w-full ${isMe ? 'flex-row-reverse' : ''}">
-                            ${!isMe ? (isGroupedNext ? `<div class="w-8 shrink-0" aria-hidden="true"></div>` : `<img src="${msg.senderDp}" alt="" class="w-8 h-8 rounded-full object-cover shrink-0 bg-green-50 border border-white shadow-sm mb-0.5">`) : ''}
+                            ${!isMe ? `<img src="${msg.senderDp}" alt="" class="w-8 h-8 rounded-full object-cover shrink-0 bg-green-50 border border-white shadow-sm mb-1">` : ''}
                             <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
                                 ${showHeader && !isMe ? `<span class="text-[11px] font-semibold text-slate-500 mb-1 mx-2 inline-flex items-center gap-1">${escapeHtml(dName)}${isGroupChatId(currentChatId) ? (renderBlueTickHtml(windowContactCache[msg.senderId] || { verifiedBlueTick: msg.senderBlueTick }) + renderRoleBadgeHtml(getGroupRoleOf(currentChatId, msg.senderId) || msg.senderRole)) : renderBlueTickHtml(windowContactCache[msg.senderId] || { verifiedBlueTick: msg.senderBlueTick })}</span>` : ''}
                                 <div class="flex items-center gap-2 ${isMe ? 'flex-row-reverse' : ''}">
-                                    <div class="bubble ${isMe ? 'bubble-sent' : 'bubble-recv'} ${groupCornerClass} ${msg.deletedForAll ? 'opacity-70' : ''} flex flex-col text-left min-w-[54px] cursor-pointer"
+                                    <div class="bubble ${isMe ? 'bubble-sent' : 'bubble-recv'} ${msg.deletedForAll ? 'opacity-70' : ''} flex flex-col text-left min-w-[54px] cursor-pointer"
                                          data-mid="${msg.id}"
                                          onmousedown="onBubblePress(event, '${msg.id}')"
                                          onmousemove="onBubbleMove(event)"
@@ -15855,7 +15863,7 @@
 
             if (typingTimeout) {
                 innerHtml += `
-                    <div id="typing-indicator-container" class="w-full flex justify-start mt-3 mb-1 px-1">
+                    <div id="typing-indicator-container" class="w-full flex justify-start mb-2 px-1">
                         <div class="typing-indicator">
                             <div class="typing-dot"></div>
                             <div class="typing-dot"></div>
@@ -15865,18 +15873,10 @@
                 `;
             }
 
-            box.innerHTML = `<div class="komo-inner flex flex-col pb-4">${innerHtml}</div>`;
+            box.innerHTML = `<div class="komo-inner space-y-2.5 pb-4">${innerHtml}</div>`;
 
-            const isSameChat = box.dataset.lastChatId === String(currentChatId || '');
-            box.dataset.lastChatId = String(currentChatId || '');
             if (wasAtBottom || validMsgs.length <= 12) {
-                requestAnimationFrame(() => {
-                    if (isSameChat) {
-                        box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-                    } else {
-                        box.scrollTop = box.scrollHeight;
-                    }
-                });
+                requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
             } else {
                 box.scrollTop = prevScrollTop;
             }
@@ -16382,34 +16382,11 @@
         function syncComposerActionButtons() {
             const hasText = getChatInputText().trim().length > 0;
             const hasPhotos = _stagedPhotos.length > 0;
-            const showSend = hasText || hasPhotos || !!editingMsgId;
             const btnSend = document.getElementById('chat-send');
-            const btnMic = document.getElementById('chat-mic');
-            const btnAdd = document.getElementById('chat-add');
-            const btnPhotos = document.getElementById('chat-photos-quick');
-
-            if (btnMic) btnMic.classList.toggle('hidden', showSend);
-            if (btnAdd) btnAdd.classList.toggle('hidden', showSend);
-            if (btnPhotos) btnPhotos.classList.toggle('hidden', showSend);
-
             if (btnSend) {
-                const wasHidden = btnSend.classList.contains('hidden');
-                btnSend.classList.toggle('hidden', !showSend);
-                btnSend.classList.toggle('has-photo-count', !editingMsgId && hasPhotos);
-                if (editingMsgId) {
-                    btnSend.setAttribute('aria-label', 'Save edited message');
-                    btnSend.innerHTML = '<iconify-icon icon="lucide:check" class="text-[19px]"></iconify-icon>';
-                } else if (hasPhotos) {
-                    btnSend.setAttribute('aria-label', `Send ${_stagedPhotos.length} photos`);
-                    btnSend.innerHTML = `<iconify-icon icon="lucide:arrow-up" class="text-[18px]"></iconify-icon><span class="text-[11px] font-extrabold tabular-nums">${_stagedPhotos.length}</span>`;
-                } else {
-                    btnSend.setAttribute('aria-label', 'Send message');
-                    btnSend.innerHTML = '<iconify-icon icon="lucide:arrow-up" class="text-[19px]"></iconify-icon>';
-                }
-                if (wasHidden && showSend) {
-                    btnSend.classList.remove('komo-send-pop');
-                    void btnSend.offsetWidth;
-                    btnSend.classList.add('komo-send-pop');
+                btnSend.classList.toggle('hidden', !(hasText || hasPhotos));
+                if (!editingMsgId) {
+                    btnSend.textContent = hasPhotos ? `Send (${_stagedPhotos.length})` : 'Send';
                 }
             }
             updateLiveEmojiPreview();
@@ -16473,7 +16450,7 @@
             const box = document.getElementById('chat-messages');
             if (box && window._chatNearBottom !== false) {
                 requestAnimationFrame(() => {
-                    if (window._chatNearBottom !== false) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+                    if (window._chatNearBottom !== false) box.scrollTop = box.scrollHeight;
                 });
             }
         }
@@ -17161,7 +17138,7 @@
                     vc.style.top = vv.offsetTop + 'px';
                     const box = document.getElementById('chat-messages');
                     if (box && (box.scrollHeight - box.scrollTop - box.clientHeight) < 220) {
-                        requestAnimationFrame(() => { box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); });
+                        requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
                     }
                 };
                 window.visualViewport.addEventListener('resize', syncViewport);
@@ -17173,13 +17150,11 @@
             if (!currentChatId) return;
             if (isGroupBanned(currentChatId)) { showToast('Group Banned', 'This group has been banned by an Admin.', 'error'); return; }
             if (_stagedPhotos.length > 0) {
-                try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
                 await sendStagedPhotos(getChatInputText().trim());
                 return;
             }
             const text = getChatInputText().trim();
             if (!text) return;
-            try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
 
             const plainText = text.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
             let dbText = plainText;
@@ -21691,7 +21666,6 @@
             pressStartX = pt.clientX || 0;
             pressStartY = pt.clientY || 0;
             pressTimer = setTimeout(() => {
-                try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
                 komoHaptic('light');
                 openMsgMenu(mid);
             }, 430);
@@ -21829,7 +21803,8 @@
                 banner.classList.remove('hidden');
                 banner.classList.add('flex');
             }
-            syncComposerActionButtons();
+            const sendBtn = document.getElementById('chat-send');
+            if (sendBtn) sendBtn.innerText = 'Save';
             openKimoKeyboard();
         }
 
@@ -21877,7 +21852,8 @@
                 banner.classList.add('hidden');
                 banner.classList.remove('flex');
             }
-            syncComposerActionButtons();
+            const sendBtn = document.getElementById('chat-send');
+            if (sendBtn) sendBtn.innerText = 'Send';
             syncChatComposerHeight();
         }
 
@@ -23045,7 +23021,7 @@
             const compLabel = document.getElementById('photo-comp-send-label');
             const btnSend = document.getElementById('chat-send');
             if (compBtn) compBtn.disabled = true;
-            if (btnSend) { btnSend.disabled = true; btnSend.innerHTML = '<iconify-icon icon="lucide:loader-2" class="text-[18px] animate-spin"></iconify-icon>'; }
+            if (btnSend) { btnSend.disabled = true; btnSend.textContent = 'Sending...'; }
 
             const batch = _stagedPhotos.slice();
             let doneCount = 0;
@@ -33540,153 +33516,6 @@
             #komo-dynamic-island.di-anim-copy,
             #komo-dynamic-island.di-anim-send,
             #komo-dynamic-island.di-anim-info {
-                animation: none !important;
-            }
-        }
-        /* 9. Native iOS Bottom Nav, Tab Cross-Fade & iMessage Chat Screen Polish */
-        @keyframes komoIosTabEnter {
-            from {
-                opacity: 0;
-                transform: scale(0.985) translateY(4px);
-            }
-            to {
-                opacity: 1;
-                transform: scale(1) translateY(0);
-            }
-        }
-        #komo-pager-track > .tab-content.komo-ios-tab-enter {
-            animation: komoIosTabEnter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-            will-change: transform, opacity;
-        }
-        .tab-item:active .nav-icon-wrap {
-            transform: scale(0.88);
-            transition: transform 100ms ease;
-        }
-        @keyframes komoIosIconPop {
-            0% { transform: scale(0.92); }
-            60% { transform: scale(1.06); }
-            100% { transform: scale(1); }
-        }
-        .tab-item .nav-icon-wrap.komo-icon-jiggle {
-            animation: komoIosIconPop 250ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-            will-change: transform;
-        }
-        #komo-nav-active-pill {
-            transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
-        }
-        @keyframes komoImessageFlyIn {
-            from {
-                opacity: 0;
-                transform: translateY(16px) scale(0.94);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-        #chat-messages [data-mid] {
-            animation: none;
-        }
-        .komo-msg-row.bubble-enter {
-            animation: komoImessageFlyIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-            will-change: transform, opacity;
-        }
-        .komo-msg-grouped { margin-top: 3.5px; }
-        .komo-msg-spaced { margin-top: 12px; }
-        #chat-messages .bubble {
-            border-radius: 19px;
-        }
-        #chat-messages .bubble-sent.is-group-mid {
-            border-bottom-right-radius: 6px;
-        }
-        #chat-messages .bubble-sent.is-group-cont {
-            border-top-right-radius: 6px;
-        }
-        #chat-messages .bubble-sent.is-group-end {
-            border-bottom-right-radius: 7px;
-        }
-        #chat-messages .bubble-recv.is-group-mid {
-            border-bottom-left-radius: 6px;
-        }
-        #chat-messages .bubble-recv.is-group-cont {
-            border-top-left-radius: 6px;
-        }
-        #chat-messages .bubble-recv.is-group-end {
-            border-bottom-left-radius: 7px;
-        }
-        #view-chat > header.header.glass-panel {
-            background: rgba(255, 255, 255, 0.72) !important;
-            backdrop-filter: blur(20px) saturate(180%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-        }
-        html.dark #view-chat > header.header.glass-panel {
-            background: rgba(14, 18, 16, 0.74) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        html[data-komo-theme="amoled"] #view-chat > header.header.glass-panel {
-            background: rgba(0, 0, 0, 0.76) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        #chat-input-bar-wrap.chat-input-bar {
-            background: rgba(255, 255, 255, 0.74) !important;
-            backdrop-filter: blur(20px) saturate(180%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-            border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
-        }
-        html.dark #chat-input-bar-wrap.chat-input-bar {
-            background: rgba(12, 16, 14, 0.76) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        html[data-komo-theme="amoled"] #chat-input-bar-wrap.chat-input-bar {
-            background: rgba(0, 0, 0, 0.78) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        #chat-send.komo-ios-send-btn {
-            width: 40px;
-            height: 40px;
-            min-width: 40px;
-            min-height: 40px;
-            padding: 0;
-            border-radius: 9999px;
-        }
-        #chat-send.komo-ios-send-btn.has-photo-count {
-            width: auto;
-            min-width: 48px;
-            padding: 0 11px;
-        }
-        @keyframes komoSendBtnPop {
-            0% { opacity: 0; transform: scale(0.8); }
-            60% { opacity: 1; transform: scale(1.06); }
-            100% { opacity: 1; transform: scale(1); }
-        }
-        #chat-send.komo-send-pop {
-            animation: komoSendBtnPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-            will-change: transform, opacity;
-        }
-        @keyframes komoIosTypingDot {
-            0%, 60%, 100% { transform: translateY(0) scale(0.85); opacity: 0.45; }
-            30% { transform: translateY(-4px) scale(1.08); opacity: 1; }
-        }
-        .typing-indicator {
-            padding: 10px 14px;
-            border-radius: 19px;
-            gap: 5px;
-        }
-        .typing-dot {
-            width: 7px;
-            height: 7px;
-            animation: komoIosTypingDot 1.2s ease-in-out infinite;
-        }
-        .typing-dot:nth-child(1), .komo-tdot:nth-child(1) { animation-delay: 0ms; }
-        .typing-dot:nth-child(2), .komo-tdot:nth-child(2) { animation-delay: 150ms; }
-        .typing-dot:nth-child(3), .komo-tdot:nth-child(3) { animation-delay: 300ms; }
-        @media (prefers-reduced-motion: reduce) {
-            #komo-pager-track > .tab-content.komo-ios-tab-enter,
-            .komo-msg-row.bubble-enter,
-            #chat-send.komo-send-pop,
-            .typing-dot,
-            .komo-tdot {
                 animation: none !important;
             }
         }
