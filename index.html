@@ -353,14 +353,14 @@
                             window.__KOMO_SAVED_THEME__ = parsedTheme;
                             if (parsedTheme && parsedTheme.presetId) {
                                 document.documentElement.setAttribute('data-komo-theme', parsedTheme.presetId);
-                                if (parsedTheme.presetId === 'komo_exclusive') {
+                                if (parsedTheme.presetId === 'komo_exclusive' || parsedTheme.presetId === 'amoled') {
                                     document.documentElement.classList.add('dark');
                                     isDarkInit = true;
                                 }
                             }
-                            if (parsedTheme && parsedTheme.accentHex) {
+                            if (parsedTheme && (parsedTheme.accentHex || parsedTheme.presetId === 'amoled')) {
                                 var metaTc = document.querySelector('meta[name="theme-color"]');
-                                if (metaTc) metaTc.setAttribute('content', isDarkInit ? '#121417' : '#f6faf7');
+                                if (metaTc) metaTc.setAttribute('content', parsedTheme.presetId === 'amoled' ? '#000000' : (isDarkInit ? '#121417' : '#f6faf7'));
                             }
                         } catch (_) {}
                     }
@@ -1004,7 +1004,7 @@
             -webkit-backface-visibility: hidden;
         }
         #komo-pager-track.pager-animating {
-            transition: transform 0.48s cubic-bezier(0.22, 1.12, 0.36, 1);
+            transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
         }
         #komo-pager-track > .tab-content {
             flex: 0 0 100%;
@@ -1013,73 +1013,51 @@
             padding-left: 16px;
             padding-right: 16px;
             box-sizing: border-box;
-            transform-origin: center 18%;
-            will-change: transform, opacity;
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
-            transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.46s cubic-bezier(0.22, 1.14, 0.36, 1);
+            transition: opacity 0.18s ease-out;
         }
         #komo-pager-track > .tab-content[data-pager-inactive="true"] {
-            opacity: 0.08;
-            transform: translate3d(0, 12px, 0) scale(0.935);
+            opacity: 0.45;
             pointer-events: none;
         }
         @keyframes komoPanePopIn {
             0% {
-                opacity: 0.14;
-                transform: translate3d(var(--komo-enter-x, 28px), 14px, 0) scale(0.936);
-            }
-            56% {
-                opacity: 1;
-                transform: translate3d(calc(var(--komo-enter-x, 28px) * -0.11), -2.5px, 0) scale(1.012);
-            }
-            82% {
-                opacity: 1;
-                transform: translate3d(calc(var(--komo-enter-x, 28px) * 0.03), 0.6px, 0) scale(0.996);
+                opacity: 0.4;
+                transform: translate3d(var(--komo-enter-x, 18px), 0, 0);
             }
             100% {
                 opacity: 1;
-                transform: translate3d(0, 0, 0) scale(1);
+                transform: translate3d(0, 0, 0);
             }
         }
         @keyframes komoPanePopOut {
             0% {
                 opacity: 1;
-                transform: translate3d(0, 0, 0) scale(1);
+                transform: translate3d(0, 0, 0);
             }
             100% {
-                opacity: 0.06;
-                transform: translate3d(var(--komo-exit-x, -26px), 10px, 0) scale(0.928);
+                opacity: 0.35;
+                transform: translate3d(var(--komo-exit-x, -16px), 0, 0);
             }
         }
         @keyframes komoNavIconJiggle {
-            0% { transform: translate3d(0, 0, 0) scale(0.84) rotate(-6deg); }
-            38% { transform: translate3d(0, -4px, 0) scale(1.20) rotate(4.5deg); }
-            68% { transform: translate3d(0, 0.8px, 0) scale(0.94) rotate(-2deg); }
-            100% { transform: translate3d(0, -1px, 0) scale(1.05) rotate(0deg); }
+            0% { transform: translate3d(0, 0, 0) scale(0.92); }
+            50% { transform: translate3d(0, -2px, 0) scale(1.08); }
+            100% { transform: translate3d(0, 0, 0) scale(1.02); }
         }
         @keyframes komoCardBounceIn {
-            0% { opacity: 0.18; transform: translate3d(0, 14px, 0) scale(0.948); }
-            60% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.016); }
-            100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            0% { opacity: 0.55; transform: translate3d(0, 6px, 0); }
+            100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         #komo-pager-track > .tab-content.komo-pane-swoosh-in {
-            animation: komoPanePopIn 0.50s cubic-bezier(0.22, 1.16, 0.36, 1) both;
-        }
-        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(1) {
-            animation: komoCardBounceIn 0.42s cubic-bezier(0.22, 1.24, 0.36, 1) both;
-        }
-        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(2) {
-            animation: komoCardBounceIn 0.46s cubic-bezier(0.22, 1.22, 0.36, 1) 0.035s both;
-        }
-        #komo-pager-track > .tab-content.komo-pane-swoosh-in > :nth-child(3) {
-            animation: komoCardBounceIn 0.50s cubic-bezier(0.22, 1.20, 0.36, 1) 0.068s both;
+            animation: komoPanePopIn 0.21s cubic-bezier(0.2, 0.9, 0.25, 1) both;
         }
         #komo-pager-track > .tab-content.komo-pane-swoosh-out {
-            animation: komoPanePopOut 0.30s cubic-bezier(0.32, 0, 0.67, 0) both;
+            animation: komoPanePopOut 0.16s ease-out both;
         }
         .tab-item .nav-icon-wrap.komo-icon-jiggle {
-            animation: komoNavIconJiggle 0.48s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+            animation: komoNavIconJiggle 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
         }
         html.komo-pager-dragging #komo-pager-track {
             transition: none !important;
@@ -1903,33 +1881,35 @@
         }
         .chat-send-btn:active { transform: scale(0.92); }
 
-        /* 120Hz Slide Transitions */
+        /* 120Hz WhatsApp-Smooth Slide Transitions (Pure GPU transform + opacity) */
         .view-slide {
-            transition: transform 0.3s cubic-bezier(0.22, 1.12, 0.36, 1), opacity 0.18s ease;
+            transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.16s ease-out;
             will-change: transform;
             transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
         }
         .view-slide.translate-x-full { transform: translate3d(100%, 0, 0); }
         .view-slide.translate-y-full { transform: translate3d(0, 100%, 0); }
 
         .fade-in-up {
-            animation: fadeInUp 0.28s cubic-bezier(0.22, 1.16, 0.36, 1) both;
+            animation: fadeInUp 0.2s cubic-bezier(0.2, 0.9, 0.25, 1) both;
             opacity: 1;
             transform: translate3d(0, 0, 0);
         }
         @keyframes fadeInUp {
-            from { opacity: 0; transform: translate3d(0, 12px, 0); }
+            from { opacity: 0; transform: translate3d(0, 8px, 0); }
             to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .tab-pane-enter { animation: tabSlideIn 0.22s cubic-bezier(0.22, 1.12, 0.36, 1) both; }
+        .tab-pane-enter { animation: tabSlideIn 0.18s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
         @keyframes tabSlideIn {
-            from { opacity: 0.72; transform: translate3d(0, 6px, 0); }
+            from { opacity: 0.78; transform: translate3d(0, 4px, 0); }
             to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .bubble-enter { animation: bubblePopSlide 0.22s cubic-bezier(0.22, 1.18, 0.36, 1) both; }
+        .bubble-enter { animation: bubblePopSlide 0.16s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
         @keyframes bubblePopSlide {
-            from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); }
-            to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+            from { opacity: 0; transform: translate3d(0, 5px, 0); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         .msg-highlight-pulse { animation: msgHighlight 1.2s ease; }
         @keyframes msgHighlight {
@@ -2656,12 +2636,14 @@
             background-color: #f6faf7;
         }
         #view-main {
-            transition: transform 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease;
-            transform-origin: center center;
+            transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.18s ease-out;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
         }
         #view-main.page-recessed {
-            transform: scale(0.955) translate3d(0, 0, 0);
-            opacity: 0;
+            transform: translate3d(-18%, 0, 0);
+            opacity: 0.86;
             pointer-events: none;
         }
 
@@ -5259,6 +5241,195 @@
             background: #000000 !important;
             border-color: rgba(182, 196, 134, 0.26) !important;
         }
+        /* ===== Pure AMOLED Black + Universal Liquid Blur Theme ===== */
+        html[data-komo-theme="amoled"] {
+            --komo-accent: #e5e7eb;
+            --komo-accent-bright: #ffffff;
+            --komo-accent-deep: #18181b;
+            --komo-accent-rgb: 229, 231, 235;
+            --komo-accent-bright-rgb: 255, 255, 255;
+            --komo-on-accent: #000000;
+            --komo-amoled-glass: rgba(18, 18, 22, 0.54);
+            --komo-amoled-glass-strong: rgba(20, 20, 24, 0.68);
+            --komo-amoled-border: rgba(255, 255, 255, 0.14);
+            --komo-amoled-btn: rgba(255, 255, 255, 0.12);
+            --komo-amoled-blur: blur(26px) saturate(165%);
+        }
+        html[data-komo-theme="amoled"],
+        html[data-komo-theme="amoled"] body,
+        html[data-komo-theme="amoled"] #view-main,
+        html[data-komo-theme="amoled"] #view-chat,
+        html[data-komo-theme="amoled"] #view-settings,
+        html[data-komo-theme="amoled"] #view-requests,
+        html[data-komo-theme="amoled"] #view-admin,
+        html[data-komo-theme="amoled"] #view-auth,
+        html[data-komo-theme="amoled"] #view-call-room,
+        html[data-komo-theme="amoled"] #music-world-root > div {
+            background: #000000 !important;
+            background-image: none !important;
+            color: #f4f4f5 !important;
+        }
+        html[data-komo-theme="amoled"] #komo-webgl-bg,
+        html[data-komo-theme="amoled"] #komo-tab-veil::before,
+        html[data-komo-theme="amoled"] #komo-tab-veil::after {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        /* Every overlay / sheet / bar / card uses uniform Liquid Blur — zero hardcoded solid patches */
+        html[data-komo-theme="amoled"] .glass-panel,
+        html[data-komo-theme="amoled"] .glass-nav,
+        html[data-komo-theme="amoled"] header.header,
+        html[data-komo-theme="amoled"] header.header.glass-panel,
+        html[data-komo-theme="amoled"] nav.tab-bar,
+        html[data-komo-theme="amoled"] nav.tab-bar.glass-nav,
+        html[data-komo-theme="amoled"] .chat-input-bar,
+        html[data-komo-theme="amoled"] #music-world-root header,
+        html[data-komo-theme="amoled"] #music-world-root footer,
+        html[data-komo-theme="amoled"] #music-world-root nav {
+            background: var(--komo-amoled-glass) !important;
+            backdrop-filter: var(--komo-amoled-blur) !important;
+            -webkit-backdrop-filter: var(--komo-amoled-blur) !important;
+            border-color: var(--komo-amoled-border) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        }
+        html[data-komo-theme="amoled"] .glass-card,
+        html[data-komo-theme="amoled"] .glass-card-static,
+        html[data-komo-theme="amoled"] .glass-sheet,
+        html[data-komo-theme="amoled"] .auth-liquid-card,
+        html[data-komo-theme="amoled"] .call-more-popover,
+        html[data-komo-theme="amoled"] #modal-spotlight,
+        html[data-komo-theme="amoled"] #chat-emoji-drawer,
+        html[data-komo-theme="amoled"] #chat-photo-composer,
+        html[data-komo-theme="amoled"] .komo-hold-menu,
+        html[data-komo-theme="amoled"] #view-call-room header.meet-glass,
+        html[data-komo-theme="amoled"] #view-call-room #meet-lobby .meet-glass,
+        html[data-komo-theme="amoled"] #view-call-room #meet-ended .meet-glass,
+        html[data-komo-theme="amoled"] #view-call-room #meet-participants-panel,
+        html[data-komo-theme="amoled"] #meet-dock .meet-dock-inner,
+        html[data-komo-theme="amoled"] #music-world-root .mw-track-row {
+            background: var(--komo-amoled-glass) !important;
+            backdrop-filter: var(--komo-amoled-blur) !important;
+            -webkit-backdrop-filter: var(--komo-amoled-blur) !important;
+            border: 1px solid var(--komo-amoled-border) !important;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+        }
+        html[data-komo-theme="amoled"] .glass-row {
+            background: transparent !important;
+            border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+        }
+        html[data-komo-theme="amoled"] .glass-row:active {
+            background: rgba(255, 255, 255, 0.08) !important;
+        }
+        /* Crisp high-visibility buttons on pure black */
+        html[data-komo-theme="amoled"] .glass-btn,
+        html[data-komo-theme="amoled"] .komo-dock-orb,
+        html[data-komo-theme="amoled"] .call-glass-btn {
+            background: var(--komo-amoled-btn) !important;
+            backdrop-filter: blur(20px) saturate(150%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.24) !important;
+            color: #ffffff !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+        }
+        html[data-komo-theme="amoled"] .glass-btn:active,
+        html[data-komo-theme="amoled"] .komo-dock-orb:active {
+            background: rgba(255, 255, 255, 0.24) !important;
+        }
+        html[data-komo-theme="amoled"] .auth-btn,
+        html[data-komo-theme="amoled"] .chat-send-btn,
+        html[data-komo-theme="amoled"] .komo-emerald-glass-btn {
+            background: #ffffff !important;
+            color: #000000 !important;
+            border: 1px solid #ffffff !important;
+            box-shadow: 0 6px 20px rgba(255, 255, 255, 0.14) !important;
+        }
+        html[data-komo-theme="amoled"] #komo-nav-active-pill {
+            background: rgba(255, 255, 255, 0.16) !important;
+            border: 1px solid rgba(255, 255, 255, 0.26) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+        }
+        html[data-komo-theme="amoled"] .tab-item.active .nav-icon-wrap,
+        html[data-komo-theme="amoled"] .tab-item.active .tab-label,
+        html[data-komo-theme="amoled"] .komo-accent-text {
+            color: #ffffff !important;
+        }
+        html[data-komo-theme="amoled"] .bubble-sent {
+            background: rgba(255, 255, 255, 0.16) !important;
+            backdrop-filter: blur(22px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            color: #ffffff !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+        }
+        html[data-komo-theme="amoled"] .bubble-recv {
+            background: rgba(255, 255, 255, 0.06) !important;
+            backdrop-filter: blur(22px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            color: #f4f4f5 !important;
+        }
+        html[data-komo-theme="amoled"] .auth-input,
+        html[data-komo-theme="amoled"] .chat-input,
+        html[data-komo-theme="amoled"] #komo-search-input {
+            background: rgba(255, 255, 255, 0.08) !important;
+            backdrop-filter: blur(18px) !important;
+            -webkit-backdrop-filter: blur(18px) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            color: #ffffff !important;
+        }
+        html[data-komo-theme="amoled"] #main-header-title.komo-wordmark,
+        html[data-komo-theme="amoled"] .header-title,
+        html[data-komo-theme="amoled"] h1,
+        html[data-komo-theme="amoled"] h2,
+        html[data-komo-theme="amoled"] h3 {
+            color: #ffffff;
+        }
+        html[data-komo-theme="amoled"] .komo-dot-online,
+        html[data-komo-theme="amoled"] .online-dot-badge {
+            background: #22c55e !important;
+        }
+
+        /* ===== GPU-Only Shimmer Skeleton Loaders (Zero Layout Shift / Zero Layered Flash) ===== */
+        .komo-skel {
+            position: relative;
+            overflow: hidden;
+            background: rgba(15, 23, 42, 0.08);
+            border-radius: 10px;
+        }
+        .komo-skel::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            transform: translate3d(-100%, 0, 0);
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.52) 50%, transparent 100%);
+            animation: komoShimmerSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            will-change: transform;
+        }
+        html.dark .komo-skel {
+            background: rgba(255, 255, 255, 0.07);
+        }
+        html.dark .komo-skel::after {
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.14) 50%, transparent 100%);
+        }
+        html[data-komo-theme="amoled"] .komo-skel {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        html[data-komo-theme="amoled"] .komo-skel::after {
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+        }
+        @keyframes komoShimmerSweep {
+            0% { transform: translate3d(-100%, 0, 0); }
+            100% { transform: translate3d(100%, 0, 0); }
+        }
+        #chat-history-list .glass-row,
+        #contacts-list .glass-row {
+            content-visibility: auto;
+            contain-intrinsic-size: 72px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .komo-skel::after { animation: none !important; }
+        }
+
         /* ===== Smooth 120Hz Thermal-Cool Engine & Hidden Animation Pause ===== */
         .hidden *,
         html.komo-app-hidden * {
@@ -7224,11 +7395,15 @@
                                 <span class="theme-swatch-dot" style="background: linear-gradient(135deg, #a855f7 0%, #4c1d95 100%);"></span>
                                 <span class="text-[10.5px] font-semibold text-slate-600 truncate w-full text-center">Plum</span>
                             </button>
-                            <label class="theme-swatch-btn col-span-6 !flex-row !justify-center !gap-2 py-1.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10" data-preset="custom" title="Pick custom color" aria-label="Custom color picker">
-                                <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0" id="setting-custom-color-dot" style="background: conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444);">
-                                    <iconify-icon icon="lucide:pipette" class="text-white text-[10px] drop-shadow"></iconify-icon>
+                            <button type="button" class="theme-swatch-btn col-span-3 !flex-row !justify-center !gap-2 py-1.5 rounded-xl bg-black text-white border border-white/25 shadow-sm" data-preset="amoled" onclick="applyThemePreset('amoled')" aria-label="AMOLED Black theme">
+                                <span class="w-4 h-4 rounded-full shrink-0" style="background: #000000; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.68);"></span>
+                                <span class="text-[11px] font-bold text-white whitespace-nowrap">AMOLED Black</span>
+                            </button>
+                            <label class="theme-swatch-btn col-span-3 !flex-row !justify-center !gap-2 py-1.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10" data-preset="custom" title="Pick custom color" aria-label="Custom color picker">
+                                <span class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" id="setting-custom-color-dot" style="background: conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444);">
+                                    <iconify-icon icon="lucide:pipette" class="text-white text-[9px] drop-shadow"></iconify-icon>
                                 </span>
-                                <span class="text-[11px] font-bold text-slate-600 dark:text-slate-200">Custom Color</span>
+                                <span class="text-[11px] font-bold text-slate-600 dark:text-slate-200 whitespace-nowrap">Custom Color</span>
                                 <input type="color" id="setting-custom-color" value="#16a34a" class="sr-only" oninput="applyCustomThemeHex(this.value, false)" onchange="applyCustomThemeHex(this.value, true)">
                             </label>
                         </div>
@@ -12428,7 +12603,7 @@
                 const fmtSecs = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
                 const nextTimer = /^\d+:\d{2}$/.test(rawTimer)
                     ? rawTimer
-                    : (typeof callSecs === 'number' && callSecs > 0 ? fmtSecs(callSecs) : (isMeetMode ? 'Live' : (isVideoMode ? 'Video' : '0:00')));
+                    : (typeof callSecs === 'number' && callSecs > 0 ? fmtSecs(callSecs) : (isMeetMode ? 'Live' : (isVideoMode ? 'Video' : (/alert/i.test(rawTimer) ? 'Alert' : (/offline/i.test(rawTimer) ? 'Offline' : 'Ringing')))));
                 timerEl.textContent = nextTimer;
             }
             if (waveEl) {
@@ -12814,9 +12989,10 @@
                 const cachedHtml = localStorage.getItem('komo_chats_html_' + currentUser.shortId);
                 if (chatListEl && cachedHtml) {
                     chatListEl.innerHTML = cachedHtml;
+                    chatListEl._lastRenderedHtml = cachedHtml;
                 } else if (chatListEl && !chatListEl.children.length) {
-                    chatListEl.innerHTML = '<div class="glass-sheet divide-y divide-slate-200/40 dark:divide-white/5">' +
-                        '<div class="glass-row opacity-60"><div class="w-[50px] h-[50px] rounded-full bg-slate-200/70 dark:bg-white/10 shrink-0 animate-pulse"></div><div class="flex-1 space-y-2"><div class="h-3.5 w-32 rounded bg-slate-200/70 dark:bg-white/10 animate-pulse"></div><div class="h-3 w-48 rounded bg-slate-200/50 dark:bg-white/5 animate-pulse"></div></div></div>'.repeat(3) +
+                    chatListEl.innerHTML = '<div class="glass-sheet">' +
+                        '<div class="glass-row pointer-events-none"><div class="w-[50px] h-[50px] rounded-full komo-skel shrink-0"></div><div class="flex-1 space-y-2.5"><div class="flex justify-between gap-3"><div class="h-3.5 w-32 komo-skel"></div><div class="h-3 w-10 komo-skel"></div></div><div class="h-3 w-48 komo-skel"></div></div></div>'.repeat(5) +
                         '</div>';
                 }
                 if (window.komoFastCache && typeof window.komoFastCache.get === 'function') {
@@ -13429,25 +13605,25 @@
             });
 
             if (prevPane) {
-                prevPane.style.setProperty('--komo-exit-x', `${(-dir * 18)}px`);
-                void prevPane.offsetWidth;
+                prevPane.style.setProperty('--komo-exit-x', `${(-dir * 16)}px`);
                 prevPane.classList.add('komo-pane-swoosh-out');
             }
             if (nextPane) {
-                nextPane.style.setProperty('--komo-enter-x', `${(dir * 22)}px`);
-                void nextPane.offsetWidth;
-                nextPane.classList.add('komo-pane-swoosh-in');
+                nextPane.style.setProperty('--komo-enter-x', `${(dir * 18)}px`);
+                requestAnimationFrame(() => {
+                    nextPane.classList.add('komo-pane-swoosh-in');
+                });
                 setTimeout(() => {
                     nextPane.classList.remove('komo-pane-swoosh-in');
-                }, 480);
+                    if (prevPane) prevPane.classList.remove('komo-pane-swoosh-out');
+                }, 240);
             }
             const nextBtn = document.getElementById('tab-' + nextId);
             const iconWrap = nextBtn ? nextBtn.querySelector('.nav-icon-wrap') : null;
             if (iconWrap) {
                 iconWrap.classList.remove('komo-icon-jiggle');
-                void iconWrap.offsetWidth;
-                iconWrap.classList.add('komo-icon-jiggle');
-                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 480);
+                requestAnimationFrame(() => iconWrap.classList.add('komo-icon-jiggle'));
+                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 250);
             }
         }
 
@@ -13494,7 +13670,7 @@
                     if (!document.documentElement.classList.contains('komo-pager-dragging')) {
                         syncKomoPagerIdlePanes(_activeTabId, false);
                     }
-                }, 460);
+                }, 260);
             }
 
             if (mainScroll && prevId !== id) {
@@ -13859,7 +14035,7 @@
                     let resolved = false;
                     const timeout = setTimeout(() => {
                         if(!resolved) { resolved = true; resolve({sid, u: null}); }
-                    }, 1200);
+                    }, 650);
                     gun.get(`${NS}_registry`).get(sid).once(uname => {
                         if(uname) {
                             gun.get(`${NS}_users`).get(uname).once(u => {
@@ -14024,8 +14200,11 @@
                     </div>
                 `;
             } else {
-                const wrappedHtml = `<div class="glass-sheet fade-in-up">${rowsHtml}</div>`;
-                list.innerHTML = wrappedHtml;
+                const wrappedHtml = `<div class="glass-sheet">${rowsHtml}</div>`;
+                if (list._lastRenderedHtml !== wrappedHtml) {
+                    list.innerHTML = wrappedHtml;
+                    list._lastRenderedHtml = wrappedHtml;
+                }
                 list.dataset.freshRendered = '1';
                 // Persist instant-boot snapshot (localStorage + IndexedDB)
                 if (currentUser && currentUser.shortId && wrappedHtml.length < 180000) {
@@ -15185,7 +15364,23 @@
             chatMsgs = Array.isArray(cachedMsgs) ? cachedMsgs.slice() : [];
             drawnIds = new Set(chatMsgs.map(m => m.id));
             currentChatBlockedList = [];
-            renderMessages();
+            if (chatMsgs.length === 0) {
+                const msgBox = document.getElementById('chat-messages');
+                if (msgBox) {
+                    msgBox.innerHTML = '<div class="komo-inner space-y-3 py-4 pointer-events-none">' +
+                        '<div class="flex justify-start"><div class="h-10 w-44 rounded-2xl komo-skel"></div></div>' +
+                        '<div class="flex justify-end"><div class="h-12 w-52 rounded-2xl komo-skel"></div></div>' +
+                        '<div class="flex justify-start"><div class="h-14 w-60 rounded-2xl komo-skel"></div></div>' +
+                        '<div class="flex justify-end"><div class="h-10 w-36 rounded-2xl komo-skel"></div></div>' +
+                        '</div>';
+                }
+                if (window._chatEmptySkelTimer) clearTimeout(window._chatEmptySkelTimer);
+                window._chatEmptySkelTimer = setTimeout(() => {
+                    if (currentChatId === id && chatMsgs.length === 0) renderMessages();
+                }, 850);
+            } else {
+                renderMessages();
+            }
             loadChatCacheAsync(id).then(vMsgs => {
                 if (currentChatId !== id || !Array.isArray(vMsgs) || vMsgs.length === 0) return;
                 let changed = false;
@@ -19928,6 +20123,27 @@
                     } else if (signal.type === 'declined' || signal.type === 'ended') {
                         endCall(true);
                     }
+                } else if (callId === activeCallId && !peerConnection && _voiceSfuClient) {
+                    if (signal.type === 'answer' && !_voiceAnswerApplied) {
+                        _voiceAnswerApplied = true;
+                        stopRingtonePlayback();
+                        if (callRingSafetyTimeout) { clearTimeout(callRingSafetyTimeout); callRingSafetyTimeout = null; }
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = 'Connecting audio...';
+                        activeCallStatusText = 'Connecting audio...';
+                        syncDynamicIslandCall();
+                        if (_voiceSfuClient && window._voiceRemoteAudioReady) {
+                            onCallConnected();
+                        }
+                    } else if (signal.type === 'hold' && typeof signal.hold === 'boolean') {
+                        isPeerOnHold = signal.hold;
+                    } else if (signal.type === 'declined') {
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = 'Call declined';
+                        setTimeout(() => endCall(true), 800);
+                    } else if (signal.type === 'ended') {
+                        endCall(true);
+                    }
                 } else if (callId === _vidActiveCallId && _vidPc) {
                     if (signal.type === 'ice' && signal.candidate) {
                         if (_vidPc.remoteDescription) {
@@ -20084,17 +20300,18 @@
                         startVoiceLevelRing(stream);
                     }
                     startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
-                    if (callSecs === 0 && !callTimerInt) {
+                    window._voiceRemoteAudioReady = true;
+                    // Only start the live call timer once the remote peer actually answered (callee always has, caller checks _voiceAnswerApplied)
+                    if (callSecs === 0 && !callTimerInt && (activeCallRole === 'callee' || _voiceAnswerApplied)) {
                         onCallConnected();
                     }
                 },
                 onStateChange: (state) => {
                     if (activeCallId !== callId) return;
-                    if (state === 'recv:connected' || state === 'send:connected') {
-                        onCallConnected();
-                    } else if (state === 'recv:failed' || state === 'send:failed') {
+                    // Never start the timer on caller's own SFU 'send:connected'/'recv:connected' before the peer actually picks up!
+                    if (state === 'recv:failed' || state === 'send:failed') {
                         const sub = document.getElementById('call-subtitle');
-                        if (sub) sub.innerText = 'Reconnecting...';
+                        if (sub && callSecs > 0) sub.innerText = 'Reconnecting...';
                     }
                 },
                 onPeerLeft: () => {
@@ -20948,6 +21165,9 @@
                 enterpriseName: inc.fromEnterprise || cachedInc.enterpriseName || ''
             };
             activeCallRole = 'callee';
+            _voiceAnswerApplied = true;
+            window._voiceRemoteAudioReady = false;
+            callSecs = 0;
             pendingIceCandidates = [];
             isMuted = false;
             isHoldOn = false;
@@ -21059,6 +21279,9 @@
             activeCallPeerName = contactName;
             activeCallRole = 'caller';
             _voiceAnswerApplied = false;
+            window._voiceRemoteAudioReady = false;
+            callSecs = 0;
+            if (callTimerInt) { clearInterval(callTimerInt); callTimerInt = null; }
             pendingIceCandidates = [];
             isMuted = false;
             isHoldOn = false;
@@ -21085,14 +21308,20 @@
                 return;
             }
 
-            document.getElementById('call-subtitle').innerText = isUserOnline(peerId) ? 'Ringing...' : 'Calling (background alert sent)...';
+            const peerOnlineNow = isUserOnline(peerId);
+            const initRingStatus = peerOnlineNow ? 'Ringing...' : 'Offline · Background alert sent';
+            document.getElementById('call-subtitle').innerText = initRingStatus;
+            activeCallStatusText = initRingStatus;
+            syncDynamicIslandCall();
             startRingtonePlayback('outgoing');
 
             // Safety auto-end after 45s if unanswered
             if (callRingSafetyTimeout) clearTimeout(callRingSafetyTimeout);
             callRingSafetyTimeout = setTimeout(() => {
-                if (activeCallId && callSecs === 0) {
+                if (activeCallId && callSecs === 0 && !_voiceAnswerApplied) {
                     document.getElementById('call-subtitle').innerText = 'No answer';
+                    activeCallStatusText = 'No answer';
+                    syncDynamicIslandCall();
                     setTimeout(() => endCall(false), 700);
                 }
             }, 45000);
@@ -21125,7 +21354,15 @@
                 };
                 // 1. Instant direct Socket.IO relay + 1s ack-timeout push backup (catches stale/half-open mobile sockets!)
                 try {
+                    const updatePreAnswerStatus = (txt) => {
+                        if (!activeCallId || _voiceAnswerApplied || callSecs > 0) return;
+                        const sub = document.getElementById('call-subtitle');
+                        if (sub) sub.innerText = txt;
+                        activeCallStatusText = txt;
+                        syncDynamicIslandCall();
+                    };
                     const sendCallPushFallback = () => {
+                        updatePreAnswerStatus(isUserOnline(peerId) ? 'Online · Background alert sent' : 'Offline · Background alert sent');
                         fetch('/api/push/send', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -21150,6 +21387,7 @@
                             clearTimeout(ackTimer);
                             if (res && res.busy) handleRemoteCallBusy(activeCallId, res.mode || 'audio');
                             else if (!res || !res.ok) sendCallPushFallback();
+                            else updatePreAnswerStatus(isUserOnline(peerId) ? 'Online · Ringing...' : 'Ringing · Background alert sent');
                         });
                     } else {
                         if (s) s.emit('call:invite', invitePayload);
@@ -21165,7 +21403,13 @@
                     if (st.status === 'accepted' && !_voiceAnswerApplied) {
                         _voiceAnswerApplied = true;
                         stopRingtonePlayback();
+                        if (callRingSafetyTimeout) { clearTimeout(callRingSafetyTimeout); callRingSafetyTimeout = null; }
                         document.getElementById('call-subtitle').innerText = 'Connecting audio...';
+                        activeCallStatusText = 'Connecting audio...';
+                        syncDynamicIslandCall();
+                        if (window._voiceRemoteAudioReady && callSecs === 0 && !callTimerInt) {
+                            onCallConnected();
+                        }
                     } else if (st.status === 'declined') {
                         document.getElementById('call-subtitle').innerText = 'Call declined';
                         setTimeout(() => endCall(true), 900);
@@ -28228,6 +28472,21 @@
 
         // ===== Whole-App Theme Customizer & AMOLED Dark Mode Controls =====
         const KOMO_THEME_PRESETS = {
+            amoled: {
+                name: 'AMOLED Black',
+                accent: '#e5e7eb',
+                bright: '#ffffff',
+                deep: '#18181b',
+                forceDark: true,
+                lightBg: '#000000',
+                lightCream: [0.0, 0.0, 0.0],
+                lightMid: [0.04, 0.04, 0.05],
+                lightDeep: [0.0, 0.0, 0.0],
+                darkBase: [0.0, 0.0, 0.0],
+                darkPool: [0.02, 0.02, 0.03],
+                darkRim: [0.22, 0.22, 0.26],
+                darkCrest: [0.85, 0.85, 0.90]
+            },
             komo_exclusive: {
                 name: 'The Kōmō Exclusive',
                 accent: '#7f9a58',
@@ -28662,12 +28921,15 @@
             root.style.setProperty('--komo-green', pal.accent);
             root.style.setProperty('--komo-green-bright', pal.bright);
 
-            renderDynamicThemeBridge(pal, !isDefaultEmerald);
+            // AMOLED Black uses its pure CSS variable-driven liquid-blur stylesheet instead of injecting dynamic color overrides
+            renderDynamicThemeBridge(pal, !isDefaultEmerald && safe.presetId !== 'amoled');
 
             const isDark = root.classList.contains('dark');
             const metaTc = document.querySelector('meta[name="theme-color"]');
             if (metaTc) {
-                if (isDark) {
+                if (safe.presetId === 'amoled') {
+                    metaTc.setAttribute('content', '#000000');
+                } else if (isDark) {
                     metaTc.setAttribute('content', '#121417');
                 } else {
                     // Always match soft page surface background so installed PWA has ZERO harsh borders
