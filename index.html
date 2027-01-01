@@ -9759,7 +9759,10 @@
         let _komoWaitingWorker = null;
         function showKomoUpdateToast(worker) {
             _komoWaitingWorker = worker;
-            if (activeCallId || (typeof _vidActiveCallId !== 'undefined' && _vidActiveCallId)) return;
+            const inVoice = typeof activeCallId !== 'undefined' && !!activeCallId;
+            const inVideo = typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId;
+            const inMeet = typeof meetJoined !== 'undefined' && !!meetJoined;
+            if (inVoice || inVideo || inMeet) return;
             if (document.getElementById('komo-update-toast')) return;
             const toast = document.createElement('div');
             toast.id = 'komo-update-toast';
@@ -9814,19 +9817,36 @@
             }
         }
 
+        let _komoUserApprovedSwReload = false;
+        let _komoLastSwUpdateCheck = 0;
+
+        if (typeof window !== 'undefined') {
+            document.addEventListener('click', (e) => {
+                if (e && e.target && e.target.closest && e.target.closest('#komo-update-apply-btn')) {
+                    _komoUserApprovedSwReload = true;
+                }
+            }, true);
+        }
+
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.addEventListener('controllerchange', () => {
-                const inVoice = !!activeCallId || (typeof _incomingCallData !== 'undefined' && !!_incomingCallData);
+                // Only reload when the user explicitly tapped Update; never interrupt initial load or login!
+                if (!_komoUserApprovedSwReload) return;
+                const inVoice = (typeof activeCallId !== 'undefined' && !!activeCallId) || (typeof currentIncomingCall !== 'undefined' && !!currentIncomingCall);
                 const inVideo = (typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId) || (typeof _vidIncomingData !== 'undefined' && !!_vidIncomingData);
-                const inMeet = typeof _meetRoomId !== 'undefined' && !!_meetRoomId;
+                const inMeet = typeof meetJoined !== 'undefined' && !!meetJoined;
                 if (!inVoice && !inVideo && !inMeet) {
+                    _komoUserApprovedSwReload = false;
                     window.location.reload();
                 }
             });
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible' && komoSwReg) {
-                    const inCall = !!activeCallId || (typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId) || (typeof _meetRoomId !== 'undefined' && !!_meetRoomId);
+                    const now = Date.now();
+                    if (now - _komoLastSwUpdateCheck < 120000) return;
+                    const inCall = (typeof activeCallId !== 'undefined' && !!activeCallId) || (typeof _vidActiveCallId !== 'undefined' && !!_vidActiveCallId) || (typeof meetJoined !== 'undefined' && !!meetJoined);
                     if (!inCall) {
+                        _komoLastSwUpdateCheck = now;
                         try { komoSwReg.update().catch(() => {}); } catch (_) {}
                     }
                 }
@@ -10941,6 +10961,9 @@
                 return showCentralPopup('Missing Info', 'Please enter your email and password.', 'error');
             }
 
+            if (typeof CryptoJS === 'undefined') {
+                return showCentralPopup('Still Loading', 'App is still loading. Please wait a moment and try again.', 'error');
+            }
             showCentralSpinner(true, 'Logging in...');
             const eHash = emailHashKey(email);
             const hashed = CryptoJS.SHA256(password).toString();
@@ -11264,6 +11287,9 @@
             }
             if (p.length < 4) return showCentralPopup('Password Too Short', 'Password must be at least 4 characters.', 'error');
 
+            if (typeof CryptoJS === 'undefined') {
+                return showCentralPopup('Still Loading', 'App is still loading. Please wait a moment and try again.', 'error');
+            }
             showCentralSpinner(true, 'Logging in...');
             const hashed = CryptoJS.SHA256(p).toString();
             try {
@@ -11317,7 +11343,7 @@
                     return;
                 }
                 showCentralSpinner(false);
-                if (res && res.reason === 'not_found') {
+                if (res && (res.notFound || res.reason === 'not_found')) {
                     return showCentralPopup('Account Not Found', `No KOMO account found for "@${u}". Create one anytime!`, 'error');
                 }
                 showCentralPopup('Wrong Password', `Incorrect password for "@${u}".`, 'error');
@@ -22576,7 +22602,6 @@
         window.declineIncomingCall = declineIncomingCall;
         window.toggleCallKeypad = toggleCallKeypad;
         window.pressDtmfKey = pressDtmfKey;
-        window.createPeerConnection = createPeerConnection;
         window.setupIncomingCallListener = setupIncomingCallListener;
         window.toggleSearchBar = toggleSearchBar;
         window.filterKomoLists = filterKomoLists;

@@ -1,8 +1,8 @@
 // Kōmō Service Worker — Instant App-Shell + Aggressive Local Caching (Cache-First / SWR)
 // + FCM-compatible stacked notifications & high-priority call alerts.
-const SHELL_CACHE = 'komo-shell-v4';
-const STATIC_CACHE = 'komo-static-v4';
-const MEDIA_CACHE = 'komo-media-v4';
+const SHELL_CACHE = 'komo-shell-v5';
+const STATIC_CACHE = 'komo-static-v5';
+const MEDIA_CACHE = 'komo-media-v5';
 const EMOJI_CACHE = 'komo-apple-emojis-v1';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, STATIC_CACHE, MEDIA_CACHE, EMOJI_CACHE]);
 
@@ -110,7 +110,6 @@ async function staleWhileRevalidate(req, cacheName) {
 }
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
     caches.open(SHELL_CACHE).then((cache) =>
       Promise.allSettled(
@@ -118,7 +117,7 @@ self.addEventListener('install', (event) => {
           cache.add(new Request(u, { cache: 'reload' })).catch(() => {})
         )
       )
-    )
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -160,6 +159,8 @@ self.addEventListener('fetch', (event) => {
       path.startsWith('/api/files/') ||
       path.startsWith('/api/music/download') ||
       path.startsWith('/api/push/') ||
+      path.startsWith('/api/auth/') ||
+      path.startsWith('/api/db/') ||
       path.startsWith('/api/rtc-config') ||
       path.startsWith('/api/sfu-status') ||
       path.startsWith('/api/admin/'))
@@ -191,21 +192,35 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. App Shell navigations: Network-First so deployed updates (e.g. SFU/VP8) reach every phone immediately, falling back to cache offline
+  // 4. App Shell navigations: Network-First using the original Request (preserves headers/credentials/redirects) with fast offline cache fallback
   if (req.mode === 'navigate' || (sameOrigin && (path === '/' || path === '/index.html'))) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
+        const cached = await cache.match('/').catch(() => null);
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
         try {
-          const fresh = await fetch(new Request(req.url, { cache: 'no-store' }));
+          const fresh = await fetch(req, controller ? { signal: controller.signal } : undefined);
+          if (timer) clearTimeout(timer);
           if (fresh && fresh.ok) {
-            try { cache.put('/', fresh.clone()); } catch (_) {}
-            return fresh;
+            if (!fresh.redirected) {
+              try { cache.put('/', fresh.clone()); } catch (_) {}
+              return fresh;
+            }
+            // Strip redirected flag so Chrome/TWA never fails a navigate respondWith
+            const body = await fresh.arrayBuffer();
+            return new Response(body, {
+              status: fresh.status,
+              statusText: fresh.statusText,
+              headers: fresh.headers,
+            });
           }
-          const fallback = await cache.match('/');
-          return fallback || fresh;
+          if (cached && (!fresh || fresh.status >= 500)) return cached;
+          return fresh;
         } catch (_) {
-          const cached = await cache.match('/');
-          return cached || Response.error();
+          if (timer) clearTimeout(timer);
+          if (cached) return cached;
+          return fetch(req);
         }
       })
     );
