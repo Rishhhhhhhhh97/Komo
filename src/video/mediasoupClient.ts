@@ -86,7 +86,7 @@ const PREFIXED_EVENTS: ProtocolEvents = {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PROBE_TIMEOUT_MS = 2_500;
-const STATUS_CACHE_TTL_MS = 30_000;
+const STATUS_CACHE_TTL_MS = 10_000;
 
 let cachedStatus: SfuServerStatus | null = null;
 let cachedStatusAt = 0;
@@ -233,7 +233,7 @@ class KomoMediasoupClient {
   private lastStatsAt = 0;
 
   async checkStatus(force = false): Promise<SfuServerStatus | null> {
-    if (!force && cachedStatus && Date.now() - cachedStatusAt < STATUS_CACHE_TTL_MS) {
+    if (!force && cachedStatus && cachedStatus.enabled && Date.now() - cachedStatusAt < STATUS_CACHE_TTL_MS) {
       return cachedStatus;
     }
     try {
@@ -248,10 +248,12 @@ class KomoMediasoupClient {
     }
   }
 
-  async isAvailable(force = false): Promise<boolean> {
+  async isAvailable(force = true): Promise<boolean> {
     const status = await this.checkStatus(force);
-    if (status && status.enabled) return true;
-    // Allow direct connection attempts whenever Socket.IO is live against external server.ts + sfu.ts
+    if (status) {
+      return Boolean(status.enabled && status.mode === "mediasoup-sfu");
+    }
+    // Only if /api/sfu-status is absent (external custom server.ts + sfu.ts)
     const socket = getSocket();
     return Boolean(socket && socket.connected);
   }

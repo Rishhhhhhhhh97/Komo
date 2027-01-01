@@ -397,7 +397,24 @@ self.addEventListener('push', (event) => {
     event.waitUntil(
       self.registration
         .getNotifications({ tag: 'komo-call-' + payload.callId })
-        .then((list) => list.forEach((n) => n.close()))
+        .then((list) => {
+          list.forEach((n) => n.close());
+          if (payload.title && /missed/i.test(String(payload.title))) {
+            return self.registration.showNotification(String(payload.title), {
+              body: String(payload.body || 'Missed call on Kōmō'),
+              icon: payload.icon || '/pwa-192x192.png?v=2',
+              badge: '/pwa-192x192.png?v=2',
+              tag: 'komo-missed-' + payload.callId,
+              renotify: false,
+              requireInteraction: false,
+              data: {
+                kind: 'missed_call',
+                callId: payload.callId,
+                url: payload.url || '/',
+              },
+            }).catch(() => {});
+          }
+        })
     );
     return;
   }

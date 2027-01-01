@@ -1,3 +1,4 @@
+import os from "node:os";
 import type { Server as SocketIOServer, Socket } from "socket.io";
 
 type MediasoupWorker = any;
@@ -67,13 +68,42 @@ const rooms = new Map<string, SfuRoomState>();
 const socketToRoom = new Map<string, string>();
 const roomCreationLocks = new Map<string, Promise<SfuRoomState>>();
 
+function isPublicIpv4(ip: string): boolean {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return false;
+  const a = Number(m[1]), b = Number(m[2]), c = Number(m[3]), d = Number(m[4]);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return false;
+  if (a === 10 || a === 127 || a === 0) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  return true;
+}
+
+function detectPublicIpv4(): string {
+  try {
+    const nets = os.networkInterfaces();
+    for (const ifaces of Object.values(nets)) {
+      if (!ifaces) continue;
+      for (const iface of ifaces) {
+        if (iface && iface.family === "IPv4" && !iface.internal && isPublicIpv4(iface.address)) {
+          return iface.address;
+        }
+      }
+    }
+  } catch {}
+  return "";
+}
+
 function getSfuConfig() {
-  const announcedIp = String(
+  const envIp = String(
     process.env.ANNOUNCED_IP ||
       process.env.MEDIASOUP_ANNOUNCED_IP ||
       process.env.PUBLIC_IP ||
       ""
   ).trim();
+  const announcedIp = envIp || detectPublicIpv4();
   const listenIp = String(process.env.MEDIASOUP_LISTEN_IP || "0.0.0.0").trim() || "0.0.0.0";
   const parsedMin = Number(process.env.MEDIASOUP_MIN_PORT || process.env.RTC_MIN_PORT);
   const parsedMax = Number(process.env.MEDIASOUP_MAX_PORT || process.env.RTC_MAX_PORT);

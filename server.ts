@@ -389,8 +389,8 @@ async function sendWebPushToUser(
           },
           bodyJson,
           {
-            TTL: isCall ? 45 : 3600,
-            urgency: isCall ? "high" : "normal",
+            TTL: isCall ? 45 : payload.kind === "call_cancelled" ? 30 : 3600,
+            urgency: isCall || payload.kind === "call_cancelled" ? "high" : "normal",
           }
         );
         sent += 1;
@@ -472,8 +472,12 @@ function toOpaqueOneSignalExternalId(userId: string): string {
 }
 
 function buildOneSignalExternalIds(userId: string): string[] {
-  const opaqueId = toOpaqueOneSignalExternalId(userId);
-  return opaqueId ? [opaqueId] : [];
+  const uid = String(userId || "").trim();
+  const opaqueId = toOpaqueOneSignalExternalId(uid);
+  const ids: string[] = [];
+  if (opaqueId) ids.push(opaqueId);
+  if (uid && uid.length >= 3 && uid !== opaqueId) ids.push(uid);
+  return ids;
 }
 
 function sanitizeOneSignalAvatar(raw: string | undefined, baseOrigin: string): string {
@@ -787,6 +791,7 @@ async function sendOneSignalToUser(
         console.warn("[OneSignal] Response returned errors:", JSON.stringify(resJson.errors));
       }
       const notificationId = resJson?.id ? String(resJson.id).trim() : "";
+      const recipients = typeof resJson?.recipients === "number" ? resJson.recipients : (notificationId ? 1 : 0);
       if (isCall && callKey && notificationId) {
         if (cancelledOneSignalCallIds.has(callKey)) {
           // Call was already answered/declined/cancelled while POST was in flight — delete immediately.
@@ -798,7 +803,7 @@ async function sendOneSignalToUser(
         existing.push({ id: notificationId, userId, ts: Date.now() });
         oneSignalCallNotifications.set(callKey, existing);
       }
-      return { sent: notificationId ? 1 : 0, configured: true, notificationId: notificationId || undefined };
+      return { sent: recipients > 0 ? recipients : 0, configured: true, notificationId: notificationId || undefined };
     }
     console.warn("[OneSignal] Send rejected:", r.status, JSON.stringify(resJson || {}));
     return { sent: 0, configured: true };
@@ -2528,6 +2533,7 @@ async function startServer() {
       const delivered = emitToUser(toId, "call:incoming", {
         callId,
         callType: isVideoCall ? "video" : "audio",
+        transport: payload?.transport === "p2p" ? "p2p" : payload?.transport === "sfu" ? "sfu" : undefined,
         fromId: callerId,
         fromName: callerName,
         fromDp: rawDp,
@@ -3994,10 +4000,12 @@ async function startServer() {
     const vapidKeys = ensureAutoVapidKeys();
     const fcmVapidKey = String(process.env.FCM_VAPID_KEY || process.env.VITE_FIREBASE_VAPID_KEY || "").trim();
     const httpV1Configured = Boolean(loadFcmServiceAccount());
+    const osCfg = getOneSignalConfig();
     return res.json({
       ok: true,
       webPushReady: Boolean(vapidKeys?.publicKey),
       webPushPublicKey: vapidKeys?.publicKey || "",
+      oneSignalConfigured: osCfg.configured,
       vapidKey: fcmVapidKey,
       httpV1Configured,
       projectId: getFcmProjectId(),
@@ -4969,7 +4977,7 @@ async function startServer() {
             ? `Sent a Snap · Scored ${gameScore} in ${filterName}!`
             : (caption ? `Snap: ${caption.slice(0, 60)}` : `Sent you a Snap (${filterName})`);
           const streakSuffix = count > 0 ? ` · 🔥 ${count}` : "";
-          // Fire push via OneSignal (fall back to Web Push only if OneSignal is not configured)
+          // Fire push via OneSignal (fall back to Web Push if OneSignal is not configured or reached 0 recipients)
           const osSnapRes = await sendOneSignalToUser(toSid, {
             kind: "message",
             title: `${fromName}${streakSuffix}`,
@@ -4978,7 +4986,7 @@ async function startServer() {
             fromName,
             clickUrl: "/?openSnaps=1",
           }).catch(() => ({ configured: false, sent: 0 }));
-          if (!osSnapRes.configured) {
+          if (!osSnapRes.configured || !osSnapRes.sent) {
             sendWebPushToUser(toSid, {
               kind: "message",
               title: `${fromName}${streakSuffix}`,

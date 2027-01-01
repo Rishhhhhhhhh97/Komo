@@ -388,7 +388,7 @@
             --komo-accent-rgb: 22, 163, 74;
             --komo-accent-bright-rgb: 34, 197, 94;
             --komo-on-accent: #ffffff;
-            --komo-chat-scrim: rgba(255, 255, 255, 0.22);
+            --komo-chat-scrim: #f4f7f5;
             --komo-green: #16a34a;
             --komo-green-bright: #22c55e;
             --komo-green-soft: #dcfce7;
@@ -510,37 +510,37 @@
             margin-right: auto;
         }
 
-        /* Pure Seamless Translucent Glassmorphism Chrome (Zero notch/bezel borders!) */
+        /* Pure Seamless Frosted Glassmorphism Chrome (Readable without background bleed-through) */
         .glass-panel {
-            background: rgba(255, 255, 255, 0.42);
-            backdrop-filter: blur(18px) saturate(145%);
-            -webkit-backdrop-filter: blur(18px) saturate(145%);
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(20px) saturate(165%);
+            -webkit-backdrop-filter: blur(20px) saturate(165%);
             border: 0 !important;
             outline: 0 !important;
             box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.14);
         }
 
         .glass-nav {
-            background: rgba(255, 255, 255, 0.48);
-            backdrop-filter: blur(20px) saturate(150%);
-            -webkit-backdrop-filter: blur(20px) saturate(150%);
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(22px) saturate(170%);
+            -webkit-backdrop-filter: blur(22px) saturate(170%);
             border: 0 !important;
             outline: 0 !important;
             box-shadow: 0 -10px 28px -18px rgba(15, 23, 42, 0.14);
         }
 
-        /* Clean Translucent Glass Cards, Sheets & Rows (0ms GPU Readback) */
+        /* Clean Frosted Glass Cards, Sheets & Rows */
         .glass-card {
-            background: rgba(255, 255, 255, 0.54);
-            border: 1px solid rgba(255, 255, 255, 0.72);
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.86);
             box-shadow:
                 0 8px 22px -12px rgba(15, 23, 42, 0.10),
-                inset 0 1px 0 rgba(255, 255, 255, 0.85);
+                inset 0 1px 0 rgba(255, 255, 255, 0.90);
             transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.16s ease;
         }
         .glass-card:hover {
-            border-color: rgba(255, 255, 255, 0.92);
-            background: rgba(255, 255, 255, 0.68);
+            border-color: rgba(255, 255, 255, 0.96);
+            background: rgba(255, 255, 255, 0.92);
             box-shadow:
                 0 12px 26px -10px rgba(15, 23, 42, 0.14),
                 inset 0 1px 0 #ffffff;
@@ -552,19 +552,19 @@
         }
 
         .glass-card-static {
-            background: rgba(255, 255, 255, 0.60);
-            border: 1px solid rgba(255, 255, 255, 0.74);
+            background: rgba(255, 255, 255, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.88);
             box-shadow:
                 0 10px 24px -12px rgba(15, 23, 42, 0.10),
-                inset 0 1px 0 rgba(255, 255, 255, 0.88);
+                inset 0 1px 0 rgba(255, 255, 255, 0.92);
         }
 
-        /* Layered Translucent Glass Sheet (Zero rectangular outer dark shadow halo!) */
+        /* Layered Frosted Glass Sheet */
         .glass-sheet {
-            background: rgba(255, 255, 255, 0.50);
-            border: 1px solid rgba(255, 255, 255, 0.62);
+            background: rgba(255, 255, 255, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.86);
             border-radius: 26px;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
             overflow: hidden;
         }
         .glass-row {
@@ -965,7 +965,7 @@
             transform-origin: center center;
             transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
             will-change: transform, width;
-            transition: transform 0.44s cubic-bezier(0.22, 1.38, 0.36, 1), width 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.2s ease;
+            transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
             opacity: 0;
         }
         html.dark #komo-nav-active-pill {
@@ -1004,7 +1004,7 @@
             -webkit-backface-visibility: hidden;
         }
         #komo-pager-track.pager-animating {
-            transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+            transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
         #komo-pager-track > .tab-content {
             flex: 0 0 100%;
@@ -1015,49 +1015,57 @@
             box-sizing: border-box;
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
-            transition: opacity 0.18s ease-out;
+            will-change: transform, opacity;
+            transition: opacity 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
         #komo-pager-track > .tab-content[data-pager-inactive="true"] {
-            opacity: 0.45;
+            opacity: 0;
+            transform: scale(0.985) translateY(4px);
             pointer-events: none;
         }
         @keyframes komoPanePopIn {
             0% {
-                opacity: 0.4;
-                transform: translate3d(var(--komo-enter-x, 18px), 0, 0);
+                opacity: 0;
+                transform: scale(0.985) translateY(4px);
             }
             100% {
                 opacity: 1;
-                transform: translate3d(0, 0, 0);
+                transform: scale(1) translateY(0);
             }
         }
         @keyframes komoPanePopOut {
             0% {
                 opacity: 1;
-                transform: translate3d(0, 0, 0);
+                transform: scale(1) translateY(0);
             }
             100% {
-                opacity: 0.35;
-                transform: translate3d(var(--komo-exit-x, -16px), 0, 0);
+                opacity: 0;
+                transform: scale(0.985) translateY(4px);
             }
         }
         @keyframes komoNavIconJiggle {
-            0% { transform: translate3d(0, 0, 0) scale(0.92); }
-            50% { transform: translate3d(0, -2px, 0) scale(1.08); }
-            100% { transform: translate3d(0, 0, 0) scale(1.02); }
+            0% { transform: scale(0.92); }
+            55% { transform: scale(1.06); }
+            100% { transform: scale(1); }
         }
         @keyframes komoCardBounceIn {
             0% { opacity: 0.55; transform: translate3d(0, 6px, 0); }
             100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         #komo-pager-track > .tab-content.komo-pane-swoosh-in {
-            animation: komoPanePopIn 0.21s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+            animation: komoPanePopIn 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
         }
         #komo-pager-track > .tab-content.komo-pane-swoosh-out {
-            animation: komoPanePopOut 0.16s ease-out both;
+            animation: komoPanePopOut 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+        .tab-item .nav-icon-wrap {
+            transition: transform 100ms ease, color 180ms ease;
+        }
+        .tab-item:active .nav-icon-wrap {
+            transform: scale(0.88);
         }
         .tab-item .nav-icon-wrap.komo-icon-jiggle {
-            animation: komoNavIconJiggle 0.22s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+            animation: komoNavIconJiggle 250ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
         }
         html.komo-pager-dragging #komo-pager-track {
             transition: none !important;
@@ -1507,7 +1515,7 @@
         }
         /* iOS-26 Liquid Glass Voice Call Screen (Full-bleed blurred avatar + 3x2 circular glass grid) */
         #call-ui {
-            background: linear-gradient(160deg, #2d3834 0%, #1d262b 48%, #10151b 100%);
+            background: #0d1115;
             overflow: hidden;
         }
         #call-bg-blur {
@@ -1516,16 +1524,16 @@
             width: 124%;
             height: 124%;
             object-fit: cover;
-            filter: blur(68px) saturate(1.45) brightness(0.62);
+            filter: blur(68px) saturate(1.4) brightness(0.5);
             transform: scale(1.1);
-            opacity: 0.9;
+            opacity: 0.85;
             pointer-events: none;
             z-index: 0;
         }
         .call-bg-scrim {
             position: absolute;
             inset: 0;
-            background: linear-gradient(180deg, rgba(16, 20, 22, 0.34) 0%, rgba(16, 20, 24, 0.16) 42%, rgba(10, 12, 16, 0.54) 100%);
+            background: linear-gradient(180deg, rgba(10, 14, 18, 0.62) 0%, rgba(10, 14, 18, 0.44) 42%, rgba(6, 9, 13, 0.78) 100%);
             pointer-events: none;
             z-index: 1;
         }
@@ -1555,17 +1563,17 @@
             width: 72px;
             height: 72px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.32);
-            backdrop-filter: blur(26px) saturate(160%);
-            -webkit-backdrop-filter: blur(26px) saturate(160%);
+            background: rgba(30, 38, 48, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            backdrop-filter: blur(24px) saturate(160%);
+            -webkit-backdrop-filter: blur(24px) saturate(160%);
             color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 27px;
             outline: none !important;
-            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
             -webkit-tap-highlight-color: transparent !important;
             transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
         }
@@ -1618,7 +1626,7 @@
             width: 44px;
             height: 44px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.16);
+            background: rgba(24, 30, 38, 0.68);
             border: 1px solid rgba(255, 255, 255, 0.26);
             backdrop-filter: blur(22px) saturate(150%);
             -webkit-backdrop-filter: blur(22px) saturate(150%);
@@ -1626,10 +1634,10 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.2);
             transition: transform 0.14s ease, background-color 0.16s ease;
         }
-        .call-glass-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.26); }
+        .call-glass-btn:active { transform: scale(0.92); background: rgba(38, 46, 56, 0.82); }
         .call-incoming-sheet {
             background: linear-gradient(180deg, rgba(36, 40, 56, 0.88) 0%, rgba(18, 22, 32, 0.94) 100%);
             border: 1px solid rgba(255, 255, 255, 0.18);
@@ -1807,11 +1815,11 @@
         }
 
         .chat-input-bar {
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(244, 253, 247, 0.56) 100%);
-            backdrop-filter: blur(14px) saturate(165%);
-            -webkit-backdrop-filter: blur(14px) saturate(165%);
-            border-top: 1px solid rgba(255, 255, 255, 0.85);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 -4px 16px -8px rgba(15, 23, 42, 0.06);
+            background: rgba(248, 251, 249, 0.84);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border-top: 1px solid rgba(0, 0, 0, 0.08);
+            box-shadow: 0 -4px 16px -8px rgba(15, 23, 42, 0.06);
             padding: 8px 10px calc(9px + env(safe-area-inset-bottom));
             display: flex;
             align-items: flex-end;
@@ -1826,21 +1834,18 @@
             display: flex;
             align-items: flex-end;
             gap: 3px;
-            background: linear-gradient(150deg, rgba(255, 255, 255, 0.78) 0%, rgba(240, 253, 244, 0.42) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.92);
-            box-shadow:
-                0 0 0 1px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.22),
-                inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-                inset 0 -1px 2px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.16);
-            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98);
+            border-radius: 22px;
             padding: 3px 5px;
-            transition: box-shadow 0.18s ease;
+            transition: box-shadow 0.18s ease, border-color 0.18s ease;
         }
         .chat-input-pill:focus-within, .chat-input-pill.kb-focused {
+            border-color: rgba(var(--komo-accent-rgb, 22, 163, 74), 0.35);
             box-shadow:
-                0 0 0 1.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.46),
-                0 6px 16px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22),
-                inset 0 1.5px 1px rgba(255, 255, 255, 1);
+                0 0 0 1.5px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.32),
+                0 4px 12px -6px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22);
         }
         .chat-input {
             background: transparent;
@@ -1860,26 +1865,32 @@
         }
         .chat-input::placeholder { color: #94a3b8; }
         .chat-send-btn {
-            background: linear-gradient(145deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.94) 0%, rgba(16, 185, 129, 0.88) 55%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.96) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.56);
+            background: linear-gradient(145deg, rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.96) 0%, rgba(var(--komo-accent-rgb, 22, 163, 74), 1) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.42);
             color: var(--komo-on-accent, #ffffff);
-            padding: 0 16px;
-            min-height: 44px;
-            min-width: 60px;
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            min-height: 38px;
+            padding: 0;
             border-radius: 9999px;
             font-weight: 700;
-            font-size: 14px;
+            font-size: 16px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
             box-shadow:
-                0 0 0 1px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.28),
-                0 6px 16px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.28),
-                inset 0 1.5px 1px rgba(255, 255, 255, 0.62);
-            transition: transform 0.16s var(--spring);
+                0 4px 14px rgba(var(--komo-accent-rgb, 22, 163, 74), 0.32),
+                inset 0 1px 0 rgba(255, 255, 255, 0.45);
+            animation: komoSendPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
         }
-        .chat-send-btn:active { transform: scale(0.92); }
+        .chat-send-btn:active { transform: scale(0.88); }
+        @keyframes komoSendPop {
+            0% { opacity: 0; transform: scale(0.65); }
+            100% { opacity: 1; transform: scale(1); }
+        }
 
         /* 120Hz WhatsApp-Smooth Slide Transitions (Pure GPU transform + opacity) */
         .view-slide {
@@ -1906,10 +1917,10 @@
             from { opacity: 0.78; transform: translate3d(0, 4px, 0); }
             to { opacity: 1; transform: translate3d(0, 0, 0); }
         }
-        .bubble-enter { animation: bubblePopSlide 0.16s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+        .bubble-enter { animation: bubblePopSlide 240ms cubic-bezier(0.22, 1, 0.36, 1) both; will-change: transform, opacity; }
         @keyframes bubblePopSlide {
-            from { opacity: 0; transform: translate3d(0, 5px, 0); }
-            to { opacity: 1; transform: translate3d(0, 0, 0); }
+            from { opacity: 0; transform: translateY(16px) scale(0.94); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .msg-highlight-pulse { animation: msgHighlight 1.2s ease; }
         @keyframes msgHighlight {
@@ -1928,24 +1939,25 @@
             display: flex;
             align-items: center;
             gap: 5px;
-            padding: 12px 16px;
-            background: rgba(255, 255, 255, 0.94);
-            border: 1px solid rgba(34, 197, 94, 0.15);
-            border-radius: 18px;
+            padding: 11px 15px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 19px;
             border-bottom-left-radius: 6px;
             width: fit-content;
-            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
         }
         .typing-dot {
-            width: 6px;
-            height: 6px;
-            background: #22c55e;
+            width: 7px;
+            height: 7px;
+            background: #64748b;
             border-radius: 50%;
-            animation: typing 1.2s infinite ease-in-out both;
+            animation: typing 1.15s infinite ease-in-out both;
         }
-        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
-        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes typing { 0%, 80%, 100% { transform: scale(0.35); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
+        .typing-dot:nth-child(1) { animation-delay: 0ms; }
+        .typing-dot:nth-child(2) { animation-delay: 150ms; }
+        .typing-dot:nth-child(3) { animation-delay: 300ms; }
+        @keyframes typing { 0%, 60%, 100% { transform: translateY(0) scale(0.82); opacity: 0.42; } 30% { transform: translateY(-4px) scale(1); opacity: 1; } }
 
         /* Call Soundwave Pulse Rings */
         @keyframes callRingExpand {
@@ -2407,11 +2419,11 @@
             max-width: calc(100vw - 24px);
             padding: 10px 14px;
             border-radius: 9999px;
-            background: rgba(255, 255, 255, 0.24);
-            border: 1px solid rgba(255, 255, 255, 0.34);
-            backdrop-filter: blur(28px) saturate(180%);
-            -webkit-backdrop-filter: blur(28px) saturate(180%);
-            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+            background: rgba(18, 22, 28, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            backdrop-filter: blur(26px) saturate(170%);
+            -webkit-backdrop-filter: blur(26px) saturate(170%);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18);
             box-sizing: border-box;
         }
         #vid-active-controls .vid-dock-btn {
@@ -2628,9 +2640,9 @@
             }
         }
 
-        /* ===== Live Translucent Chat Canvas + Separated Page Surfaces ===== */
+        /* ===== Opaque Chat Canvas + Clean Separated Page Surfaces (Zero Ghosting Behind Chats) ===== */
         #view-chat {
-            background: var(--komo-chat-scrim, rgba(255, 255, 255, 0.28));
+            background: var(--komo-chat-scrim, #f4f7f5);
         }
         #view-settings, #view-requests, #view-admin {
             background-color: #f6faf7;
@@ -2643,7 +2655,7 @@
         }
         #view-main.page-recessed {
             transform: translate3d(-18%, 0, 0);
-            opacity: 0.86;
+            opacity: 0;
             pointer-events: none;
         }
 
@@ -2763,7 +2775,7 @@
             color: #f1f5f9 !important;
         }
         html.dark #view-chat {
-            background: rgba(0, 0, 0, 0.32) !important;
+            background: #0d1115 !important;
         }
         html.dark #view-settings,
         html.dark #view-requests,
@@ -2771,26 +2783,26 @@
             background: #000000 !important;
         }
         html.dark #call-ui {
-            background: radial-gradient(circle at 50% 36%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22) 0%, #000000 68%) !important;
+            background: radial-gradient(circle at 50% 36%, rgba(var(--komo-accent-rgb, 22, 163, 74), 0.22) 0%, #090c10 72%) !important;
         }
         html.dark .glass-panel {
-            background: rgba(14, 17, 22, 0.54) !important;
-            backdrop-filter: blur(18px) saturate(135%) !important;
-            -webkit-backdrop-filter: blur(18px) saturate(135%) !important;
+            background: rgba(16, 20, 26, 0.84) !important;
+            backdrop-filter: blur(20px) saturate(165%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(165%) !important;
             border: 0 !important;
             outline: 0 !important;
             box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.52) !important;
         }
         html.dark .glass-nav {
-            background: rgba(14, 17, 22, 0.58) !important;
-            backdrop-filter: blur(20px) saturate(140%) !important;
-            -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+            background: rgba(16, 20, 26, 0.88) !important;
+            backdrop-filter: blur(22px) saturate(170%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
             border: 0 !important;
             outline: 0 !important;
             box-shadow: 0 -10px 28px -18px rgba(0, 0, 0, 0.56) !important;
         }
         html.dark .glass-card {
-            background: rgba(255, 255, 255, 0.06) !important;
+            background: rgba(24, 30, 38, 0.80) !important;
             border-color: rgba(255, 255, 255, 0.12) !important;
             box-shadow:
                 0 10px 26px -12px rgba(0, 0, 0, 0.46),
@@ -2798,20 +2810,20 @@
         }
         html.dark .glass-card:hover {
             border-color: rgba(255, 255, 255, 0.24) !important;
-            background: rgba(255, 255, 255, 0.10) !important;
+            background: rgba(30, 38, 48, 0.88) !important;
             box-shadow:
                 0 12px 28px -10px rgba(0, 0, 0, 0.55),
                 inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
         }
         html.dark .glass-card-static {
-            background: rgba(255, 255, 255, 0.07) !important;
+            background: rgba(24, 30, 38, 0.84) !important;
             border-color: rgba(255, 255, 255, 0.13) !important;
             box-shadow:
                 0 12px 30px -12px rgba(0, 0, 0, 0.50),
                 inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
         }
         html.dark .glass-sheet {
-            background: rgba(18, 22, 30, 0.44) !important;
+            background: rgba(18, 22, 30, 0.82) !important;
             border-color: rgba(255, 255, 255, 0.10) !important;
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
         }
@@ -2885,14 +2897,16 @@
             border-color: rgba(34, 197, 94, 0.22) !important;
         }
         html.dark .chat-input-bar {
-            background: linear-gradient(180deg, rgba(10, 15, 12, 0.88) 0%, rgba(6, 10, 8, 0.94) 100%) !important;
-            border-top-color: rgba(255, 255, 255, 0.12) !important;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+            background: rgba(16, 20, 26, 0.88) !important;
+            backdrop-filter: blur(20px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
         }
         html.dark .chat-input-pill {
-            background: rgba(18, 28, 22, 0.88) !important;
-            border-color: rgba(255, 255, 255, 0.16) !important;
-            box-shadow: 0 0 0 1px rgba(var(--komo-accent-bright-rgb, 34, 197, 94), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+            background: rgba(24, 30, 38, 0.92) !important;
+            border-color: rgba(255, 255, 255, 0.12) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
         }
         html.dark .chat-input {
             background: transparent !important;
@@ -5173,6 +5187,7 @@
         }
         html[data-komo-theme="komo_exclusive"] body,
         html[data-komo-theme="komo_exclusive"] #view-main,
+        html[data-komo-theme="komo_exclusive"] #view-chat,
         html[data-komo-theme="komo_exclusive"] #view-settings,
         html[data-komo-theme="komo_exclusive"] #view-requests,
         html[data-komo-theme="komo_exclusive"] #view-admin {
@@ -5182,12 +5197,12 @@
         }
         html[data-komo-theme="komo_exclusive"] .glass-card,
         html[data-komo-theme="komo_exclusive"] .glass-card-static {
-            background: rgba(11, 17, 12, 0.78) !important;
+            background: rgba(11, 17, 12, 0.88) !important;
             border-color: rgba(182, 196, 134, 0.22) !important;
         }
         html[data-komo-theme="komo_exclusive"] .glass-panel,
         html[data-komo-theme="komo_exclusive"] .glass-nav {
-            background: rgba(8, 13, 9, 0.58) !important;
+            background: rgba(8, 13, 9, 0.86) !important;
             border: 0 !important;
             outline: 0 !important;
         }
@@ -5249,11 +5264,11 @@
             --komo-accent-rgb: 229, 231, 235;
             --komo-accent-bright-rgb: 255, 255, 255;
             --komo-on-accent: #000000;
-            --komo-amoled-glass: rgba(18, 18, 22, 0.54);
-            --komo-amoled-glass-strong: rgba(20, 20, 24, 0.68);
+            --komo-amoled-glass: rgba(16, 16, 20, 0.84);
+            --komo-amoled-glass-strong: rgba(18, 18, 22, 0.92);
             --komo-amoled-border: rgba(255, 255, 255, 0.14);
             --komo-amoled-btn: rgba(255, 255, 255, 0.12);
-            --komo-amoled-blur: blur(26px) saturate(165%);
+            --komo-amoled-blur: blur(22px) saturate(165%);
         }
         html[data-komo-theme="amoled"],
         html[data-komo-theme="amoled"] body,
@@ -6038,6 +6053,12 @@
                   await OneSignal.login(externalId);
                   console.log("[OneSignal] Logged in with external_id:", externalId);
                 }
+                if ("Notification" in window && Notification.permission === "granted") {
+                  var sub = OneSignal && OneSignal.User && OneSignal.User.PushSubscription;
+                  if (sub && (!sub.optedIn || !sub.token) && typeof sub.optIn === "function") {
+                    await sub.optIn();
+                  }
+                }
               } catch (err) {
                 console.warn("[OneSignal] Login error:", (err && err.message) || err);
               }
@@ -6085,12 +6106,16 @@
                     granted = (await Notification.requestPermission()) === "granted";
                   }
                   if (granted) {
-                    var extId = await hashOpaqueId(rawUserId || (window.currentUser && window.currentUser.shortId) || "");
+                    var uid = rawUserId || (window.currentUser && window.currentUser.shortId) || "";
+                    var extId = await hashOpaqueId(uid);
                     if (extId && OneSignal && typeof OneSignal.login === "function") {
                       await OneSignal.login(extId);
                     }
                     if (OneSignal && OneSignal.User && OneSignal.User.PushSubscription && typeof OneSignal.User.PushSubscription.optIn === "function") {
                       await OneSignal.User.PushSubscription.optIn();
+                    }
+                    if (uid && window.KomoPush && typeof window.KomoPush.syncExistingTokenIfGranted === "function") {
+                      setTimeout(function () { window.KomoPush.syncExistingTokenIfGranted(uid).catch(function () {}); }, 1200);
                     }
                   }
                 } catch (err) {
@@ -6109,16 +6134,33 @@
           } catch (_) {}
         };
 
-        // Clean OneSignal-backed KomoPush adapter (zero clashing FCM/auto-VAPID subscriptions)
+        // Hybrid OneSignal + Zero-Config Auto-VAPID WebPush adapter (guarantees delivery on every phone!)
+        function urlBase64ToUint8Array(base64String) {
+          var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+          var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+          var rawData = window.atob(base64);
+          var outputArray = new Uint8Array(rawData.length);
+          for (var i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+          return outputArray;
+        }
+        async function fetchPushServerConfig() {
+          try {
+            var r = await fetch("/api/push/config", { cache: "no-store" });
+            if (!r.ok) return null;
+            return await r.json();
+          } catch (_) {
+            return null;
+          }
+        }
         function getActiveOneSignalSub() {
           return new Promise(function (resolve) {
             if (!window.OneSignalDeferred || !Array.isArray(window.OneSignalDeferred) || isLocalPreviewHost()) {
-              return resolve({ subscribed: false, id: "" });
+              return resolve({ subscribed: false, id: "", hasToken: false });
             }
             var settled = false;
             var timer = setTimeout(function () {
-              if (!settled) { settled = true; resolve({ subscribed: false, id: "" }); }
-            }, 1200);
+              if (!settled) { settled = true; resolve({ subscribed: false, id: "", hasToken: false }); }
+            }, 1500);
             window.OneSignalDeferred.push(function (OneSignal) {
               if (settled) return;
               settled = true;
@@ -6127,13 +6169,71 @@
                 var sub = OneSignal && OneSignal.User && OneSignal.User.PushSubscription;
                 resolve({
                   subscribed: Boolean(sub && sub.optedIn),
-                  id: sub && sub.id ? String(sub.id) : ""
+                  id: sub && sub.id ? String(sub.id) : "",
+                  hasToken: Boolean(sub && sub.token)
                 });
               } catch (_) {
-                resolve({ subscribed: false, id: "" });
+                resolve({ subscribed: false, id: "", hasToken: false });
               }
             });
           });
+        }
+        async function getKomoSwReg() {
+          if (window.komoSwReg) return window.komoSwReg;
+          if (!("serviceWorker" in navigator)) return null;
+          try {
+            var reg = await navigator.serviceWorker.getRegistration("/");
+            if (!reg) reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+            if (reg) window.komoSwReg = reg;
+            return reg || null;
+          } catch (_) {
+            return null;
+          }
+        }
+        async function syncWebPushFallback(userId) {
+          if (!userId || !("Notification" in window) || Notification.permission !== "granted") return { ok: false };
+          var cfg = await fetchPushServerConfig();
+          var osSub = await getActiveOneSignalSub();
+          var reg = await getKomoSwReg();
+          if (!reg || !reg.pushManager) return { ok: false };
+          var existingSub = null;
+          try { existingSub = await reg.pushManager.getSubscription(); } catch (_) {}
+          // Only unregister Auto-VAPID WebPush when OneSignal is configured AND opted-in with BOTH id and push token.
+          if (cfg && cfg.oneSignalConfigured && osSub.subscribed && osSub.id && osSub.hasToken && !isLocalPreviewHost()) {
+            if (existingSub && existingSub.endpoint) {
+              try {
+                await fetch("/api/push/unregister-webpush", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ userId: userId, endpoint: existingSub.endpoint })
+                });
+                await existingSub.unsubscribe();
+              } catch (_) {}
+            }
+            return { ok: true, mode: "onesignal", id: osSub.id };
+          }
+          // Otherwise ensure Auto-VAPID Web Push is subscribed & registered on the server!
+          if (!cfg || !cfg.webPushReady || !cfg.webPushPublicKey) return { ok: false };
+          try {
+            var sub = existingSub;
+            if (!sub) {
+              sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(cfg.webPushPublicKey)
+              });
+            }
+            var ua = navigator.userAgent || "";
+            var platform = /Android/i.test(ua) ? "android-web" : /iPhone|iPad|iPod/i.test(ua) ? "ios-web" : "web";
+            var resp = await fetch("/api/push/register-webpush", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId: userId, subscription: sub.toJSON(), platform: platform })
+            });
+            return { ok: resp.ok, mode: "webpush", endpoint: sub.endpoint };
+          } catch (err) {
+            console.warn("[WebPush] Auto-subscribe error:", (err && err.message) || err);
+            return { ok: false };
+          }
         }
         window.KomoPush = {
           isAndroidWebView: function () {
@@ -6141,8 +6241,13 @@
             return /\bwv\b/i.test(ua) || (/Android/i.test(ua) && /Version\/[\d.]+/i.test(ua) && !/Chrome\/[\d.]+\s+Mobile\s+Safari/i.test(ua));
           },
           syncExistingTokenIfGranted: async function (userId) {
-            if (userId && typeof window._komoOneSignalLogin === "function") {
+            if (!userId) return null;
+            if (typeof window._komoOneSignalLogin === "function") {
               await window._komoOneSignalLogin(userId);
+            }
+            if ("Notification" in window && Notification.permission === "granted") {
+              await new Promise(function (r) { setTimeout(r, 900); });
+              return await syncWebPushFallback(userId);
             }
             return null;
           },
@@ -6152,10 +6257,28 @@
             }
             var perm = Notification.permission;
             if (perm === "default") {
-              try { perm = await Notification.requestPermission(); } catch (_) { perm = Notification.permission; }
+              if (!isLocalPreviewHost() && window.OneSignalDeferred && Array.isArray(window.OneSignalDeferred)) {
+                await new Promise(function (resolve) {
+                  var done = false;
+                  var t = setTimeout(function () { if (!done) { done = true; resolve(); } }, 5000);
+                  window.OneSignalDeferred.push(async function (OneSignal) {
+                    try {
+                      if (OneSignal && OneSignal.Notifications && typeof OneSignal.Notifications.requestPermission === "function") {
+                        await OneSignal.Notifications.requestPermission();
+                      } else {
+                        await Notification.requestPermission();
+                      }
+                    } catch (_) {}
+                    if (!done) { done = true; clearTimeout(t); resolve(); }
+                  });
+                });
+                perm = Notification.permission;
+              } else {
+                try { perm = await Notification.requestPermission(); } catch (_) { perm = Notification.permission; }
+              }
             }
             if (perm !== "granted") {
-              return { ok: false, permission: perm, reason: "Allow notifications in your browser or device settings to receive OneSignal alerts." };
+              return { ok: false, permission: perm, reason: "Allow notifications in your browser or device settings to receive call & message alerts." };
             }
             if (userId && typeof window._komoOneSignalLogin === "function") {
               await window._komoOneSignalLogin(userId);
@@ -6169,24 +6292,39 @@
                 } catch (_) {}
               });
             }
+            await new Promise(function (r) { setTimeout(r, 900); });
+            var wpRes = userId ? await syncWebPushFallback(userId) : { ok: false };
             var sub = await getActiveOneSignalSub();
-            return { ok: true, permission: perm, token: sub.id || "" };
+            return { ok: true, permission: perm, token: (sub.subscribed && sub.hasToken ? sub.id : "") || (wpRes && wpRes.endpoint) || sub.id || "" };
           },
-          unregisterPushToken: async function () {
+          unregisterPushToken: async function (prevUserId) {
             if (typeof window._komoOneSignalLogout === "function") window._komoOneSignalLogout();
+            try {
+              var reg = await getKomoSwReg();
+              var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+              if (prevUserId && sub && sub.endpoint) {
+                await fetch("/api/push/unregister-webpush", {
+                  method: "DELETE",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ userId: prevUserId, endpoint: sub.endpoint })
+                });
+              }
+            } catch (_) {}
           },
           sendTestNotification: async function (kind) {
             var uid = (window.currentUser && window.currentUser.shortId) || "";
-            if (uid && !isLocalPreviewHost()) {
+            if (uid) {
               try {
+                await syncWebPushFallback(uid);
                 var r = await fetch("/api/push/test", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ userId: uid, kind: kind === "call" ? "call" : "message" })
                 });
                 var j = await r.json().catch(function () { return null; });
-                if (r.ok && j && j.ok && j.sent > 0) {
-                  return { ok: true, via: "OneSignal", detail: "Test push sent via OneSignal (" + (kind === "call" ? "strict.mp3" : "slipping.mp3") + ")." };
+                if (r.ok && j && j.ok && (j.sent > 0 || j.webPushSent > 0 || j.oneSignalSent > 0)) {
+                  var via = j.oneSignalSent > 0 && j.webPushSent > 0 ? "OneSignal + Web Push" : (j.oneSignalSent > 0 ? "OneSignal" : "Web Push");
+                  return { ok: true, via: via, detail: "Live background push delivered via " + via + "!" };
                 }
               } catch (_) {}
             }
@@ -6194,29 +6332,35 @@
               window.sendSwMessage({
                 type: kind === "call" ? "SHOW_CALL_NOTIFICATION" : "SHOW_MSG_NOTIFICATION",
                 title: kind === "call" ? "Kōmō Test Video Call" : "Kōmō Test Message",
-                body: kind === "call" ? "Tap Answer or Decline to test call actions." : "OneSignal alerts & sounds are ready!",
+                body: kind === "call" ? "Tap Answer or Decline to test call actions." : "Local alert shown (tap Enable/Refresh to bind remote push).",
                 isVideo: kind === "call",
                 callId: "test-" + Date.now(),
                 contactId: uid || "test",
                 icon: "/pwa-192x192.png"
               });
-              return { ok: true, via: "Local Preview", detail: "Shown locally (OneSignal remote push activates on komochat.tech)." };
+              return { ok: false, via: "Local Only", detail: "Shown locally, but 0 remote push subscriptions reached on server. Tap Enable/Refresh first." };
             }
-            return { ok: false, via: "Blocked", detail: "Tap Enable first to allow OneSignal notifications." };
+            return { ok: false, via: "Blocked", detail: "Tap Enable first to allow notifications." };
           },
           getDiagnostics: async function () {
             var sub = await getActiveOneSignalSub();
-            var swReg = window.komoSwReg || null;
+            var reg = await getKomoSwReg();
+            var wpSub = null;
+            try { wpSub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null; } catch (_) {}
+            var cfg = await fetchPushServerConfig();
+            var hasOs = Boolean(cfg && cfg.oneSignalConfigured && sub.subscribed && sub.id && sub.hasToken);
+            var hasWp = Boolean(wpSub && wpSub.endpoint);
             return {
               permission: "Notification" in window ? Notification.permission : "unsupported",
-              swRegistered: Boolean(swReg && (swReg.active || swReg.installing || swReg.waiting)),
-              pushReady: true,
-              webPushSubscribed: sub.subscribed,
-              webPushReady: true,
-              fcmTokenPresent: Boolean(sub.id),
-              fcmTokenMasked: sub.id ? (sub.id.slice(0, 10) + "…" + sub.id.slice(-4)) : "",
-              vapidConfigured: false,
-              httpV1Configured: false,
+              swRegistered: Boolean(reg && (reg.active || reg.installing || reg.waiting)),
+              pushReady: Boolean(cfg && cfg.webPushReady),
+              webPushSubscribed: hasOs || hasWp,
+              webPushReady: Boolean(cfg && cfg.webPushReady),
+              oneSignalConfigured: Boolean(cfg && cfg.oneSignalConfigured),
+              fcmTokenPresent: Boolean((sub.id && sub.hasToken) || (wpSub && wpSub.endpoint)),
+              fcmTokenMasked: (sub.id && sub.hasToken) ? (sub.id.slice(0, 10) + "…" + sub.id.slice(-4)) : (wpSub && wpSub.endpoint ? "WebPush Active" : ""),
+              vapidConfigured: Boolean(cfg && cfg.webPushReady),
+              httpV1Configured: Boolean(cfg && cfg.httpV1Configured),
               isWebView: window.KomoPush.isAndroidWebView(),
               hasNativeBridge: Boolean(window.Android || window.AndroidInterface || window.ReactNativeWebView),
               bridgeName: window.Android ? "Android" : window.AndroidInterface ? "AndroidInterface" : "None",
@@ -6239,12 +6383,45 @@
               notifyButton: {
                 enable: false,
               },
-              autoResubscribe: false,
+              autoResubscribe: true,
               serviceWorkerParam: {
                 scope: "/push/onesignal/",
               },
               serviceWorkerPath: "OneSignalSDKWorker.js",
             });
+            // Keep OneSignal login + PushSubscription actively opted in after init for already-signed-in users
+            try {
+              var subInit = OneSignal.User && OneSignal.User.PushSubscription;
+              if (subInit && typeof subInit.addEventListener === "function") {
+                subInit.addEventListener("change", function () {
+                  try {
+                    var uidNow = window.currentUser && window.currentUser.shortId;
+                    if (uidNow && "Notification" in window && Notification.permission === "granted") {
+                      syncWebPushFallback(uidNow).catch(function () {});
+                    }
+                  } catch (_) {}
+                });
+              }
+              if ("Notification" in window && Notification.permission === "granted") {
+                if (subInit && (!subInit.optedIn || !subInit.token) && typeof subInit.optIn === "function") {
+                  await subInit.optIn();
+                }
+              }
+              var uidBoot = window.currentUser && window.currentUser.shortId;
+              if (uidBoot) {
+                var extBoot = await hashOpaqueId(uidBoot);
+                if (extBoot && typeof OneSignal.login === "function") {
+                  await OneSignal.login(extBoot);
+                }
+                if ("Notification" in window && Notification.permission === "granted") {
+                  syncWebPushFallback(uidBoot).catch(function () {});
+                } else if (typeof window._scheduleOneSignalPermissionPrompt === "function") {
+                  window._scheduleOneSignalPermissionPrompt(uidBoot);
+                }
+              }
+            } catch (syncErr) {
+              console.warn("[OneSignal] Post-init sync warning:", (syncErr && syncErr.message) || syncErr);
+            }
             if (OneSignal.Notifications && typeof OneSignal.Notifications.addEventListener === "function") {
               OneSignal.Notifications.addEventListener("foregroundWillDisplay", function (event) {
                 try {
@@ -8105,7 +8282,7 @@
 
     <!-- 5. Active Chat View -->
     <div id="view-chat" class="fixed inset-0 z-[60] hidden flex-col view-slide translate-x-full">
-        <header class="header glass-panel rounded-b-3xl">
+        <header class="header glass-panel komo-chat-header">
             <div class="komo-inner flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0 flex-1">
                     <button onclick="closeChat()" class="w-10 h-10 rounded-full glass-btn flex items-center justify-center shrink-0" aria-label="Back to chats">
@@ -8174,7 +8351,7 @@
             </button>
         </div>
 
-        <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto hide-scroll px-4 pt-5 pb-4 space-y-3" onscroll="onChatScroll()" onclick="if(typeof closeKimoKeyboard==='function') closeKimoKeyboard();">
+        <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto hide-scroll px-3.5 pt-4 pb-4" onscroll="onChatScroll()" onclick="if(typeof closeKimoKeyboard==='function') closeKimoKeyboard();">
             <!-- Messages injected here -->
         </div>
         <button type="button" id="chat-scroll-bottom-btn" onclick="scrollChatToBottom()" class="hidden fixed right-5 bottom-[calc(86px+env(safe-area-inset-bottom))] w-11 h-11 rounded-full glass-btn text-green-600 flex items-center justify-center shadow-lg z-[115] bouncy-tap" aria-label="Scroll to latest message">
@@ -8228,8 +8405,8 @@
                         <iconify-icon icon="lucide:images" class="text-lg"></iconify-icon>
                     </button>
                 </div>
-                <button onclick="kimoSend()" id="chat-send" type="button" class="chat-send-btn hidden shrink-0" aria-label="Send message">Send</button>
-                <button id="chat-add" type="button" class="w-11 h-11 rounded-full glass-btn flex items-center justify-center text-slate-600 shrink-0" onclick="toggleChatDrawer()" aria-label="More attachments">
+                <button onclick="kimoSend()" id="chat-send" type="button" class="chat-send-btn hidden shrink-0" aria-label="Send message"><iconify-icon icon="lucide:arrow-up" class="text-[19px]"></iconify-icon></button>
+                <button id="chat-add" type="button" class="w-10 h-10 rounded-full glass-btn flex items-center justify-center text-slate-600 shrink-0 transition-all duration-150" onclick="toggleChatDrawer()" aria-label="More attachments">
                     <iconify-icon id="chat-add-icon" icon="lucide:plus" class="text-xl"></iconify-icon>
                 </button>
                 <input type="file" id="chat-img-upload" class="hidden" accept="image/*" multiple onchange="sendImage(event)">
@@ -10422,6 +10599,7 @@
             try {
                 const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
                 komoSwReg = reg;
+                window.komoSwReg = reg;
                 try { reg.update().catch(() => {}); } catch (_) {}
                 reg.addEventListener('updatefound', () => {
                     const newWorker = reg.installing;
@@ -13590,11 +13768,8 @@
             });
         }
 
-        // Helper to trigger crisp GPU pop-in/out swoosh & active icon jiggle
+        // Helper to trigger crisp iOS cross-fade + depth pop & active icon spring bounce
         function triggerKomoTabChoreography(prevId, nextId) {
-            const prevIdx = KOMO_PAGER_TABS.indexOf(prevId);
-            const nextIdx = KOMO_PAGER_TABS.indexOf(nextId);
-            const dir = nextIdx >= prevIdx ? 1 : -1;
             const prevPane = prevId && prevId !== nextId ? document.getElementById('content-' + prevId) : null;
             const nextPane = document.getElementById('content-' + nextId);
 
@@ -13605,11 +13780,9 @@
             });
 
             if (prevPane) {
-                prevPane.style.setProperty('--komo-exit-x', `${(-dir * 16)}px`);
                 prevPane.classList.add('komo-pane-swoosh-out');
             }
             if (nextPane) {
-                nextPane.style.setProperty('--komo-enter-x', `${(dir * 18)}px`);
                 requestAnimationFrame(() => {
                     nextPane.classList.add('komo-pane-swoosh-in');
                 });
@@ -13622,8 +13795,9 @@
             const iconWrap = nextBtn ? nextBtn.querySelector('.nav-icon-wrap') : null;
             if (iconWrap) {
                 iconWrap.classList.remove('komo-icon-jiggle');
-                requestAnimationFrame(() => iconWrap.classList.add('komo-icon-jiggle'));
-                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 250);
+                void iconWrap.offsetWidth;
+                iconWrap.classList.add('komo-icon-jiggle');
+                setTimeout(() => iconWrap.classList.remove('komo-icon-jiggle'), 270);
             }
         }
 
@@ -13959,6 +14133,9 @@
 
         function setTab(id) {
             const prev = _activeTabId;
+            if (prev && prev !== id) {
+                try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
+            }
             _setTabInternal(id);
             if (id === 'chats') {
                 if (prev !== 'chats') popNavLayer('tab-sub', false);
@@ -15773,8 +15950,14 @@
             let innerHtml = validMsgs.map((msg, i) => {
                 const isMe = msg.senderId === currentUser.shortId;
                 const prev = i > 0 ? validMsgs[i - 1] : null;
-                const showHeader = !prev || prev.senderId !== msg.senderId || (msg.ts - prev.ts > 60000);
+                const next = i < validMsgs.length - 1 ? validMsgs[i + 1] : null;
                 const showTime = !prev || (msg.ts - prev.ts > 300000);
+                const isSamePrev = Boolean(prev && !showTime && prev.senderId === msg.senderId && (msg.ts - prev.ts <= 120000));
+                const nextShowsTime = Boolean(next && (next.ts - msg.ts > 300000));
+                const isSameNext = Boolean(next && !nextShowsTime && next.senderId === msg.senderId && (next.ts - msg.ts <= 120000));
+                const isFirstInGroup = !isSamePrev;
+                const isLastInGroup = !isSameNext;
+                const showHeader = !prev || prev.senderId !== msg.senderId || (msg.ts - prev.ts > 60000);
 
                 const showWarning = isMe && currentChatBlockedList.includes(currentUser.shortId);
                 const dName = customNames[msg.senderId] || (windowContactCache[msg.senderId] && windowContactCache[msg.senderId].username) || msg.senderName;
@@ -15821,20 +16004,27 @@
                         const icon = formatAppleEmojisHtml(escapeHtml(em));
                         return c > 1 ? `${icon}<span class="text-[11px] font-bold text-slate-600 ml-0.5">${c}</span>` : icon;
                     }).join(' ');
-                    reactBadgeHtml = `<div class="flex items-center gap-1 bg-white/95 border border-green-200/70 rounded-full px-2 py-0.5 text-[12px] shadow-sm -mt-2 ${isMe ? 'self-end mr-2' : 'self-start ml-2'} z-10">${summary}</div>`;
+                    reactBadgeHtml = `<div class="komo-react-pill flex items-center gap-1 bg-white/95 border border-green-200/70 rounded-full px-2 py-0.5 text-[12px] shadow-sm -mt-2 ${isMe ? 'self-end mr-2' : 'self-start ml-2'} z-10">${summary}</div>`;
                 }
 
                 const isFresh = (Date.now() - (msg.ts || 0)) < 1800;
+                const rowMarginCls = i === 0 ? '' : (isSamePrev && !showTime ? 'mt-[3.5px]' : 'mt-3');
+                const groupTailCls = isLastInGroup ? 'is-group-tail' : 'is-group-mid';
+                const avatarHtml = !isMe
+                    ? (isLastInGroup
+                        ? `<img src="${msg.senderDp}" alt="" class="w-8 h-8 rounded-full object-cover shrink-0 bg-green-50 border border-white shadow-sm mb-0.5">`
+                        : `<div class="w-8 shrink-0" aria-hidden="true"></div>`)
+                    : '';
 
                 return `
                     ${timeHtml}
-                    <div class="flex w-full ${isMe ? 'justify-end' : 'justify-start'} ${isFresh ? 'bubble-enter' : ''}">
+                    <div class="flex w-full ${rowMarginCls} ${isMe ? 'justify-end' : 'justify-start'} ${isFresh ? 'bubble-enter' : ''}">
                         <div class="flex items-end gap-2 max-w-full ${isMe ? 'flex-row-reverse' : ''}">
-                            ${!isMe ? `<img src="${msg.senderDp}" alt="" class="w-8 h-8 rounded-full object-cover shrink-0 bg-green-50 border border-white shadow-sm mb-1">` : ''}
+                            ${avatarHtml}
                             <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
                                 ${showHeader && !isMe ? `<span class="text-[11px] font-semibold text-slate-500 mb-1 mx-2 inline-flex items-center gap-1">${escapeHtml(dName)}${isGroupChatId(currentChatId) ? (renderBlueTickHtml(windowContactCache[msg.senderId] || { verifiedBlueTick: msg.senderBlueTick }) + renderRoleBadgeHtml(getGroupRoleOf(currentChatId, msg.senderId) || msg.senderRole)) : renderBlueTickHtml(windowContactCache[msg.senderId] || { verifiedBlueTick: msg.senderBlueTick })}</span>` : ''}
                                 <div class="flex items-center gap-2 ${isMe ? 'flex-row-reverse' : ''}">
-                                    <div class="bubble ${isMe ? 'bubble-sent' : 'bubble-recv'} ${msg.deletedForAll ? 'opacity-70' : ''} flex flex-col text-left min-w-[54px] cursor-pointer"
+                                    <div class="bubble ${isMe ? 'bubble-sent' : 'bubble-recv'} ${groupTailCls} ${isFirstInGroup ? 'is-group-head' : ''} ${msg.deletedForAll ? 'opacity-70' : ''} flex flex-col text-left min-w-[54px] cursor-pointer"
                                          data-mid="${msg.id}"
                                          onmousedown="onBubblePress(event, '${msg.id}')"
                                          onmousemove="onBubbleMove(event)"
@@ -15863,7 +16053,7 @@
 
             if (typingTimeout) {
                 innerHtml += `
-                    <div id="typing-indicator-container" class="w-full flex justify-start mb-2 px-1">
+                    <div id="typing-indicator-container" class="w-full flex justify-start mt-2 mb-2 px-1">
                         <div class="typing-indicator">
                             <div class="typing-dot"></div>
                             <div class="typing-dot"></div>
@@ -15873,10 +16063,16 @@
                 `;
             }
 
-            box.innerHTML = `<div class="komo-inner space-y-2.5 pb-4">${innerHtml}</div>`;
+            box.innerHTML = `<div class="komo-inner pb-4">${innerHtml}</div>`;
 
             if (wasAtBottom || validMsgs.length <= 12) {
-                requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+                requestAnimationFrame(() => {
+                    if (typeof box.scrollTo === 'function') {
+                        box.scrollTo({ top: box.scrollHeight, behavior: validMsgs.length > 12 ? 'smooth' : 'auto' });
+                    } else {
+                        box.scrollTop = box.scrollHeight;
+                    }
+                });
             } else {
                 box.scrollTop = prevScrollTop;
             }
@@ -16382,13 +16578,24 @@
         function syncComposerActionButtons() {
             const hasText = getChatInputText().trim().length > 0;
             const hasPhotos = _stagedPhotos.length > 0;
+            const showSend = hasText || hasPhotos;
             const btnSend = document.getElementById('chat-send');
+            const btnMic = document.getElementById('chat-mic');
+            const btnAdd = document.getElementById('chat-add');
+            const btnPhotos = document.getElementById('chat-photos-quick');
             if (btnSend) {
-                btnSend.classList.toggle('hidden', !(hasText || hasPhotos));
+                btnSend.classList.toggle('hidden', !showSend);
                 if (!editingMsgId) {
-                    btnSend.textContent = hasPhotos ? `Send (${_stagedPhotos.length})` : 'Send';
+                    btnSend.innerHTML = hasPhotos
+                        ? `<iconify-icon icon="lucide:arrow-up" class="text-[18px]"></iconify-icon><span class="text-[9px] font-extrabold leading-none ml-0.5">${_stagedPhotos.length}</span>`
+                        : `<iconify-icon icon="lucide:arrow-up" class="text-[19px]"></iconify-icon>`;
+                } else {
+                    btnSend.innerHTML = `<iconify-icon icon="lucide:check" class="text-[19px]"></iconify-icon>`;
                 }
             }
+            if (btnMic) btnMic.classList.toggle('hidden', showSend);
+            if (btnAdd) btnAdd.classList.toggle('hidden', showSend);
+            if (btnPhotos) btnPhotos.classList.toggle('hidden', showSend);
             updateLiveEmojiPreview();
             updateGboardSuggestions();
         }
@@ -16449,9 +16656,12 @@
             syncChatInputReadonlyMode();
             const box = document.getElementById('chat-messages');
             if (box && window._chatNearBottom !== false) {
-                requestAnimationFrame(() => {
-                    if (window._chatNearBottom !== false) box.scrollTop = box.scrollHeight;
-                });
+                setTimeout(() => {
+                    if (window._chatNearBottom !== false) {
+                        if (typeof box.scrollTo === 'function') box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+                        else box.scrollTop = box.scrollHeight;
+                    }
+                }, 140);
             }
         }
 
@@ -17149,6 +17359,7 @@
         async function kimoSend() {
             if (!currentChatId) return;
             if (isGroupBanned(currentChatId)) { showToast('Group Banned', 'This group has been banned by an Admin.', 'error'); return; }
+            try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
             if (_stagedPhotos.length > 0) {
                 await sendStagedPhotos(getChatInputText().trim());
                 return;
@@ -20185,6 +20396,16 @@
                     } else if (signal.type === 'declined' || signal.type === 'ended') {
                         endVideoCall(true);
                     }
+                } else if (callId === _vidActiveCallId && !_vidPc && _vidSfuActive) {
+                    if (signal.type === 'answer' && !_vidAnswerApplied) {
+                        _vidAnswerApplied = true;
+                        stopRingtonePlayback();
+                        if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                        const stEl = document.getElementById('vid-status-text');
+                        if (stEl) stEl.innerText = 'Connecting video...';
+                    } else if (signal.type === 'declined' || signal.type === 'ended') {
+                        endVideoCall(true);
+                    }
                 }
             });
         }
@@ -20279,7 +20500,106 @@
             } catch (_) {}
         }
 
-        // Direct P2P RTCPeerConnection voice pipeline removed: 1-on-1 voice calls use mediasoup-client SFU (/src/video/mediasoupClient.ts).
+        // Create and configure a P2P RTCPeerConnection for 1-on-1 voice calling (automatic fallback when SFU is unavailable)
+        function createPeerConnection(callId, role) {
+            initWebRTCSocketRelay();
+            emitRtcJoin(callId, role);
+            const pc = new RTCPeerConnection(RTC_CONFIG);
+
+            pc.onicecandidate = (event) => {
+                if (event.candidate && callId) {
+                    const cJson = event.candidate.toJSON();
+                    emitRtcSignal(callId, { type: 'ice', role, candidate: cJson });
+                    const candKey = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                    gun.get(`${NS}_call_ice_${callId}_${role}`).get(candKey).put({
+                        candidate: cJson,
+                        ts: Date.now()
+                    });
+                }
+            };
+
+            pc.ontrack = (event) => {
+                tuneAudioAndVideoReceivers(pc);
+                const remoteAudio = document.getElementById('call-remote-audio');
+                const remoteStream = (event.streams && event.streams[0]) || (event.track ? new MediaStream([event.track]) : null);
+                if (remoteAudio && remoteStream) {
+                    remoteAudio.disableRemotePlayback = true;
+                    remoteAudio.srcObject = remoteStream;
+                    remoteAudio.muted = !!isHoldOn;
+                    remoteAudio.onpause = () => {
+                        if (activeCallId && !isHoldOn && remoteAudio.srcObject) {
+                            remoteAudio.play().catch(() => {});
+                        }
+                    };
+                    remoteAudio.play().catch(() => {});
+                    startVoiceLevelRing(remoteStream);
+                }
+                startCallKeepalive(activeCallPeerName, activeCallDp, activeCallMeta);
+                window._voiceRemoteAudioReady = true;
+                if (callSecs === 0 && !callTimerInt) {
+                    onCallConnected();
+                }
+            };
+
+            let _voiceRestartCount = 0;
+            let _voiceRestartTimer = null;
+            const scheduleVoiceIceRecovery = (immediateRelay = false) => {
+                if (activeCallId !== callId) return;
+                if (_voiceRestartCount < 4) {
+                    const sub = document.getElementById('call-subtitle');
+                    if (sub) sub.innerText = _voiceRestartCount === 0 ? 'Reconnecting...' : 'Routing via relay...';
+                    if (!_voiceRestartTimer) {
+                        const attempt = _voiceRestartCount;
+                        _voiceRestartCount++;
+                        const delay = attempt === 0 ? 1000 : (attempt === 1 ? 3000 : 5500);
+                        _voiceRestartTimer = setTimeout(() => {
+                            _voiceRestartTimer = null;
+                            if (activeCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                                triggerRtcIceRestart(callId, pc, 'audio', attempt >= 1 || immediateRelay);
+                            }
+                        }, delay);
+                    }
+                } else if (pc.connectionState === 'failed' || pc.iceConnectionState === 'failed') {
+                    const sub = document.getElementById('call-subtitle');
+                    if (sub) sub.innerText = 'Connection lost';
+                    setTimeout(() => { if (activeCallId === callId) endCall(true); }, 1800);
+                }
+            };
+            pc.oniceconnectionstatechange = () => {
+                const s = pc.iceConnectionState;
+                if (s === 'connected' || s === 'completed') {
+                    _voiceRestartCount = 0;
+                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    onCallConnected();
+                    startCallQualityMonitor(pc);
+                } else if (s === 'disconnected') {
+                    scheduleVoiceIceRecovery(false);
+                } else if (s === 'failed') {
+                    scheduleVoiceIceRecovery(true);
+                }
+            };
+            pc.onconnectionstatechange = () => {
+                const state = pc.connectionState;
+                if (state === 'connected') {
+                    _voiceRestartCount = 0;
+                    if (_voiceRestartTimer) { clearTimeout(_voiceRestartTimer); _voiceRestartTimer = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    onCallConnected();
+                    startCallQualityMonitor(pc);
+                } else if (state === 'disconnected') {
+                    scheduleVoiceIceRecovery(false);
+                } else if (state === 'failed') {
+                    scheduleVoiceIceRecovery(true);
+                }
+            };
+
+            return pc;
+        }
+        window.createPeerConnection = createPeerConnection;
+
         function buildVoiceSfuHooks(callId) {
             return {
                 userId: (typeof currentUser !== 'undefined' && currentUser && currentUser.shortId) ? currentUser.shortId : '',
@@ -21078,6 +21398,7 @@
 
         function setupIncomingCallListener() {
             if (!currentUser || !currentUser.shortId) return;
+            initWebRTCSocketRelay();
             // Register user on direct low-latency Socket.IO signaling (equal priority for ALL users!)
             try {
                 const s = typeof window.getKomoSocket === 'function' ? window.getKomoSocket() : null;
@@ -21136,6 +21457,52 @@
                 if (!data || data.status !== 'ringing') return;
                 processIncomingCallPayload(callId, data, false);
             });
+            // Poll pending push wake queue once on connect/resume so calls started while offline ring immediately
+            const checkPendingCalls = async () => {
+                try {
+                    if (!currentUser || !currentUser.shortId) return;
+                    const r = await fetch(`/api/push/pending?userId=${encodeURIComponent(currentUser.shortId)}&since=${Date.now() - 45000}`, { cache: 'no-store' });
+                    if (!r.ok) return;
+                    const j = await r.json().catch(() => null);
+                    if (!j || !Array.isArray(j.events)) return;
+                    for (let i = j.events.length - 1; i >= 0; i--) {
+                        const ev = j.events[i];
+                        if (!ev || !ev.callId || seenCallIds.has(ev.callId)) continue;
+                        if (ev.kind === 'call' || ev.kind === 'video_call') {
+                            const live = await verifyCallIsStillLive(ev.callId, 500);
+                            if (live && live.live && !live.cancelled) {
+                                let storedInvite = null;
+                                try {
+                                    storedInvite = await new Promise((resolve) => {
+                                        let done = false;
+                                        const t = setTimeout(() => { if (!done) { done = true; resolve(null); } }, 450);
+                                        gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(ev.callId).once((doc) => {
+                                            if (!done) { done = true; clearTimeout(t); resolve(doc || null); }
+                                        });
+                                    });
+                                } catch (_) {}
+                                if (storedInvite && storedInvite.status === 'ended') continue;
+                                processIncomingCallPayload(ev.callId, (storedInvite && storedInvite.offer) ? storedInvite : {
+                                    callId: ev.callId,
+                                    callType: ev.kind === 'video_call' || ev.isVideo ? 'video' : 'audio',
+                                    fromId: ev.fromId || '',
+                                    fromName: ev.fromName || ev.title || 'Contact',
+                                    offer: JSON.stringify({ type: 'sfu', roomId: ev.callId }),
+                                    ts: ev.ts || Date.now()
+                                }, false);
+                                break;
+                            }
+                        }
+                    }
+                } catch (_) {}
+            };
+            checkPendingCalls();
+            if (!window._komoPendingCallBound) {
+                window._komoPendingCallBound = true;
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible') checkPendingCalls();
+                });
+            }
         }
 
         async function acceptIncomingCall() {
@@ -21186,6 +21553,7 @@
             document.getElementById('call-active-controls').classList.remove('hidden');
             document.getElementById('call-subtitle').innerText = 'Connecting audio...';
 
+            const rtcCfgPromise = ensureFreshRtcConfig();
             try {
                 localAudioStream = await navigator.mediaDevices.getUserMedia({
                     audio: getEnhancedVoiceConstraints(),
@@ -21198,27 +21566,75 @@
                 return;
             }
 
-            if (typeof window.createKomoSFUClient !== 'function') {
-                showToast('Call Unavailable', 'Voice SFU client is still loading. Please retry.', 'error');
-                endCall(false);
-                return;
+            let parsedOffer = null;
+            try {
+                parsedOffer = typeof inc.offer === 'string' ? JSON.parse(inc.offer) : inc.offer;
+            } catch (_) {}
+            const isP2POffer = Boolean((parsedOffer && parsedOffer.sdp && parsedOffer.type === 'offer') || inc.transport === 'p2p');
+
+            if (!isP2POffer && typeof window.createKomoSFUClient === 'function') {
+                try {
+                    if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
+                    _voiceSfuClient = window.createKomoSFUClient();
+                    await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
+
+                    const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
+                    emitRtcSignal(activeCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
+                    await gun.get(`${NS}_call_signals_${activeCallId}`).get('state').put({
+                        status: 'accepted',
+                        transport: 'sfu',
+                        answer: sfuAnsStr,
+                        ts: Date.now()
+                    });
+                    gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(activeCallId).put({ status: 'accepted' });
+
+                    if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
+                    callSignalSub = gun.get(`${NS}_call_signals_${activeCallId}`).get('state').on((st) => {
+                        if (!st) return;
+                        if (st.status === 'ended') {
+                            endCall(true);
+                        } else if (typeof st.hold === 'boolean' && st.holdBy !== currentUser.shortId) {
+                            isPeerOnHold = st.hold;
+                        }
+                    });
+                    return;
+                } catch (sfuErr) {
+                    console.warn('[SFU] Voice answer fallback check:', (sfuErr && sfuErr.message) || sfuErr);
+                    if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} _voiceSfuClient = null; }
+                    if (!parsedOffer || !parsedOffer.sdp) {
+                        showToast('Call Failed', 'Could not establish voice connection.');
+                        endCall(false);
+                        return;
+                    }
+                }
             }
 
+            // P2P WebRTC + TURN fallback answer path
             try {
-                if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
-                _voiceSfuClient = window.createKomoSFUClient();
-                await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
+                await rtcCfgPromise;
+                if (!parsedOffer || !parsedOffer.sdp) {
+                    throw new Error('Missing WebRTC SDP offer');
+                }
+                peerConnection = createPeerConnection(activeCallId, 'callee');
+                localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+                if (parsedOffer.sdp) parsedOffer.sdp = enhanceOpusSdp(parsedOffer.sdp);
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(parsedOffer));
+                await flushPendingIceCandidates();
+                const rawAnswer = await peerConnection.createAnswer();
+                const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
+                await peerConnection.setLocalDescription(answer);
 
-                const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
-                emitRtcSignal(activeCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
+                const answerStr = JSON.stringify(answer);
+                emitRtcSignal(activeCallId, { type: 'answer', transport: 'p2p', answer: answerStr });
                 await gun.get(`${NS}_call_signals_${activeCallId}`).get('state').put({
                     status: 'accepted',
-                    transport: 'sfu',
-                    answer: sfuAnsStr,
+                    transport: 'p2p',
+                    answer: answerStr,
                     ts: Date.now()
                 });
                 gun.get(`${NS}_call_inbox_${currentUser.shortId}`).get(activeCallId).put({ status: 'accepted' });
 
+                listenRemoteIce(activeCallId, 'caller');
                 if (callSignalSub) { callSignalSub.off(); callSignalSub = null; }
                 callSignalSub = gun.get(`${NS}_call_signals_${activeCallId}`).get('state').on((st) => {
                     if (!st) return;
@@ -21229,7 +21645,7 @@
                     }
                 });
             } catch (err) {
-                console.error('[SFU] Voice answer error:', err);
+                console.error('[P2P] Voice answer error:', err);
                 showToast('Call Failed', 'Could not establish voice connection.');
                 endCall(false);
             }
@@ -21292,7 +21708,7 @@
             komoSetCallActiveState(true);
             notifyAndroidCallStarted(contactName, false);
             startCallKeepalive(contactName, dp, cachedPeer);
-            ensureFreshRtcConfig();
+            const rtcCfgPromise = ensureFreshRtcConfig();
 
             showCallScreen(contactName, dp, 'Accessing microphone...', false, cachedPeer);
 
@@ -21326,23 +21742,49 @@
                 }
             }, 45000);
 
-            if (typeof window.createKomoSFUClient !== 'function') {
-                showToast('Call Unavailable', 'Voice SFU client is still loading. Please retry.', 'error');
-                endCall(true);
-                return;
-            }
-
             try {
-                if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
-                _voiceSfuClient = window.createKomoSFUClient();
-                await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
+                let offerStr = '';
+                let callTransport = 'p2p';
+                let sfuJoined = false;
+
+                const sfuAvailable = Boolean(
+                    window.KomoSFU &&
+                    typeof window.KomoSFU.isAvailable === 'function' &&
+                    typeof window.createKomoSFUClient === 'function' &&
+                    await window.KomoSFU.isAvailable(true)
+                );
+
+                if (sfuAvailable) {
+                    try {
+                        if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} }
+                        _voiceSfuClient = window.createKomoSFUClient();
+                        await _voiceSfuClient.joinCall(activeCallId, localAudioStream, buildVoiceSfuHooks(activeCallId));
+                        offerStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
+                        callTransport = 'sfu';
+                        sfuJoined = true;
+                    } catch (sfuErr) {
+                        console.warn('[SFU] Voice call unavailable, switching cleanly to P2P+TURN:', (sfuErr && sfuErr.message) || sfuErr);
+                        if (_voiceSfuClient) { try { _voiceSfuClient.leaveCall(); } catch (_) {} _voiceSfuClient = null; }
+                    }
+                }
+
+                if (!sfuJoined) {
+                    await rtcCfgPromise;
+                    peerConnection = createPeerConnection(activeCallId, 'caller');
+                    localAudioStream.getTracks().forEach(track => peerConnection.addTrack(track, localAudioStream));
+                    const rawOffer = await peerConnection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: false });
+                    const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+                    await peerConnection.setLocalDescription(offer);
+                    offerStr = JSON.stringify(offer);
+                    callTransport = 'p2p';
+                    listenRemoteIce(activeCallId, 'callee');
+                }
 
                 const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
-                const offerStr = JSON.stringify({ type: 'sfu', roomId: activeCallId });
                 const invitePayload = {
                     callId: activeCallId,
                     toId: peerId,
-                    transport: 'sfu',
+                    transport: callTransport,
                     fromId: currentUser.shortId,
                     fromName: currentUser.username,
                     fromDp: lightDp,
@@ -21407,7 +21849,18 @@
                         document.getElementById('call-subtitle').innerText = 'Connecting audio...';
                         activeCallStatusText = 'Connecting audio...';
                         syncDynamicIslandCall();
-                        if (window._voiceRemoteAudioReady && callSecs === 0 && !callTimerInt) {
+                        if (peerConnection && st.answer) {
+                            try {
+                                const ansObj = typeof st.answer === 'string' ? JSON.parse(st.answer) : st.answer;
+                                if (ansObj && ansObj.sdp) {
+                                    ansObj.sdp = enhanceOpusSdp(ansObj.sdp);
+                                    await peerConnection.setRemoteDescription(new RTCSessionDescription(ansObj));
+                                    await flushPendingIceCandidates();
+                                }
+                            } catch (e) {
+                                console.error('Set remote answer error:', e);
+                            }
+                        } else if (window._voiceRemoteAudioReady && callSecs === 0 && !callTimerInt) {
                             onCallConnected();
                         }
                     } else if (st.status === 'declined') {
@@ -21420,7 +21873,7 @@
                     }
                 });
             } catch (err) {
-                console.error('[SFU] Voice offer error:', err);
+                console.error('Voice offer error:', err);
                 showToast('Call Failed', 'Unable to start voice call.');
                 endCall(true);
             }
@@ -21666,6 +22119,7 @@
             pressStartX = pt.clientX || 0;
             pressStartY = pt.clientY || 0;
             pressTimer = setTimeout(() => {
+                try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(10); } catch (_) {}
                 komoHaptic('light');
                 openMsgMenu(mid);
             }, 430);
@@ -23506,8 +23960,9 @@
         let meetOnHold = false;
         let meetSpeakerOn = true;
         let meetParticipants = new Map(); // socketId -> participant
-        let meetPeerConns = new Map();    // legacy map retained empty for compatibility
+        let meetPeerConns = new Map();    // socketId -> RTCPeerConnection (P2P fallback)
         let _meetSfuClient = null;
+        let _meetUseSfu = false;
         let meetPendingIce = new Map();   // socketId -> ICE candidates[]
         let meetAudioCtx = null;
         let meetAnalysers = new Map();    // socketId -> { analyser, data, source }
@@ -23936,7 +24391,15 @@
                 renderMeetGrid();
                 renderMeetParticipantsList();
 
-                await ensureMeetSfuJoined();
+                const sfuOk = await ensureMeetSfuJoined();
+                _meetUseSfu = Boolean(sfuOk);
+                if (!sfuOk) {
+                    await ensureFreshRtcConfig();
+                    for (const p of (msg.participants || [])) {
+                        if (p.socketId === meetSelfSocketId) continue;
+                        await createMeetPeerConnection(p.socketId, true);
+                    }
+                }
             });
 
             s.on('meet:peer-joined', (msg) => {
@@ -23996,8 +24459,56 @@
                 renderMeetParticipantsList();
             });
 
-            s.on('meet:signal', () => {
-                // Group Meet media now flows exclusively through Mediasoup SFU (zero P2P mesh signaling).
+            s.on('meet:signal', async (msg) => {
+                if (!msg || msg.roomId !== meetActiveRoomId || !meetJoined || !msg.fromSocketId || !msg.signal) return;
+                if (_meetUseSfu && _meetSfuClient && _meetSfuClient.isActive()) return;
+                const fromId = msg.fromSocketId;
+                const sig = msg.signal;
+                let pc = meetPeerConns.get(fromId);
+                if (!pc && sig.type === 'offer') {
+                    await ensureFreshRtcConfig();
+                    pc = await createMeetPeerConnection(fromId, false);
+                }
+                if (!pc) return;
+                try {
+                    if (sig.type === 'offer') {
+                        const offerCollision = pc.signalingState !== 'stable';
+                        const isPolite = String(meetSelfSocketId || s.id || '') < String(fromId || '');
+                        if (offerCollision) {
+                            if (!isPolite) {
+                                return;
+                            }
+                            try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+                        }
+                        const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
+                        await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
+                        await flushMeetPendingIce(fromId);
+                        const rawAnswer = await pc.createAnswer();
+                        const answer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
+                        await pc.setLocalDescription(answer);
+                        s.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: fromId, signal: { type: 'answer', sdp: answer } });
+                        tuneAudioSenders(pc);
+                        tuneAudioAndVideoReceivers(pc);
+                    } else if (sig.type === 'answer') {
+                        if (pc.signalingState === 'have-local-offer') {
+                            const remSdp = sig.sdp && sig.sdp.sdp ? { type: sig.sdp.type, sdp: enhanceOpusSdp(sig.sdp.sdp) } : sig.sdp;
+                            await pc.setRemoteDescription(new RTCSessionDescription(remSdp));
+                            await flushMeetPendingIce(fromId);
+                            tuneAudioSenders(pc);
+                            tuneAudioAndVideoReceivers(pc);
+                            enforceMeetVideoEncoding(pc);
+                        }
+                    } else if (sig.type === 'candidate' && sig.candidate) {
+                        if (pc.remoteDescription && pc.remoteDescription.type) {
+                            await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+                        } else {
+                            if (!meetPendingIce.has(fromId)) meetPendingIce.set(fromId, []);
+                            meetPendingIce.get(fromId).push(sig.candidate);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Meet signal error:', e);
+                }
             });
         }
 
@@ -24135,14 +24646,16 @@
             } catch (_) {}
         }
 
-        // Group Meet SFU Engine (mediasoup-client): replaces N×N P2P mesh RTCPeerConnections
+        // Group Meet Hybrid Engine: uses Mediasoup SFU when active, otherwise seamlessly uses P2P mesh + TURN
         async function ensureMeetSfuJoined() {
-            if (!meetJoined || !meetActiveRoomId || !meetLocalStream) return;
-            if (_meetSfuClient && _meetSfuClient.isActive()) return;
-            if (typeof window.createKomoSFUClient !== 'function') {
-                showToast('Meeting Unavailable', 'Mediasoup client module is still loading. Please retry.', 'error');
-                return;
+            if (!meetJoined || !meetActiveRoomId || !meetLocalStream) return false;
+            if (_meetSfuClient && _meetSfuClient.isActive()) return true;
+            if (typeof window.createKomoSFUClient !== 'function' || !window.KomoSFU || typeof window.KomoSFU.isAvailable !== 'function') {
+                return false;
             }
+            const sfuOk = await window.KomoSFU.isAvailable(true).catch(() => false);
+            if (!sfuOk) return false;
+
             const sfuRoomId = `meet_${meetActiveRoomId}`;
             try {
                 _meetSfuClient = window.createKomoSFUClient();
@@ -24187,15 +24700,109 @@
                         if (peerId) cleanupMeetPeer(peerId);
                     }
                 });
+                return true;
             } catch (err) {
-                console.error('[SFU] Meet join failed:', err);
-                showToast('Meeting Error', 'Could not connect to Mediasoup SFU server.');
+                console.warn('[SFU] Meet falling back to P2P mesh:', (err && err.message) || err);
+                if (_meetSfuClient) { try { _meetSfuClient.leaveCall(); } catch (_) {} _meetSfuClient = null; }
+                return false;
             }
         }
 
-        async function createMeetPeerConnection() {
-            await ensureMeetSfuJoined();
-            return null;
+        async function createMeetPeerConnection(remoteSocketId, isInitiator) {
+            if (!remoteSocketId) return null;
+            if (meetPeerConns.has(remoteSocketId)) return meetPeerConns.get(remoteSocketId);
+            const s = (typeof window.getKomoSocket === 'function') ? window.getKomoSocket() : null;
+            const pc = new RTCPeerConnection(RTC_CONFIG);
+            meetPeerConns.set(remoteSocketId, pc);
+            const remoteStream = new MediaStream();
+            meetRemoteStreams.set(remoteSocketId, remoteStream);
+
+            if (meetLocalStream) {
+                meetLocalStream.getTracks().forEach(track => pc.addTrack(track, meetLocalStream));
+            }
+            const hasVideoSender = pc.getTransceivers().some(t => (t.sender && t.sender.track && t.sender.track.kind === 'video') || (t.receiver && t.receiver.track && t.receiver.track.kind === 'video'));
+            if (!hasVideoSender && typeof pc.addTransceiver === 'function') {
+                try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_) {}
+            }
+            preferHardwareVideoCodecs(pc);
+
+            pc.onicecandidate = (ev) => {
+                if (ev.candidate && s && meetActiveRoomId) {
+                    s.emit('meet:signal', {
+                        roomId: meetActiveRoomId,
+                        toSocketId: remoteSocketId,
+                        signal: { type: 'candidate', candidate: ev.candidate.toJSON() }
+                    });
+                }
+            };
+
+            pc.ontrack = (ev) => {
+                tuneAudioAndVideoReceivers(pc);
+                const rStream = meetRemoteStreams.get(remoteSocketId) || new MediaStream();
+                if (ev.track && !rStream.getTracks().some(t => t.id === ev.track.id)) {
+                    rStream.addTrack(ev.track);
+                }
+                meetRemoteStreams.set(remoteSocketId, rStream);
+                if (ev.track && ev.track.kind === 'audio') {
+                    const pool = document.getElementById('meet-remote-audios');
+                    if (pool) {
+                        let audioEl = document.getElementById('meet-audio-' + remoteSocketId);
+                        if (!audioEl) {
+                            audioEl = document.createElement('audio');
+                            audioEl.id = 'meet-audio-' + remoteSocketId;
+                            audioEl.autoplay = true;
+                            audioEl.playsInline = true;
+                            audioEl.disableRemotePlayback = true;
+                            pool.appendChild(audioEl);
+                        }
+                        audioEl.srcObject = new MediaStream([ev.track]);
+                        audioEl.volume = meetSpeakerOn ? 1.0 : 0.55;
+                        audioEl.muted = !!meetOnHold;
+                        audioEl.play().catch(() => {});
+                    }
+                    attachMeetVolumeAnalyser(remoteSocketId, new MediaStream([ev.track]));
+                } else if (ev.track && ev.track.kind === 'video') {
+                    attachMeetRemoteStreamToTile(remoteSocketId, rStream);
+                    const p = meetParticipants.get(remoteSocketId);
+                    if (p) updateMeetTileDOM(remoteSocketId, p);
+                }
+            };
+
+            pc.onconnectionstatechange = () => {
+                if (pc.connectionState === 'connected') {
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    enforceMeetVideoEncoding(pc);
+                } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                    setTimeout(async () => {
+                        if (meetPeerConns.get(remoteSocketId) === pc && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                            try {
+                                const rawOffer = await pc.createOffer({ iceRestart: true, offerToReceiveAudio: true, offerToReceiveVideo: true });
+                                const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+                                await pc.setLocalDescription(offer);
+                                const sock = window.getKomoSocket && window.getKomoSocket();
+                                if (sock && meetActiveRoomId) sock.emit('meet:signal', { roomId: meetActiveRoomId, toSocketId: remoteSocketId, signal: { type: 'offer', sdp: offer } });
+                            } catch (_) {}
+                        }
+                    }, pc.connectionState === 'failed' ? 1000 : 2500);
+                }
+            };
+
+            if (isInitiator && s) {
+                try {
+                    const rawOffer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                    const offer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+                    await pc.setLocalDescription(offer);
+                    s.emit('meet:signal', {
+                        roomId: meetActiveRoomId,
+                        toSocketId: remoteSocketId,
+                        signal: { type: 'offer', sdp: offer }
+                    });
+                } catch (e) {
+                    console.warn('Meet offer error:', e);
+                }
+            }
+            return pc;
         }
 
         function cleanupMeetPeer(socketId) {
@@ -24577,6 +25184,13 @@
                 });
                 if (_meetSfuClient && !meetScreenSharing) {
                     await _meetSfuClient.stopVideoProducer().catch(() => {});
+                } else if (!_meetSfuClient && !meetScreenSharing) {
+                    for (const [sid, pc] of meetPeerConns.entries()) {
+                        const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                        if (sender) {
+                            try { await sender.replaceTrack(null); } catch (_) {}
+                        }
+                    }
                 }
             } else {
                 const vt = await getMeetCameraStream(meetFacingMode);
@@ -24588,6 +25202,17 @@
                 meetVideoOn = true;
                 if (_meetSfuClient) {
                     await _meetSfuClient.publishVideoTrack(vt).catch(() => {});
+                } else {
+                    for (const [sid, pc] of meetPeerConns.entries()) {
+                        const vSender = pc.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
+                        if (vSender) {
+                            await vSender.replaceTrack(vt).catch(() => {});
+                        } else {
+                            pc.addTrack(vt, meetLocalStream);
+                            await renegotiateMeetPeer(sid);
+                        }
+                        enforceMeetVideoEncoding(pc);
+                    }
                 }
                 attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             }
@@ -24611,7 +25236,14 @@
                 return;
             }
             meetLocalStream.addTrack(nextTrack);
-            if (_meetSfuClient) await _meetSfuClient.switchVideoTrack(nextTrack).catch(() => {});
+            if (_meetSfuClient) {
+                await _meetSfuClient.switchVideoTrack(nextTrack).catch(() => {});
+            } else {
+                for (const pc of meetPeerConns.values()) {
+                    const vSender = pc.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
+                    if (vSender) await vSender.replaceTrack(nextTrack).catch(() => {});
+                }
+            }
             attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             const me = meetParticipants.get(meetSelfSocketId);
             if (me) updateMeetTileDOM(meetSelfSocketId, me);
@@ -24633,7 +25265,18 @@
                 meetScreenStream = disp;
                 meetScreenSharing = true;
                 st.onended = () => stopMeetScreenShare();
-                if (_meetSfuClient) await _meetSfuClient.publishVideoTrack(st).catch(() => {});
+                if (_meetSfuClient) {
+                    await _meetSfuClient.publishVideoTrack(st).catch(() => {});
+                } else {
+                    for (const [sid, pc] of meetPeerConns.entries()) {
+                        const vSender = pc.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
+                        if (vSender) await vSender.replaceTrack(st).catch(() => {});
+                        else {
+                            pc.addTrack(st, disp);
+                            await renegotiateMeetPeer(sid);
+                        }
+                    }
+                }
                 attachMeetRemoteStreamToTile(meetSelfSocketId, disp);
                 updateMeetControlsUI();
                 const me = meetParticipants.get(meetSelfSocketId);
@@ -24653,6 +25296,11 @@
             if (_meetSfuClient) {
                 if (camTrack) await _meetSfuClient.switchVideoTrack(camTrack).catch(() => {});
                 else await _meetSfuClient.stopVideoProducer().catch(() => {});
+            } else {
+                for (const pc of meetPeerConns.values()) {
+                    const vSender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                    if (vSender) await vSender.replaceTrack(camTrack || null).catch(() => {});
+                }
             }
             if (meetLocalStream) attachMeetRemoteStreamToTile(meetSelfSocketId, meetLocalStream);
             updateMeetControlsUI();
@@ -26010,7 +26658,126 @@
             }
         }
 
-        // Direct P2P RTCPeerConnection video pipeline removed: all 1-on-1 video calls use mediasoup-client SFU (/src/video/mediasoupClient.ts).
+        function createVideoPC(callId, role) {
+            initWebRTCSocketRelay();
+            emitRtcJoin(callId, role);
+            _vidRemoteStream = new MediaStream();
+            const rv = document.getElementById('vid-remote-video');
+            if (rv) {
+                rv.srcObject = _vidRemoteStream;
+                rv.onloadeddata = revealRemoteVideoWhenReady;
+                rv.onplaying = revealRemoteVideoWhenReady;
+                rv.onresize = revealRemoteVideoWhenReady;
+            }
+
+            const pc = new RTCPeerConnection(RTC_CONFIG);
+            pc.onicecandidate = (ev) => {
+                if (ev.candidate && callId) {
+                    const cJson = ev.candidate.toJSON();
+                    emitRtcSignal(callId, { type: 'ice', role, candidate: cJson });
+                    const key = 'vc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                    gun.get(`${NS}_call_ice_${callId}_${role}`).get(key).put({ candidate: cJson, ts: Date.now() });
+                }
+            };
+            pc.ontrack = (ev) => {
+                tuneAudioAndVideoReceivers(pc);
+                if (!_vidRemoteStream) _vidRemoteStream = new MediaStream();
+                const track = ev.track;
+                if (track && !_vidRemoteStream.getTracks().some(t => t.id === track.id)) {
+                    _vidRemoteStream.addTrack(track);
+                }
+                const vidEl = document.getElementById('vid-remote-video');
+                if (vidEl) {
+                    if (vidEl.srcObject !== _vidRemoteStream) vidEl.srcObject = _vidRemoteStream;
+                    playRemoteVideoSafely(vidEl);
+                }
+                if (track && track.kind === 'video') {
+                    track.onunmute = () => {
+                        if (vidEl) playRemoteVideoSafely(vidEl);
+                        if (_isVideoMinimized) syncVideoMiniPip();
+                        setTimeout(revealRemoteVideoWhenReady, 80);
+                    };
+                    if (_isVideoMinimized) syncVideoMiniPip();
+                    startRemoteVideoRevealPoll();
+                    setTimeout(revealRemoteVideoWhenReady, 200);
+                }
+                startVideoTimer();
+            };
+            let _vidRestartCount = 0;
+            let _vidRestartTimer = null;
+            const scheduleVidIceRecovery = (immediateRelay = false) => {
+                if (_vidActiveCallId !== callId || pc.connectionState === 'connected' || pc.connectionState === 'closed') return;
+                if (_vidRestartCount >= 3) {
+                    showToast('Connection Lost', 'Network could not hold the video call. Please retry.');
+                    setTimeout(() => { if (_vidActiveCallId === callId && pc.connectionState === 'failed') endVideoCall(false); }, 1800);
+                    return;
+                }
+                if (_vidRestartTimer) return;
+                const attempt = _vidRestartCount;
+                _vidRestartCount++;
+                setVidQualityTag(attempt === 0 ? 'Reconnecting' : 'Using relay', 'amber');
+                const stEl = document.getElementById('vid-status-text');
+                if (stEl && _vidRemoteStream && _vidRemoteStream.getVideoTracks().length === 0) {
+                    stEl.innerText = attempt === 0 ? 'Reconnecting video...' : 'Connecting through server relay...';
+                }
+                const delay = immediateRelay ? 900 : (attempt === 0 ? 1500 : (attempt === 1 ? 3500 : 6000));
+                _vidRestartTimer = setTimeout(() => {
+                    _vidRestartTimer = null;
+                    if (_vidActiveCallId === callId && pc.connectionState !== 'connected' && pc.connectionState !== 'closed') {
+                        triggerRtcIceRestart(callId, pc, 'video', attempt >= 1 || immediateRelay);
+                    }
+                }, delay);
+            };
+            pc.oniceconnectionstatechange = () => {
+                const s = pc.iceConnectionState;
+                if (s === 'connected' || s === 'completed') {
+                    _vidRestartCount = 0;
+                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
+                    stopRingtonePlayback();
+                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    enforceSmoothVideoEncoding(pc);
+                    startVideoStatsMonitor(pc);
+                    startVideoTimer();
+                    setTimeout(revealRemoteVideoWhenReady, 150);
+                } else if (s === 'checking') {
+                    setVidQualityTag('Connecting', 'amber');
+                } else if (s === 'disconnected') {
+                    scheduleVidIceRecovery(false);
+                } else if (s === 'failed') {
+                    scheduleVidIceRecovery(true);
+                }
+            };
+            pc.onconnectionstatechange = () => {
+                if (pc.connectionState === 'connected') {
+                    _vidRestartCount = 0;
+                    if (_vidRestartTimer) { clearTimeout(_vidRestartTimer); _vidRestartTimer = null; }
+                    stopRingtonePlayback();
+                    if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                    tuneAudioSenders(pc);
+                    tuneAudioAndVideoReceivers(pc);
+                    enforceSmoothVideoEncoding(pc);
+                    startVideoStatsMonitor(pc);
+                    startVideoTimer();
+                } else if (pc.connectionState === 'failed') {
+                    scheduleVidIceRecovery(true);
+                }
+            };
+            return pc;
+        }
+
+        async function attachLocalStreamToVideoPC(pc, stream) {
+            let hasVideo = false;
+            stream.getTracks().forEach(t => {
+                if (t.kind === 'video') hasVideo = true;
+                pc.addTrack(t, stream);
+            });
+            if (!hasVideo && typeof pc.addTransceiver === 'function') {
+                try { pc.addTransceiver('video', { direction: 'recvonly' }); } catch (_) {}
+            }
+            preferHardwareVideoCodecs(pc);
+        }
 
         function startSfuStatsMonitor() {
             if (_vidStatsInt) { clearInterval(_vidStatsInt); _vidStatsInt = null; }
@@ -26117,7 +26884,7 @@
             notifyNativePipRatio('portrait');
             acquireCallWakeLock();
             startCallKeepalive(displayName, dp, meta);
-            ensureFreshRtcConfig();
+            const rtcCfgPromise = ensureFreshRtcConfig();
 
             try {
                 _vidLocalStream = await getSmoothHDVideoStream(_vidFacingMode);
@@ -26141,59 +26908,112 @@
             document.getElementById('vid-status-text').innerText = 'Ringing...';
             startRingtonePlayback('outgoing');
 
-            if (!window.KomoSFU) {
-                for (let _w = 0; _w < 20 && !window.KomoSFU; _w++) {
-                    await new Promise(r => setTimeout(r, 100));
+            let offerStr = '';
+            let callTransport = 'p2p';
+            let sfuJoined = false;
+            const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
+                ? (() => {
+                    const vt = _vidLocalStream.getVideoTracks()[0];
+                    const clean = vt ? buildCleanColorVideoTrack(vt) : null;
+                    if (!clean) return _vidLocalStream;
+                    const s = new MediaStream();
+                    _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
+                    s.addTrack(clean);
+                    return s;
+                })()
+                : _vidLocalStream;
+
+            const sfuAvailable = Boolean(
+                window.KomoSFU &&
+                typeof window.KomoSFU.isAvailable === 'function' &&
+                await window.KomoSFU.isAvailable(true)
+            );
+
+            if (sfuAvailable) {
+                try {
+                    _vidRemoteStream = new MediaStream();
+                    const rv = document.getElementById('vid-remote-video');
+                    if (rv) {
+                        rv.srcObject = _vidRemoteStream;
+                        rv.onloadeddata = revealRemoteVideoWhenReady;
+                        rv.onplaying = revealRemoteVideoWhenReady;
+                        rv.onresize = revealRemoteVideoWhenReady;
+                    }
+                    _vidSfuActive = true;
+                    _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(async (st) => {
+                        if (!st) return;
+                        if (st.status === 'accepted' && !_vidAnswerApplied) {
+                            _vidAnswerApplied = true;
+                            stopRingtonePlayback();
+                            if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                            document.getElementById('vid-status-text').innerText = 'Connecting video...';
+                        } else if (st.status === 'declined' || st.status === 'ended') {
+                            endVideoCall(true);
+                        }
+                    });
+                    await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
+                    offerStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
+                    callTransport = 'sfu';
+                    sfuJoined = true;
+                    startSfuStatsMonitor();
+                } catch (sfuErr) {
+                    console.warn('[SFU] Video caller falling back to P2P+TURN:', (sfuErr && sfuErr.message) || sfuErr);
+                    _vidSfuActive = false;
+                    if (_vidSignalSub) { _vidSignalSub.off(); _vidSignalSub = null; }
+                    if (window.KomoSFU) { try { window.KomoSFU.leaveCall(); } catch (_) {} }
                 }
-            }
-            if (!window.KomoSFU) {
-                showToast('Update Required', 'Video module could not load. Please reopen or refresh the app.', 'error');
-                endVideoCall(false);
-                return;
             }
 
-            let offerStr = '';
-            const callTransport = 'sfu';
-            try {
-                _vidRemoteStream = new MediaStream();
-                const rv = document.getElementById('vid-remote-video');
-                if (rv) {
-                    rv.srcObject = _vidRemoteStream;
-                    rv.onloadeddata = revealRemoteVideoWhenReady;
-                    rv.onplaying = revealRemoteVideoWhenReady;
-                    rv.onresize = revealRemoteVideoWhenReady;
+            if (!sfuJoined) {
+                try {
+                    await rtcCfgPromise;
+                    _vidSfuActive = false;
+                    _vidPc = createVideoPC(_vidActiveCallId, 'caller');
+                    await attachLocalStreamToVideoPC(_vidPc, localToSend);
+
+                    const seenIce = new Set();
+                    _vidIceSub = gun.get(`${NS}_call_ice_${_vidActiveCallId}_callee`).map().on(async (d, k) => {
+                        if (!d || !d.candidate || seenIce.has(k)) return;
+                        seenIce.add(k);
+                        if (_vidPc && _vidPc.remoteDescription) {
+                            try { await _vidPc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch (_) {}
+                        } else _vidPendingIce.push(d.candidate);
+                    });
+
+                    _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(async (st) => {
+                        if (!st) return;
+                        if (st.status === 'accepted' && st.answer && !_vidAnswerApplied && _vidPc) {
+                            _vidAnswerApplied = true;
+                            stopRingtonePlayback();
+                            if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
+                            document.getElementById('vid-status-text').innerText = 'Connecting video...';
+                            try {
+                                const rawAns = typeof st.answer === 'string' ? JSON.parse(st.answer) : st.answer;
+                                if (rawAns && rawAns.sdp) rawAns.sdp = preferCleanVideoSdp(enhanceOpusSdp(rawAns.sdp));
+                                await _vidPc.setRemoteDescription(new RTCSessionDescription(rawAns));
+                                while (_vidPendingIce.length) {
+                                    try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
+                                }
+                                enforceSmoothVideoEncoding(_vidPc);
+                            } catch (e) {
+                                console.error('Video answer error:', e);
+                            }
+                        } else if (st.status === 'declined' || st.status === 'ended') {
+                            endVideoCall(true);
+                        }
+                    });
+
+                    const rawOffer = await _vidPc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                    const offer = { type: rawOffer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawOffer.sdp)) };
+                    await _vidPc.setLocalDescription(offer);
+                    offerStr = JSON.stringify(offer);
+                    callTransport = 'p2p';
+                } catch (p2pErr) {
+                    console.error('[P2P] Video offer failed:', p2pErr);
+                    showToast('Call Failed', 'Unable to start video call.');
+                    endVideoCall(false);
+                    return;
                 }
-                _vidSfuActive = true;
-                _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(async (st) => {
-                    if (!st) return;
-                    if (st.status === 'accepted' && !_vidAnswerApplied) {
-                        _vidAnswerApplied = true;
-                        stopRingtonePlayback();
-                        if (_vidRingTimeout) { clearTimeout(_vidRingTimeout); _vidRingTimeout = null; }
-                        document.getElementById('vid-status-text').innerText = 'Connecting video...';
-                    } else if (st.status === 'declined' || st.status === 'ended') {
-                        endVideoCall(true);
-                    }
-                });
-                const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
-                    ? (() => {
-                        const vt = _vidLocalStream.getVideoTracks()[0];
-                        const clean = vt ? buildCleanColorVideoTrack(vt) : null;
-                        if (!clean) return _vidLocalStream;
-                        const s = new MediaStream();
-                        _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
-                        s.addTrack(clean);
-                        return s;
-                    })()
-                    : _vidLocalStream;
-                await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
-                offerStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
-                startSfuStatsMonitor();
-            } catch (sfuErr) {
-                console.error('[SFU] Caller join failed:', sfuErr);
-                showToast('Call Failed', 'Could not connect to Mediasoup SFU server.');
-                endVideoCall(false);
-                return;
             }
 
             const lightDp = (currentUser.dp && currentUser.dp.length < 4096) ? currentUser.dp : '';
@@ -26331,6 +27151,7 @@
             acquireCallWakeLock();
             startCallKeepalive(inc.fromName || 'Video Call', inc.fromDp || defaultDP, {});
 
+            const rtcCfgPromise = ensureFreshRtcConfig();
             try {
                 _vidLocalStream = await getSmoothHDVideoStream(_vidFacingMode);
                 const lv = document.getElementById('vid-local-video');
@@ -26350,57 +27171,105 @@
                 return;
             }
 
-            if (!window.KomoSFU) {
-                for (let _w = 0; _w < 20 && !window.KomoSFU; _w++) {
-                    await new Promise(r => setTimeout(r, 100));
+            const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
+                ? (() => {
+                    const vt = _vidLocalStream.getVideoTracks()[0];
+                    const clean = vt ? buildCleanColorVideoTrack(vt) : null;
+                    if (!clean) return _vidLocalStream;
+                    const s = new MediaStream();
+                    _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
+                    s.addTrack(clean);
+                    return s;
+                })()
+                : _vidLocalStream;
+
+            let parsedOffer = null;
+            try {
+                parsedOffer = typeof inc.offer === 'string' ? JSON.parse(inc.offer) : inc.offer;
+            } catch (_) {}
+            const isP2POffer = Boolean((parsedOffer && parsedOffer.sdp && parsedOffer.type === 'offer') || inc.transport === 'p2p');
+
+            if (!isP2POffer && window.KomoSFU) {
+                try {
+                    _vidRemoteStream = new MediaStream();
+                    const rv = document.getElementById('vid-remote-video');
+                    if (rv) {
+                        rv.srcObject = _vidRemoteStream;
+                        rv.onloadeddata = revealRemoteVideoWhenReady;
+                        rv.onplaying = revealRemoteVideoWhenReady;
+                        rv.onresize = revealRemoteVideoWhenReady;
+                    }
+                    _vidSfuActive = true;
+                    _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(st => {
+                        if (st && st.status === 'ended') endVideoCall(true);
+                    });
+                    await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
+                    document.getElementById('vid-status-text').innerText = 'Connecting video...';
+                    const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
+                    emitRtcSignal(_vidActiveCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
+                    await gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').put({
+                        status: 'accepted',
+                        transport: 'sfu',
+                        answer: sfuAnsStr,
+                        ts: Date.now()
+                    });
+                    startSfuStatsMonitor();
+                    return;
+                } catch (sfuErr) {
+                    console.warn('[SFU] Video callee fallback check:', (sfuErr && sfuErr.message) || sfuErr);
+                    _vidSfuActive = false;
+                    if (window.KomoSFU) { try { window.KomoSFU.leaveCall(); } catch (_) {} }
+                    if (!parsedOffer || !parsedOffer.sdp) {
+                        showToast('Call Failed', 'Could not join Mediasoup SFU room.');
+                        endVideoCall(false);
+                        return;
+                    }
                 }
-            }
-            if (!window.KomoSFU) {
-                showToast('Update Required', 'Video module could not load. Please reopen or refresh the app.', 'error');
-                endVideoCall(false);
-                return;
             }
 
+            // P2P WebRTC + TURN fallback answer path
             try {
-                _vidRemoteStream = new MediaStream();
-                const rv = document.getElementById('vid-remote-video');
-                if (rv) {
-                    rv.srcObject = _vidRemoteStream;
-                    rv.onloadeddata = revealRemoteVideoWhenReady;
-                    rv.onplaying = revealRemoteVideoWhenReady;
-                    rv.onresize = revealRemoteVideoWhenReady;
+                await rtcCfgPromise;
+                if (!parsedOffer || !parsedOffer.sdp) {
+                    throw new Error('Missing video SDP offer');
                 }
-                _vidSfuActive = true;
+                _vidSfuActive = false;
+                _vidPc = createVideoPC(_vidActiveCallId, 'callee');
+                await attachLocalStreamToVideoPC(_vidPc, localToSend);
+
+                const seenIce = new Set();
+                _vidIceSub = gun.get(`${NS}_call_ice_${_vidActiveCallId}_caller`).map().on(async (d, k) => {
+                    if (!d || !d.candidate || seenIce.has(k)) return;
+                    seenIce.add(k);
+                    if (_vidPc && _vidPc.remoteDescription) {
+                        try { await _vidPc.addIceCandidate(new RTCIceCandidate(d.candidate)); } catch (_) {}
+                    } else _vidPendingIce.push(d.candidate);
+                });
                 _vidSignalSub = gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').on(st => {
                     if (st && st.status === 'ended') endVideoCall(true);
                 });
-                const localToSend = (!window.BYPASS_CANVAS && _vidCleanColorEnabled)
-                    ? (() => {
-                        const vt = _vidLocalStream.getVideoTracks()[0];
-                        const clean = vt ? buildCleanColorVideoTrack(vt) : null;
-                        if (!clean) return _vidLocalStream;
-                        const s = new MediaStream();
-                        _vidLocalStream.getAudioTracks().forEach(a => s.addTrack(a));
-                        s.addTrack(clean);
-                        return s;
-                    })()
-                    : _vidLocalStream;
-                await window.KomoSFU.joinCall(_vidActiveCallId, localToSend, buildSfuCallHooks(_vidActiveCallId));
+
+                if (parsedOffer.sdp) parsedOffer.sdp = preferCleanVideoSdp(enhanceOpusSdp(parsedOffer.sdp));
+                await _vidPc.setRemoteDescription(new RTCSessionDescription(parsedOffer));
+                while (_vidPendingIce.length) {
+                    try { await _vidPc.addIceCandidate(new RTCIceCandidate(_vidPendingIce.shift())); } catch (_) {}
+                }
+                const rawAnswer = await _vidPc.createAnswer();
+                const answer = { type: rawAnswer.type, sdp: preferCleanVideoSdp(enhanceOpusSdp(rawAnswer.sdp)) };
+                await _vidPc.setLocalDescription(answer);
                 document.getElementById('vid-status-text').innerText = 'Connecting video...';
-                const sfuAnsStr = JSON.stringify({ type: 'sfu', roomId: _vidActiveCallId });
-                emitRtcSignal(_vidActiveCallId, { type: 'answer', transport: 'sfu', answer: sfuAnsStr });
+
+                const answerStr = JSON.stringify(answer);
+                emitRtcSignal(_vidActiveCallId, { type: 'answer', transport: 'p2p', answer: answerStr });
                 await gun.get(`${NS}_call_signals_${_vidActiveCallId}`).get('state').put({
                     status: 'accepted',
-                    transport: 'sfu',
-                    answer: sfuAnsStr,
+                    transport: 'p2p',
+                    answer: answerStr,
                     ts: Date.now()
                 });
-                startSfuStatsMonitor();
-            } catch (sfuErr) {
-                console.error('[SFU] Callee join failed:', sfuErr);
-                _vidSfuActive = false;
-                if (window.KomoSFU) window.KomoSFU.leaveCall();
-                showToast('Call Failed', 'Could not join Mediasoup SFU room.');
+            } catch (err) {
+                console.error('[P2P] Video answer failed:', err);
+                showToast('Call Failed', 'Could not establish video stream.');
                 endVideoCall(false);
             }
         }
@@ -26519,6 +27388,11 @@
                     // Clean Color sRGB canvas seamlessly pulls frames from the new camera — zero renegotiation, zero glitch!
                 } else if (_vidSfuActive && window.KomoSFU) {
                     await window.KomoSFU.switchVideoTrack(newTrack);
+                } else if (_vidPc) {
+                    const sender = _vidPc.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
+                    if (sender && typeof sender.replaceTrack === 'function') {
+                        await sender.replaceTrack(newTrack);
+                    }
                 }
 
                 _vidLocalStream.addTrack(newTrack);
@@ -26540,11 +27414,16 @@
                         : { video: { facingMode: { ideal: prevFacing } }, audio: false };
                     const restored = await navigator.mediaDevices.getUserMedia(fallbackCfg);
                     const rt = restored.getVideoTracks()[0];
-                    if (rt && _vidLocalStream && _vidSfuActive) {
+                    if (rt && _vidLocalStream && (_vidSfuActive || _vidPc)) {
                         if (_vidCleanActive && swapCleanColorCameraTrack(rt)) {
                             // Restored into Clean-Color pipeline cleanly
-                        } else if (window.KomoSFU) {
+                        } else if (_vidSfuActive && window.KomoSFU) {
                             await window.KomoSFU.switchVideoTrack(rt);
+                        } else if (_vidPc) {
+                            const sender = _vidPc.getSenders().find(s => (s.track && s.track.kind === 'video') || !s.track);
+                            if (sender && typeof sender.replaceTrack === 'function') {
+                                await sender.replaceTrack(rt);
+                            }
                         }
                         _vidLocalStream.addTrack(rt);
                         rt.enabled = !_vidCamOff;
@@ -28855,6 +29734,12 @@
                 #view-settings, #view-requests, #view-admin {
                     background-color: ${pal.lightBg} !important;
                 }
+                #view-chat {
+                    background-color: ${pal.lightBg || '#f4f7f5'} !important;
+                }
+                html.dark #view-chat {
+                    background-color: #0d1115 !important;
+                }
                 html.dark .text-green-600, html.dark .text-emerald-600, html.dark .text-green-400,
                 html.dark .tab-item.active .tab-label, html.dark .glass-btn:hover {
                     color: ${darkTextAccent} !important;
@@ -28886,7 +29771,7 @@
                     border-color: rgba(${br}, ${bg}, ${bb}, 0.28) !important;
                 }
                 html.dark #call-ui {
-                    background: radial-gradient(circle at 50% 36%, rgba(${ar}, ${ag}, ${ab}, 0.24) 0%, #000000 68%) !important;
+                    background: radial-gradient(circle at 50% 36%, rgba(${ar}, ${ag}, ${ab}, 0.24) 0%, #090c10 72%) !important;
                 }
             `;
         }
@@ -33518,6 +34403,41 @@
             #komo-dynamic-island.di-anim-info {
                 animation: none !important;
             }
+        }
+        /* 9. iMessage Chat Screen & Frosted Header Polish */
+        #view-chat > header.komo-chat-header {
+            background: rgba(248, 251, 249, 0.84) !important;
+            backdrop-filter: blur(20px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+            border-radius: 0 !important;
+        }
+        html.dark #view-chat > header.komo-chat-header {
+            background: rgba(16, 20, 26, 0.86) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+        }
+        html[data-komo-theme="amoled"] #view-chat > header.komo-chat-header {
+            background: rgba(14, 14, 18, 0.88) !important;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+        }
+        #chat-messages .bubble {
+            border-radius: 19px;
+            padding: 10px 15px;
+        }
+        #chat-messages .bubble-sent.is-group-mid {
+            border-bottom-right-radius: 19px;
+        }
+        #chat-messages .bubble-sent.is-group-tail {
+            border-bottom-right-radius: 6px;
+        }
+        #chat-messages .bubble-recv.is-group-mid {
+            border-bottom-left-radius: 19px;
+        }
+        #chat-messages .bubble-recv.is-group-tail {
+            border-bottom-left-radius: 6px;
+        }
+        #chat-messages .komo-react-pill {
+            animation: komoSendPop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
         }
     </style>
 
